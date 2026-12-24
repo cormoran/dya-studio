@@ -110,6 +110,19 @@ function renderRuns(data) {
         } else card.append(el("small", "実機判定の記録なし"));
       } else card.append(el("small", "実機判定の記録なし"));
     } else card.append(badge(run?.state));
+    if (key === "renode") {
+      for (const [id, label] of Object.entries({
+        "official-unlocked": "公式 ZMK",
+        "dya2-nonsplit-unlocked": "DYA2 単体",
+        "dya2-unlocked": "DYA2 分割（実験）",
+      })) {
+        const state = data.renodeResults?.[id];
+        if (state)
+          card.append(
+            el("small", label + " · " + (names[state] ?? "判定不明")),
+          );
+      }
+    }
     if (run) card.append(el("small", date(run.at) + " JST"), source(run));
     $("runs").append(card);
   }

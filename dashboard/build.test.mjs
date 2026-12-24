@@ -170,3 +170,23 @@ test("target receipts require the trusted main workflow, actor and delivery", ()
   ])
     assert(!trusted({ ...target, ...patch }, workflow));
 });
+
+test("a cancelled split experiment is distinct from passing required jobs", async () => {
+  const { renodeResults } = await import("./build.mjs");
+  const jobs = [
+    { name: "e2e (official-unlocked)", conclusion: "success" },
+    { name: "e2e (dya2-nonsplit-unlocked)", conclusion: "success" },
+    { name: "Build DUT (dya2-unlocked)", conclusion: "success" },
+    { name: "e2e (other)", conclusion: "success" },
+  ];
+  const expected = {
+    "official-unlocked": "success",
+    "dya2-nonsplit-unlocked": "success",
+  };
+  assert.deepEqual(renodeResults(jobs), expected);
+  jobs.push({ name: "e2e (dya2-unlocked)", conclusion: "cancelled" });
+  assert.deepEqual(renodeResults(jobs), {
+    ...expected,
+    "dya2-unlocked": "cancelled",
+  });
+});
