@@ -308,3 +308,24 @@ summary:focus-visible {
     font-size: 12px;
   }
 }
+#coverage .step {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#coverage details p {
+  margin: 0 18px;
+}
+#coverage .steps {
+  padding: 0 18px 16px;
+  max-height: min(60vh, 600px);
+  overflow-y: auto;
+}
+@media (max-width: 580px) {
+  nav {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .top {
+    padding: 8px 0;
+  }
+}

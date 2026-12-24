@@ -1,3 +1,4 @@
+import { buildCoverage } from "./coverage.mjs";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -351,6 +352,7 @@ export function build(out, env = process.env) {
         break;
       }
     }
+    data.coverage = buildCoverage(data.demo);
     cpSync(join(import.meta.dirname, "site"), out, { recursive: true });
     writeFileSync(join(out, "data.json"), JSON.stringify(data) + "\n");
   } finally {

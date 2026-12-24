@@ -61,3 +61,12 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.58.0"
           command: deploy --config dashboard-worker/wrangler.toml
+      - name: Archive the completed synthetic Demo run
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/demo-verification.yml' && github.run_attempt == 1
+        env:
+          BUCKET: ${{ secrets.TEST_EVIDENCE_BUCKET }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DEMO_RUN: ${{ github.event.workflow_run.id }}
+          DEMO_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: node dashboard/archive.mjs

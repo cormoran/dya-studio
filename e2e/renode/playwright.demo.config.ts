@@ -14,9 +14,10 @@ export default defineConfig({
   ],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
+    launchOptions: { slowMo: full ? 180 : 0 },
     locale: "en-US",
     viewport: { width: 1440, height: 1000 },
-    reducedMotion: "reduce",
+    contextOptions: { reducedMotion: "reduce" },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: {

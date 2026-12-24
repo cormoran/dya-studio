@@ -19,12 +19,17 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: node --test scripts/hardware/*.test.mjs
+      - run: node --test scripts/hardware/*.test.mjs dashboard/*.test.mjs dashboard-worker/*.test.mjs
       - run: npm ci && npm run build
         env:
           VITE_BASE: /
       - working-directory: e2e/renode
         run: bash npm-ci.sh && npx playwright install --with-deps chromium
+      - name: Check typed specification steps
+        run: |
+          node_modules/.bin/tsc --noEmit --target es2023 --module esnext --moduleResolution bundler \
+            --skipLibCheck --strict --types node e2e/renode/demo/*.ts \
+            e2e/renode/playwright.demo.config.ts e2e/renode/timeline.ts
       - working-directory: e2e/renode
         run: npx playwright test --config playwright.demo.config.ts
         env:

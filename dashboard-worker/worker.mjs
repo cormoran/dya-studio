@@ -4,6 +4,7 @@ const pages = new Set([
   "/data.json",
   "/style.css",
   "/app.js",
+  "/coverage.js",
 ]);
 const media = /^\/media\/(\d{10})\/[1-9]\d*-[1-9]\d*-clip-\d+\.webm$/;
 

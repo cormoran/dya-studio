@@ -1,3 +1,4 @@
+import { renderCoverage } from "./coverage.js";
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -236,7 +237,7 @@ function renderHistory(data) {
   for (const [model, name] of Object.entries({
     corne: "Corne",
     lily58: "Lily58",
-    mona2: "Mona2",
+    mona2: "moNa2 v2",
     "dya-dash": "DYA Dash",
     kyria: "Kyria",
   })) {
@@ -269,6 +270,7 @@ try {
   renderRuns(data);
   renderDemo(data.demo);
   renderHistory(data);
+  renderCoverage($("coverage"), data.coverage);
 } catch {
   $("metadata").textContent = "テスト結果を取得できませんでした。";
   const retry = el("button", "再読み込み");
