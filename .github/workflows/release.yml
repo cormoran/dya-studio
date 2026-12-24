@@ -2,12 +2,11 @@ name: Release DYA Studio
 
 on:
   workflow_dispatch:
-  pull_request:
+  pull_request_target:
+    branches: [main]
     types: [closed]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: release
@@ -15,7 +14,13 @@ concurrency:
 
 jobs:
   prepare-release:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (vars.HARDWARE_RELEASE_ENABLED != 'true' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)) }}
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      branch: ${{ steps.release.outputs.branch }}
+      version: ${{ steps.release.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -61,6 +66,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Create draft release pull request
+        if: vars.HARDWARE_RELEASE_ENABLED != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_BRANCH: ${{ steps.release.outputs.branch }}
@@ -84,14 +90,72 @@ jobs:
           echo "Release pull request: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
           echo "Mark it ready for review to start the required pull-request CI." >> "$GITHUB_STEP_SUMMARY"
 
-  publish-release:
+  open-verified-release:
+    needs: prepare-release
+    if: vars.HARDWARE_RELEASE_ENABLED == 'true'
+    environment: release-app
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Open release PR for verification
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ needs.prepare-release.outputs.branch }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$BRANCH" == "release/run-$GITHUB_RUN_ID" ]]
+          [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$ ]]
+          url=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=all -f base=main \
+            -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0].html_url // empty')
+          if [[ -z "$url" ]]; then
+            url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main \
+              -f title="chore(release): $VERSION" \
+              -f body="Wait for CI, hardware verification and approval before merging." --jq .html_url)
+          fi
+          echo "Release pull request: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  verify-publication:
     if: >-
-      ${{
-        github.event_name == 'pull_request' &&
-        github.event.pull_request.merged == true &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        startsWith(github.event.pull_request.head.ref, 'release/run-')
-      }}
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release/run-') &&
+      (github.event.pull_request.user.login == 'dya-studio-release[bot]' ||
+       (vars.HARDWARE_RELEASE_ENABLED != 'true' && github.event.pull_request.user.login == 'github-actions[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Check out the trusted release workflow revision
+        if: vars.HARDWARE_RELEASE_ENABLED == 'true' || github.event.pull_request.user.login == 'dya-studio-release[bot]'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - if: vars.HARDWARE_RELEASE_ENABLED == 'true' || github.event.pull_request.user.login == 'dya-studio-release[bot]'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify release approval and tested tree
+        if: vars.HARDWARE_RELEASE_ENABLED == 'true' || github.event.pull_request.user.login == 'dya-studio-release[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/hardware/result.mjs publish
+
+  publish-release:
+    needs: verify-publication
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

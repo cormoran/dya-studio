@@ -19,3 +19,7 @@ Read the [PR template](../../../.github/pull_request_template.md), [AGENTS.md](.
 ## Publish
 
 Write the body to a temporary file and use `gh pr create --body-file` or `gh pr edit --body-file`. Retrieve the published body to verify Markdown and checkboxes. Follow AGENTS.md for CI monitoring and conflict resolution; a body-only edit may not rerun CI.
+
+## Device coverage after opening a PR
+
+For an owner-authored change, decide whether device evidence is needed based on the diff. For USB or BLE transport, firmware RPC, or persistence changes, follow [hardware testing](../../../docs/HARDWARE_TESTING.md) to request a focused or full run on the exact pushed head when authorized. Skip for documentation and isolated presentation changes. Never apply the hardware label to someone else's PR on their behalf. The owner reviews that revision and applies the label directly.

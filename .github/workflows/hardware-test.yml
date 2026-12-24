@@ -1,0 +1,65 @@
+name: Request hardware test
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number (omit for ping)
+        type: string
+      expected_sha:
+        description: Reviewed head SHA (omit for ping)
+        type: string
+      profile:
+        type: choice
+        options: [focused, full, ping]
+        default: focused
+  pull_request_target:
+    branches: [main]
+    types: [labeled, opened]
+
+permissions: {}
+jobs:
+  request:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.run_attempt == 1 || github.triggering_actor == github.repository_owner) &&
+      ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+       (github.event.action == 'labeled' && github.event.label.name == 'hardware-test' &&
+        github.event.sender.id == github.event.repository.owner.id) ||
+       (github.event.action == 'opened' && github.event.pull_request.user.login == 'dya-studio-release[bot]' &&
+        github.event.sender.login == 'dya-studio-release[bot]' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'release/run-')))
+    runs-on: ubuntu-latest
+    environment: hardware-test
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+      statuses: write
+    concurrency:
+      group: hardware-request-${{ inputs.pr || github.event.pull_request.number || 'ping' }}
+      cancel-in-progress: false
+    steps:
+      # Only the trusted base, never PR code or dependencies.
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Validate reviewed revision and submit signed request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOOK_URL: ${{ secrets.HARDWARE_WEBHOOK_URL }}
+          HOOK_SECRET: ${{ secrets.HARDWARE_WEBHOOK_SECRET }}
+        run: node scripts/hardware/request.mjs
+      - name: Publish delivery receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: hardware-receipt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hardware-receipt.json
+          if-no-files-found: error
+          retention-days: 7

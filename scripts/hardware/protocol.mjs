@@ -1,0 +1,182 @@
+import { createHmac, randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+
+export const app = "dya-studio-release[bot]";
+export const label = "hardware-test";
+export const context = "dya/hardware";
+export const actionsBot = "github-actions[bot]";
+export const releaseChecks = {
+  "test.yml": ["build"],
+  "renode-webserial-e2e.yml": [
+    "e2e (official-unlocked)",
+    "e2e (dya2-nonsplit-unlocked)",
+  ],
+  "demo-verification.yml": ["demo"],
+};
+const requestPattern = /^[1-9]\d*-[1-9]\d*$/;
+export const shaPattern = /^[a-f0-9]{40}$/;
+const releaseRef = /^release\/run-([1-9]\d*)$/;
+
+export function releaseRun(pr) {
+  const match = releaseRef.exec(pr.head.ref);
+  assert(
+    match && pr.user.login === app && pr.head.repo?.id === pr.base.repo.id,
+    "Expected the release application and its same-repository branch",
+  );
+  assert(/^chore\(release\): \d{4}\.\d{2}\.\d{2}\.\d+$/.test(pr.title));
+  return match[1];
+}
+
+export function checkCandidate(pr, run, commit) {
+  assert.equal(String(run.id), releaseRun(pr));
+  assert.equal(run.event, "workflow_dispatch");
+  assert.equal(run.actor?.id, pr.base.repo.owner.id);
+  assert.equal(run.triggering_actor?.id, pr.base.repo.owner.id);
+  assert.equal(run.path, ".github/workflows/release.yml");
+  assert.equal(run.head_branch, "main");
+  assert(shaPattern.test(run.head_sha));
+  assert.equal(commit.sha, pr.head.sha);
+  assert.deepEqual(
+    commit.parents.map((p) => p.sha),
+    [run.head_sha],
+  );
+  assert.equal(commit.commit.message.trim(), pr.title);
+  assert.deepEqual(
+    commit.files.map((f) => [f.filename, f.status]),
+    [["src/i18n/releaseNotes.json", "modified"]],
+  );
+}
+
+export function authorize(pr, event, kind) {
+  const { repository, sender } = event;
+  assert.equal(pr.base.repo.id, repository.id);
+  assert.equal(pr.base.ref, "main");
+  assert.equal(pr.state, "open");
+  assert(shaPattern.test(pr.head.sha));
+  const manual = kind === "workflow_dispatch";
+  const expected = manual
+    ? event.inputs.expected_sha
+    : event.pull_request.head.sha;
+  assert.equal(pr.head.sha, expected, "PR changed since review");
+  if (pr.user.login === app || releaseRef.test(pr.head.ref)) {
+    releaseRun(pr);
+    assert(!pr.draft);
+    if (manual) assert.equal(sender.id, repository.owner.id);
+    else {
+      assert.equal(event.action, "opened");
+      assert.equal(sender.login, app);
+    }
+    return "release";
+  }
+  assert.equal(
+    sender.id,
+    repository.owner.id,
+    "Only the owner may authorize a device test",
+  );
+  if (manual) {
+    assert.equal(pr.head.repo?.id, repository.id);
+    assert.equal(pr.user.id, repository.owner.id);
+    assert(["focused", "full"].includes(event.inputs.profile));
+    return event.inputs.profile;
+  }
+  assert.equal(event.action, "labeled");
+  assert.equal(event.label.name, label);
+  assert(pr.labels.some((item) => item.name === label));
+  return "focused";
+}
+
+export function risk(paths) {
+  if (!paths.length) return "full";
+  if (
+    paths.every((p) =>
+      /^(docs\/|src\/i18n\/translations\.ts$|README\.md$)/.test(p),
+    )
+  )
+    return "quick";
+  if (paths.every((p) => /^(docs\/|src\/(pages|components|i18n)\/)/.test(p)))
+    return "standard";
+  return "full";
+}
+
+export function signature(
+  body,
+  secret,
+  id = "msg_" + randomUUID(),
+  timestamp = Math.floor(Date.now() / 1000),
+) {
+  assert(
+    /^whsec_[A-Za-z0-9+/]+={0,2}$/.test(secret),
+    "Missing or invalid signing key",
+  );
+  const key = Buffer.from(secret.slice(6), "base64");
+  assert(key.length >= 32, "Invalid signing key");
+  const mac = createHmac("sha256", key)
+    .update(`${id}.${timestamp}.${body}`)
+    .digest("base64");
+  return {
+    "content-type": "application/json",
+    "webhook-id": id,
+    "webhook-timestamp": String(timestamp),
+    "webhook-signature": "v1," + mac,
+  };
+}
+
+export function latestHardwareStatus(statuses) {
+  return statuses.find(
+    (status) =>
+      status.context === context && status.creator?.login === actionsBot,
+  );
+}
+
+export function readHardwareStatus(
+  status,
+  pr,
+  state,
+  maxAge,
+  now = Date.now(),
+) {
+  assert(
+    status?.context === context && status.creator?.login === actionsBot,
+    "Missing trusted hardware status",
+  );
+  assert.equal(status.state, state, "Unexpected hardware status");
+  const match = /^PR#([1-9]\d*) (\d+-\d+) (quick|standard|full|focused)$/.exec(
+    status.description,
+  );
+  assert(
+    match && match[1] === String(pr.number) && requestPattern.test(match[2]),
+    "Status does not match this request",
+  );
+  const age = now - Date.parse(status.created_at);
+  assert(age >= 0 && age < maxAge, "Hardware status expired or invalid");
+  return { request: match[2], profile: match[3] };
+}
+
+export function validatePending(status, pr, request, now = Date.now()) {
+  const pending = readHardwareStatus(status, pr, "pending", 8 * 3600_000, now);
+  assert.equal(pending.request, request, "Stale request");
+}
+
+export function releaseRunPassed(run, jobs, pr, workflow, required) {
+  return (
+    run?.event === "pull_request" &&
+    run.path === ".github/workflows/" + workflow &&
+    run.head_sha === pr.head.sha &&
+    run.head_branch === pr.head.ref &&
+    run.head_repository?.id === pr.head.repo.id &&
+    run.conclusion === "success" &&
+    required.every((name) =>
+      jobs.some((job) => job.name === name && job.conclusion === "success"),
+    )
+  );
+}
+
+export function expiredRequest(status, pr, now = Date.now()) {
+  if (status?.state !== "pending") return false;
+  try {
+    readHardwareStatus(status, pr, "pending", Infinity, now);
+  } catch {
+    return false;
+  }
+  return now - Date.parse(status.created_at) >= 8 * 3600_000;
+}

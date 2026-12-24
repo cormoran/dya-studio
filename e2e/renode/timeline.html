@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DYA Studio · Demo 検証</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1140px;
+      background: #f6f7fa;
+      color: #1a2636;
+      padding: 4vw;
+      font:
+        15px/1.6 system-ui,
+        sans-serif;
+    }
+    header,
+    article {
+      padding: 22px 0;
+    }
+    header {
+      border-bottom: 1px solid #ccd3dc;
+    }
+    p,
+    h1,
+    h2 {
+      margin: 0;
+    }
+    p,
+    small,
+    time {
+      color: #516176;
+      font-variant-numeric: tabular-nums;
+    }
+    h1 {
+      font-size: clamp(23px, 4vw, 34px);
+      letter-spacing: -0.03em;
+    }
+    h2 {
+      font-size: 19px;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 24px;
+      border-bottom: 1px solid #ccd3dc;
+    }
+    video {
+      display: block;
+      width: 100%;
+      border-radius: 10px;
+      background: #182231;
+    }
+    section {
+      min-width: 0;
+    }
+    button {
+      display: block;
+      border: none;
+      border-bottom: 1px solid #dae0e6;
+      width: 100%;
+      text-align: left;
+      padding: 12px 4px;
+      background: transparent;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+    button:enabled:hover,
+    button:focus-visible {
+      background: #e0e9f8;
+    }
+    button:disabled {
+      cursor: default;
+    }
+    b {
+      color: #056645;
+    }
+    .bad {
+      color: #a12621;
+    }
+    time {
+      margin-right: 10px;
+      font-size: 13px;
+    }
+    @media (max-width: 720px) {
+      article {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+    }
+  </style>
+  <header>
+    <p>DYA STUDIO　 /　DEMO</p>
+    <h1>操作テストの記録</h1>
+    <p id="summary"></p>
+  </header>
+  <main></main>
+  <footer>
+    <small
+      >時刻はテスト開始からの目安です。Demo の結果には実機の通信や Flash
+      保存の検証を含みません。</small
+    >
+  </footer>
+  <script id="data" type="application/json">
+    "__REPORT__"
+  </script>
+  <script>
+    const report = JSON.parse(document.getElementById("data").textContent);
+    const format = (ms) => (ms / 1000).toFixed(1) + "s";
+    const add = (parent, tag, text) => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      parent.append(el);
+      return el;
+    };
+    const count = report.entries.filter((e) => e.outcome === "passed").length;
+    document.querySelector("#summary").textContent =
+      new Date(report.started).toLocaleString() +
+      "　｜　" +
+      count +
+      " / " +
+      report.entries.length +
+      " 件成功　｜　" +
+      report.outcome;
+    for (const entry of report.entries) {
+      const row = add(document.querySelector("main"), "article", "");
+      const media = add(row, "section", "");
+      const info = add(row, "section", "");
+      const badge = add(
+        info,
+        "b",
+        entry.outcome + "　" + format(entry.duration),
+      );
+      if (entry.outcome !== "passed") badge.className = "bad";
+      add(info, "h2", entry.title);
+      let video;
+      if (entry.video) {
+        video = add(media, "video", "");
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+        video.src = entry.video;
+      } else add(media, "p", "保存された動画はありません");
+      for (const step of entry.steps) {
+        const button = add(info, "button", "");
+        add(button, "time", format(step.ms));
+        button.append((step.failed ? "失敗 · " : "") + step.title);
+        if (step.failed) button.className = "bad";
+        button.disabled = !video;
+        button.onclick = () => {
+          video.currentTime = Math.max(0, step.ms / 1000 - 0.35);
+          video.play();
+        };
+      }
+    }
+  </script>
+</html>

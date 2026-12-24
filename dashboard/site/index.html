@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>テストダッシュボード · DYA Studio</title>
+  <link rel="stylesheet" href="./style.css" />
+  <header>
+    <div class="shell top">
+      <strong class="brand"
+        ><span aria-hidden="true">D</span> DYA Studio</strong
+      >
+      <nav aria-label="ページ内">
+        <a href="#overview">概要</a><a href="#demo">Demo</a
+        ><a href="#compatibility">互換性</a><a href="#coverage">仕様</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section id="overview">
+      <h1>テストダッシュボード</h1>
+      <p id="metadata" role="status">結果を読み込み中…</p>
+      <div id="runs" class="cards"></div>
+    </section>
+    <section id="demo">
+      <h2>Demo の実行記録</h2>
+      <p id="demo-source"></p>
+      <div id="recordings"></div>
+    </section>
+    <section id="compatibility">
+      <h2>キーボード互換性</h2>
+      <p>
+        Renode 上の nice!nano
+        中央側での検証結果です。実機での動作確認は別途必要です。
+      </p>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>機種</th>
+              <th>最終試行</th>
+              <th>最終成功</th>
+              <th>成功時の Studio / FW</th>
+            </tr>
+          </thead>
+          <tbody id="models"></tbody>
+        </table>
+      </div>
+      <p id="compat-source"></p>
+      <h3>作者設定の firmware</h3>
+      <p>直近10件の完了した実行から、機種と検証範囲ごとの成功を表示します。</p>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>機種</th>
+              <th>検証範囲</th>
+              <th>直近の成功</th>
+            </tr>
+          </thead>
+          <tbody id="author-models"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="coverage"></section>
+  </main>
+  <script type="module" src="./app.js"></script>
+</html>
