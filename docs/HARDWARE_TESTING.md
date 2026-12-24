@@ -71,9 +71,15 @@ echo "$sha"
 gh workflow run hardware-test.yml --ref main -f pr="$pr" -f expected_sha="$sha" -f profile=focused
 ```
 
-The receiver validates the signature, timestamp, repository ID, workflow run and
-attempt, PR head and pending status before accepting work. Reject replayed
-requests. Never run untrusted PR scripts with credentials or device access.
+Treat the webhook as a wake-up signal. Verify its signature and timestamp at
+ingress. Fetch the request independently from GitHub. Delivery can precede
+artifact upload, so wait for the successful run and its attempt-specific
+receipt before accepting work. Check the repository ID, trusted workflow ID
+and code at the run's main SHA, actor, attempt, receipt, current PR head,
+profile and pending status. Reject replayed or expired requests. The request
+and result workflows each check out the main revision of their own event.
+Recheck the result workflow and active request before reporting.
+Never run untrusted PR scripts with credentials or device access.
 Use an isolated, approved test build with a trusted driver. If that is
 unavailable, report an error. The private runner handles device locks,
 recovery and evidence separately from this public repository.
