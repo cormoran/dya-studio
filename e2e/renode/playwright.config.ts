@@ -17,6 +17,8 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${SERVE_PORT}`,
     trace: "retain-on-failure",
+    video:
+      process.env.COMPATIBILITY_VIDEO === "1" ? "retain-on-failure" : "off",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

@@ -1,0 +1,39 @@
+name: Demo verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 17 * * *"
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test scripts/hardware/*.test.mjs
+      - run: npm ci && npm run build
+        env:
+          VITE_BASE: /
+      - working-directory: e2e/renode
+        run: bash npm-ci.sh && npx playwright install --with-deps chromium
+      - working-directory: e2e/renode
+        run: npx playwright test --config playwright.demo.config.ts
+        env:
+          RECORD_ALL: ${{ (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dya-studio-release[bot]') && '1' || '0' }}
+      # Only synthetic Demo recordings. Never include hardware traces or logs.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: demo-timeline-${{ github.run_attempt }}
+          path: e2e/renode/playwright-report/timeline
+          retention-days: 7
+          if-no-files-found: error
