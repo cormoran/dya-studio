@@ -10,6 +10,7 @@ on:
         options: [auto, corne, lily58, sofle, cradio]
   pull_request:
     paths:
+      - scripts/hardware/run-nice-nano.sh
       - .github/workflows/keyboard-compatibility.yml
       - e2e/renode/tests/compatibility/**
       - scripts/hardware/compatibility.mjs
@@ -136,7 +137,7 @@ jobs:
           ZMK_WC_RENODE_LIB: ${{ github.workspace }}/harness/scripts/lib/renode
           DEVICE_NAME: ${{ needs.firmware.outputs.device }}
           COMPATIBILITY_VIDEO: "1"
-        run: bash run-local.sh "$GITHUB_WORKSPACE/fw/zmk.elf" tests/compatibility/layout.spec.ts
+        run: bash ../../scripts/hardware/run-nice-nano.sh "$GITHUB_WORKSPACE/fw/zmk.elf" tests/compatibility/layout.spec.ts
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

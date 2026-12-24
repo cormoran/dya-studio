@@ -3,6 +3,7 @@ name: Author firmware compatibility
 on:
   pull_request:
     paths:
+      - scripts/hardware/run-nice-nano.sh
       - .github/workflows/author-config.yml
       - scripts/author-config/**
   schedule:
@@ -134,7 +135,7 @@ jobs:
             spec=tests/compatibility/corne-layout.spec.ts
             cp "$GITHUB_WORKSPACE/scripts/author-config/corne-layout.spec.ts" "$spec"
           fi
-          bash run-local.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
+          bash ../../scripts/hardware/run-nice-nano.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
       - uses: actions/upload-artifact@v4
         if: failure() && steps.platform.outputs.supported
         with:
