@@ -159,7 +159,7 @@ export function entries(data) {
 const authorProfiles = ["corne", "lily58", "mona2", "dya-dash", "kyria"];
 export function collectAuthorJobs(result, run, jobs) {
   for (const model of authorProfiles) {
-    const emulator = ["corne", "lily58"].includes(model);
+    const emulator = ["corne", "lily58", "kyria", "mona2"].includes(model);
     const job = jobs.find(
       (j) =>
         j.name === (emulator ? "renode" : "firmware") + " (" + model + ")" &&

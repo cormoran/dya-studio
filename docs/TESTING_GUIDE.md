@@ -145,4 +145,4 @@ cd e2e/renode
 RECORD_ALL=1 npx playwright test --config playwright.demo.config.ts
 ```
 
-**Author firmware compatibility** rotates through five pinned product configurations. Corne Wireless uses Auto Shift, so its check verifies the 36-position layout after connecting. Lily58 exercises the Q binding through save and reload. The initial moNa2 v2, DYA Dash V3 and Halcyon Kyria profiles verify firmware builds only. The workflow archives the resolved dependency manifest with the ELF. It never flashes a device.
+**Author firmware compatibility** rotates through five pinned product configurations. Corne Wireless uses Auto Shift, so its check verifies the 36-position layout after connecting. Lily58 exercises the Q binding through save and reload. Halcyon Kyria and moNa2 v2 check the device name, unlock prompt and cancellation in Renode, without the wireless halves or keymap edits. The moNa2 central uses a simulated PMW3610 with its own CS and IRQ wiring. This does not verify pointer motion. DYA Dash V3 verifies the firmware build only. The workflow archives the resolved dependency manifest with the ELF. It never flashes a device.
