@@ -51,6 +51,19 @@ git -C author fetch --depth=1 "https://github.com/$project.git" "$revision"
 git -C author checkout --detach FETCH_HEAD
 test "$(git -C author rev-parse HEAD)" = "$revision"
 
+# The pinned moNa2 manifest uses abbreviated revisions. A shallow west
+# update needs the complete object IDs to fetch those exact commits.
+if [ "$profile" = mona2 ]; then
+  for sha in \
+    851661cd21f2aded8ec649da86e01a207dc4b973 \
+    ad1c995cf910ca989ecd6352a1d0b41ccb18362c \
+    dbf92f764de8b6ffd60bf5850514302875fe2570 \
+    3bbd99204671d6a7d539960389a4535f333c3c22; do
+    sed -i.bak "s/revision: ${sha:0:7} /revision: $sha /" author/config/west.yml
+    grep -Fq "revision: $sha " author/config/west.yml
+  done
+fi
+
 if [ "$profile" = dya-dash ]; then
   west init -l author --mf config/west.yml
 else

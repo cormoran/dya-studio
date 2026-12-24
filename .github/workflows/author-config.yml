@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           profiles=(corne lily58 mona2 dya-dash kyria)
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            models=(corne lily58)
+            models=(corne lily58 mona2)
           elif [[ -z "$MODEL" || "$MODEL" == auto ]]; then
             day=$(( $(date -u +%s) / 86400 ))
             models=("${profiles[$((day % ${#profiles[@]}))]}")
