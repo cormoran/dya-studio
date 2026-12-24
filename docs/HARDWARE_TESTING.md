@@ -1,0 +1,79 @@
+# Hardware testing
+
+Use a dedicated fixture and the exact pull request head shown in the request.
+Report the GitHub result after collecting physical-device evidence and
+confirming the device has been restored to its starting configuration. Keep
+device identifiers, connection details, credentials, and raw hardware traces
+in the private test environment.
+
+## Request a test
+
+- For an eligible first-party PR, the repository owner dispatches **Request
+  hardware test** from `main` with the PR number, reviewed head SHA, and test
+  profile.
+- For an external PR, the repository owner reviews the exact revision and adds
+  the `hardware-test` label. The workflow consumes the label. A new revision
+  needs a new authorization. The device operator reviews the changes and uses
+  the dedicated fixture.
+- When enabled, the release GitHub App opens the release PR and the request
+  workflow selects the profile from the changes since the latest release.
+  An unknown or broad scope requires the full profile.
+
+A delivered request is pending until a result is recorded. The status and the
+request run display the PR revision, request ID, and profile.
+
+## Verify and restore
+
+Connect in Studio on the fixture supported by the selected profile. Capture
+the initial settings before editing. Exercise the changes and the relevant
+working paths for that profile. When testing persistence, make an observable
+change, save it, wait for the firmware's save delay, reboot, reconnect, and
+read back the value. When testing key injection, use a known physical key
+position and observe the resulting event or action. Restore the initial
+settings and verify the restored state before reporting success.
+
+Report inaccessible hardware, unexercised required checks, and restoration
+failures as incomplete. Emulator and demo checks provide separate evidence.
+
+## Record a result
+
+The repository owner dispatches **Record hardware test result** from `main`
+with the PR number, exact head SHA, and request ID. Select the observed result.
+Select `success` and confirm restoration after every required check passes.
+Use `failure` for a failed check and `error` when testing could not complete.
+A request can accept a result for eight hours. Request a new run for a changed
+revision, missed deadline, or failed delivery.
+
+For a release, automated approval waits for a current success and the
+required web build, Renode, and demo jobs on the same revision. Successful
+CI completion can re-evaluate that gate. The owner can also select `verify`
+with the same PR, SHA, and request ID to re-evaluate the existing result.
+Release publication accepts results for seven days after recording.
+
+## Repository setup
+
+Restrict the protected `hardware-test` and `release-app` environments to
+`main`. Configure the hardware webhook URL and signing secret in the
+`hardware-test` environment. Dispatch the `ping` profile to verify webhook
+delivery without scheduling a device test. For release verification, configure
+the repository-scoped release App with pull request write permission, supply
+its ID and private key to the protected release environment, and enable GitHub
+Actions pull request approvals. See the [release guide](RELEASE_GUIDE.md) for
+the release and publication gates.
+
+From an owner checkout, use the reviewed commit explicitly. Replace the
+example number and verify the printed revision against your review before dispatch.
+
+```sh
+pr=123
+sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
+echo "$sha"
+gh workflow run hardware-test.yml --ref main -f pr="$pr" -f expected_sha="$sha" -f profile=focused
+```
+
+The receiver validates the signature, timestamp, repository ID, workflow run and
+attempt, PR head and pending status before accepting work. Reject replayed
+requests. Never run untrusted PR scripts with credentials or device access.
+Use an isolated, approved test build with a trusted driver. If that is
+unavailable, report an error. The private runner handles device locks,
+recovery and evidence separately from this public repository.

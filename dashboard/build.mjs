@@ -1,0 +1,358 @@
+import { execFileSync } from "node:child_process";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+
+const repo = "cormoran/dya-studio";
+const sha = /^[0-9a-f]{40}$/;
+const day = 86400000;
+const workflows = {
+  demo: "demo-verification.yml",
+  compatibility: "keyboard-compatibility.yml",
+  renode: "renode-webserial-e2e.yml",
+  ci: "test.yml",
+  author: "author-config.yml",
+  hardware: "hardware-test.yml",
+};
+const models = ["corne", "lily58", "sofle", "cradio"];
+const gh = (endpoint, limit = 8 * 1024 * 1024) =>
+  execFileSync("gh", ["api", "repos/" + repo + "/" + endpoint], {
+    maxBuffer: limit,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+const api = (endpoint) => JSON.parse(gh(endpoint));
+const validTime = (v) =>
+  typeof v === "string" && Number.isFinite(Date.parse(v));
+const number = (n) => Number.isSafeInteger(n) && n >= 0;
+const short = (s) => typeof s === "string" && s.length <= 200;
+const statuses = [
+  "success",
+  "failure",
+  "cancelled",
+  "skipped",
+  "neutral",
+  "action_required",
+  "timed_out",
+  "startup_failure",
+  "stale",
+  "pending",
+  "queued",
+  "in_progress",
+  "waiting",
+  "requested",
+];
+const outcomes = ["passed", "failed", "timedOut", "skipped", "interrupted"];
+export function trusted(run, workflow, seed) {
+  if (
+    run.head_repository?.full_name !== repo ||
+    run.path !== ".github/workflows/" + workflow ||
+    !sha.test(run.head_sha) ||
+    !number(run.id) ||
+    !number(run.run_attempt) ||
+    !validTime(run.updated_at)
+  )
+    return false;
+  if (
+    run.head_branch === "main" &&
+    ["push", "schedule", "workflow_dispatch"].includes(run.event)
+  )
+    return true;
+  return (
+    !!seed &&
+    run.head_branch === seed.branch &&
+    run.head_sha === seed.sha &&
+    ["pull_request", "workflow_dispatch", "push"].includes(run.event)
+  );
+}
+
+function runsFor(key, seed) {
+  const workflow = workflows[key];
+  const list = (branch) => {
+    try {
+      const { workflow_runs } = api(
+        "actions/workflows/" +
+          workflow +
+          "/runs?per_page=40&branch=" +
+          encodeURIComponent(branch),
+      );
+      return workflow_runs.filter((run) => trusted(run, workflow, seed));
+    } catch (error) {
+      if (/HTTP 404/.test(String(error.stderr))) return [];
+      throw error;
+    }
+  };
+  const runs = list("main");
+  if (seed) runs.push(...list(seed.branch));
+  return runs.sort((a, b) => b.id - a.id);
+}
+function publicRun(run) {
+  if (!run) return null;
+  const state = run.conclusion || run.status;
+  return {
+    id: run.id,
+    attempt: run.run_attempt,
+    sha: run.head_sha,
+    branch: run.head_branch,
+    at: run.updated_at,
+    state: statuses.includes(state) ? state : "unknown",
+  };
+}
+export function history(data) {
+  const row = (v) =>
+    v &&
+    validTime(v.at) &&
+    sha.test(v.sha) &&
+    sha.test(v.fw) &&
+    ["success", "failure", "blocked"].includes(v.result)
+      ? { at: v.at, sha: v.sha, fw: v.fw, result: v.result }
+      : null;
+  return Object.fromEntries(
+    models.map((m) => [
+      m,
+      {
+        last: row(data[m]?.last),
+        passed:
+          data[m]?.passed?.result === "success" ? row(data[m].passed) : null,
+      },
+    ]),
+  );
+}
+export function entries(data) {
+  assert(Array.isArray(data.entries) && data.entries.length <= 100);
+  return data.entries.map((e, i) => {
+    assert(
+      short(e.title) &&
+        outcomes.includes(e.outcome) &&
+        number(e.duration) &&
+        Array.isArray(e.steps) &&
+        e.steps.length <= 200,
+    );
+    return {
+      title: e.title,
+      outcome: e.outcome,
+      duration: e.duration,
+      video: e.video === "clip-" + i + ".webm" ? e.video : null,
+      steps: e.steps.map((s) => {
+        assert(short(s.title) && typeof s.failed === "boolean" && number(s.ms));
+        return { title: s.title, ms: s.ms, failed: s.failed };
+      }),
+    };
+  });
+}
+const authorProfiles = ["corne", "lily58", "mona2", "dya-dash", "kyria"];
+export function collectAuthorJobs(result, run, jobs) {
+  for (const model of authorProfiles) {
+    const emulator = ["corne", "lily58"].includes(model);
+    const job = jobs.find(
+      (j) =>
+        j.name === (emulator ? "renode" : "firmware") + " (" + model + ")" &&
+        j.conclusion === "success",
+    );
+    if (
+      job &&
+      (!emulator ||
+        job.steps?.some(
+          (step) =>
+            step.name === "Run author firmware in Renode" &&
+            step.conclusion === "success",
+        )) &&
+      !result[model]
+    ) {
+      result[model] = {
+        run: publicRun(run),
+        scope: emulator ? "renode" : "build",
+      };
+    }
+  }
+}
+export function hardwareStatus(receipt, run, statuses) {
+  if (receipt.kind === "ping") return { kind: "ping" };
+  assert(
+    receipt.kind === "test" &&
+      number(receipt.pr) &&
+      receipt.pr > 0 &&
+      sha.test(receipt.sha),
+  );
+  const prefix =
+    "PR#" + receipt.pr + " " + run.id + "-" + run.run_attempt + " ";
+  const row = statuses.find(
+    (s) =>
+      s.context === "dya/hardware" &&
+      s.creator?.login === "github-actions[bot]" &&
+      typeof s.description === "string" &&
+      s.description.startsWith(prefix) &&
+      ["focused", "full", "quick", "standard"].includes(
+        s.description.slice(prefix.length),
+      ) &&
+      ["pending", "success", "failure", "error"].includes(s.state) &&
+      /^https:\/\/github\.com\/cormoran\/dya-studio\/actions\/runs\/[1-9]\d*$/.test(
+        s.target_url,
+      ),
+  );
+  return {
+    kind: "test",
+    pr: receipt.pr,
+    sha: receipt.sha,
+    state: row?.state ?? null,
+    url: row?.target_url ?? null,
+  };
+}
+function archive(run, name, temp) {
+  const artifact = api(
+    "actions/runs/" + run.id + "/artifacts?per_page=100",
+  ).artifacts.find((a) => a.name === name && !a.expired);
+  if (!artifact) return null;
+  assert(number(artifact.id) && artifact.size_in_bytes <= 100 * 1024 * 1024);
+  const path = join(temp, String(artifact.id) + ".zip");
+  writeFileSync(
+    path,
+    gh("actions/artifacts/" + artifact.id + "/zip", 100 * 1024 * 1024),
+  );
+  // Read only exact, builder-selected members, without extracting archive paths.
+  return (name, limit) =>
+    execFileSync("unzip", ["-p", path, name], { maxBuffer: limit });
+}
+export function build(out, env = process.env) {
+  const seed =
+    env.DASHBOARD_SEED_SHA || env.DASHBOARD_SEED_BRANCH
+      ? { sha: env.DASHBOARD_SEED_SHA, branch: env.DASHBOARD_SEED_BRANCH }
+      : null;
+  if (seed)
+    assert(
+      sha.test(seed.sha) &&
+        typeof seed.branch === "string" &&
+        seed.branch !== "main" &&
+        /^[A-Za-z0-9_./-]+$/.test(seed.branch),
+    );
+  mkdirSync(out, { recursive: true });
+  assert.equal(readdirSync(out).length, 0, "Output directory must be empty");
+  const tmp = mkdtempSync(join(tmpdir(), "studio-results-"));
+  try {
+    const data = {
+      updated: new Date().toISOString(),
+      main: api("commits/main").sha,
+      runs: {},
+      demo: null,
+      history: history({}),
+      historyRun: null,
+      hardware: null,
+      authorHistory: {},
+    };
+    assert(sha.test(data.main));
+    for (const key of Object.keys(workflows)) {
+      const list = runsFor(key, key === "hardware" ? null : seed);
+      const runs =
+        key === "hardware"
+          ? list.filter(
+              (r) =>
+                r.event === "workflow_dispatch" &&
+                r.actor?.login === "cormoran",
+            )
+          : list;
+      if (key === "hardware" && runs[0]?.conclusion === "success") {
+        const read = archive(
+          runs[0],
+          "hardware-receipt-" + runs[0].run_attempt,
+          tmp,
+        );
+        if (read) {
+          const receipt = JSON.parse(read("hardware-receipt.json", 16384));
+          const statuses =
+            receipt.kind === "test" && sha.test(receipt.sha)
+              ? api("commits/" + receipt.sha + "/statuses?per_page=100")
+              : [];
+          data.hardware = hardwareStatus(receipt, runs[0], statuses);
+        }
+      }
+      if (key === "author") {
+        for (const run of runs
+          .filter((r) => r.status === "completed")
+          .slice(0, 10)) {
+          const jobs = api(
+            "actions/runs/" +
+              run.id +
+              "/attempts/" +
+              run.run_attempt +
+              "/jobs?per_page=100",
+          ).jobs;
+          collectAuthorJobs(data.authorHistory, run, jobs);
+          if (Object.keys(data.authorHistory).length === authorProfiles.length)
+            break;
+        }
+      }
+      data.runs[key] = publicRun(runs[0]);
+      if (!["demo", "compatibility"].includes(key)) continue;
+      for (const run of runs.filter((r) => r.status === "completed")) {
+        // A rerun must not extend the original recording window.
+        const expires =
+          Math.min(
+            Date.parse(run.updated_at),
+            Date.parse(run.run_started_at || run.created_at),
+          ) +
+          7 * day;
+        if (key === "demo" && !(expires > Date.now())) continue;
+        const read = archive(
+          run,
+          key === "demo"
+            ? "demo-timeline-" + run.run_attempt
+            : "compatibility-history",
+          tmp,
+        );
+        if (!read) continue;
+        if (key === "compatibility") {
+          data.history = history(
+            JSON.parse(read("compatibility-history.json", 1048576)),
+          );
+          data.historyRun = publicRun(run);
+        } else {
+          const items = entries(JSON.parse(read("summary.json", 1048576)));
+          for (const item of items.filter((i) => i.video)) {
+            if (env.DASHBOARD_NO_MEDIA === "1") {
+              item.video = null;
+              continue;
+            }
+            const bytes = read(item.video, 25 * 1024 * 1024);
+            assert(
+              bytes
+                .subarray(0, 4)
+                .equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
+              "Expected WebM",
+            );
+            const dir = "media/" + Math.floor(expires / 1000);
+            mkdirSync(join(out, dir), { recursive: true });
+            item.video =
+              dir + "/" + run.id + "-" + run.run_attempt + "-" + item.video;
+            writeFileSync(join(out, item.video), bytes);
+          }
+          data.demo = {
+            run: publicRun(run),
+            mediaOmitted: env.DASHBOARD_NO_MEDIA === "1",
+            expires: new Date(expires).toISOString(),
+            entries: items,
+          };
+        }
+        break;
+      }
+    }
+    cpSync(join(import.meta.dirname, "site"), out, { recursive: true });
+    writeFileSync(join(out, "data.json"), JSON.stringify(data) + "\n");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  assert(process.argv[2], "Usage: node dashboard/build.mjs OUTPUT_DIR");
+  build(resolve(process.argv[2]));
+}

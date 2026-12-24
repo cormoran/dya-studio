@@ -1,0 +1,61 @@
+name: Deploy test dashboard
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows:
+      - Demo verification
+      - Keyboard compatibility
+      - renode-webserial-e2e
+      - Test and Build Web UI
+      - Author firmware compatibility
+      - Request hardware test
+      - Record hardware test result
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "31 19 * * *"
+
+permissions:
+  contents: read
+  actions: read
+  statuses: read
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'cormoran/dya-studio' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.head_repository.full_name == github.repository &&
+         contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event.workflow_run.event)))
+    concurrency:
+      group: test-dashboard-publication
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: preview-auto
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test dashboard/*.test.mjs dashboard-worker/*.test.mjs
+      - name: Collect public test results
+        run: node dashboard/build.mjs dashboard-worker/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Publish current results
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.58.0"
+          command: deploy --config dashboard-worker/wrangler.toml

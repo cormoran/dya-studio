@@ -119,15 +119,22 @@ jobs:
       - if: steps.platform.outputs.supported
         working-directory: e2e/renode
         run: bash npm-ci.sh && npx playwright install --with-deps chromium
-      - if: steps.platform.outputs.supported
+      - name: Run author firmware in Renode
+        if: steps.platform.outputs.supported
         working-directory: e2e/renode
         env:
+          MODEL: ${{ matrix.model }}
           ZMK_WC_RENODE_LIB: ${{ github.workspace }}/harness/scripts/lib/renode
           COMPATIBILITY_VIDEO: "1"
         run: |
           DEVICE_NAME=$(cat "$GITHUB_WORKSPACE/fw/device-name")
           export DEVICE_NAME
-          bash run-local.sh "$GITHUB_WORKSPACE/fw/zmk.elf" tests/compatibility/layout.spec.ts
+          spec=tests/compatibility/layout.spec.ts
+          if [ "$MODEL" = corne ]; then
+            spec=tests/compatibility/corne-layout.spec.ts
+            cp "$GITHUB_WORKSPACE/scripts/author-config/corne-layout.spec.ts" "$spec"
+          fi
+          bash run-local.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
       - uses: actions/upload-artifact@v4
         if: failure() && steps.platform.outputs.supported
         with:

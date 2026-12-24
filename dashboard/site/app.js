@@ -1,0 +1,277 @@
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+const names = {
+  success: "成功",
+  passed: "成功",
+  error: "環境エラー",
+  delivered: "送信完了",
+  failure: "失敗",
+  failed: "失敗",
+  blocked: "環境待ち",
+  timed_out: "時間切れ",
+  timedOut: "時間切れ",
+  cancelled: "中止",
+  interrupted: "中断",
+  skipped: "スキップ",
+  in_progress: "実行中",
+  queued: "待機中",
+  pending: "待機中",
+  waiting: "待機中",
+  requested: "受付済み",
+  neutral: "判定なし",
+  action_required: "対応待ち",
+  stale: "期限切れ",
+  startup_failure: "開始失敗",
+};
+const kinds = {
+  demo: ["Demo", "擬似デバイスの UI 操作"],
+  compatibility: ["機種別互換性", "中央側 firmware の巡回検証"],
+  renode: ["Renode E2E", "WebSerial とエミュレーター"],
+  ci: ["Web UI CI", "lint・ユニットテスト・ビルド"],
+  author: [
+    "作者版 firmware",
+    "固定した作者設定のビルド・対応機種の Renode 検証",
+  ],
+  hardware: ["実機テスト", "オーナーによる main からの手動依頼"],
+};
+const badge = (status) =>
+  el(
+    "span",
+    names[status] || (status ? "判定不明" : "記録なし"),
+    "badge " +
+      (["passed", "success"].includes(status)
+        ? "good"
+        : [
+              "failed",
+              "failure",
+              "timed_out",
+              "timedOut",
+              "startup_failure",
+            ].includes(status)
+          ? "bad"
+          : ["in_progress", "blocked", "pending", "queued", "waiting"].includes(
+                status,
+              )
+            ? "wait"
+            : ""),
+  );
+const date = (v) =>
+  new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(v));
+const age = (v) =>
+  Math.max(0, Math.floor((Date.now() - Date.parse(v)) / 86400000));
+const clock = (ms) => {
+  const s = Math.floor(ms / 1000);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+};
+function source(run) {
+  const n = el("span", undefined, "source");
+  const link = el("a", "#" + run.id + "." + run.attempt);
+  link.href =
+    "https://github.com/cormoran/dya-studio/actions/runs/" +
+    run.id +
+    "/attempts/" +
+    run.attempt;
+  n.append(link, el("code", run.branch + " @ " + run.sha.slice(0, 8)));
+  return n;
+}
+function renderRuns(data) {
+  $("metadata").textContent =
+    "更新 " + date(data.updated) + " JST　·　main @ " + data.main.slice(0, 8);
+  for (const [key, [title, scope]] of Object.entries(kinds)) {
+    const run = data.runs[key],
+      card = el("article", undefined, "card");
+    card.append(el("h3", title), el("small", scope));
+    if (key === "hardware") {
+      const receipt = data.hardware;
+      card.append(badge(run?.state === "success" ? "delivered" : run?.state));
+      if (receipt?.kind === "ping")
+        card.append(el("small", "署名付き ping を受領 · 実機検証は対象外"));
+      else if (receipt?.kind === "test") {
+        card.append(
+          el("small", "PR #" + receipt.pr + " @ " + receipt.sha.slice(0, 8)),
+        );
+        if (receipt.url) {
+          const link = el(
+            "a",
+            "実機判定 · " + (names[receipt.state] || "判定不明"),
+          );
+          link.href = receipt.url;
+          card.append(link);
+        } else card.append(el("small", "実機判定の記録なし"));
+      } else card.append(el("small", "実機判定の記録なし"));
+    } else card.append(badge(run?.state));
+    if (run) card.append(el("small", date(run.at) + " JST"), source(run));
+    $("runs").append(card);
+  }
+}
+function recording(entry, available, omitted) {
+  const details = el("details", undefined, "record"),
+    title = el("summary", entry.title + " · " + clock(entry.duration));
+  title.append(badge(entry.outcome));
+  details.append(title);
+  const split = el("div", undefined, "split"),
+    screen = el("div", undefined, "screen"),
+    steps = el("ol", undefined, "steps");
+  let video;
+  if (available && entry.video) {
+    video = el("video");
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.src = entry.video;
+    video.setAttribute("aria-label", entry.title);
+    video.addEventListener("error", () =>
+      screen.replaceChildren(
+        el("p", "録画を読み込めませんでした。", "unavailable"),
+      ),
+    );
+    screen.append(video);
+  } else
+    screen.append(
+      el(
+        "p",
+        !available
+          ? "録画の閲覧期限が終了しました。"
+          : omitted
+            ? "録画は上の GitHub Actions の実行記録から確認できます。"
+            : "この試行の録画はありません。",
+        "unavailable",
+      ),
+    );
+  for (const step of entry.steps) {
+    const li = el("li"),
+      node = el(video ? "button" : "span", undefined, "step");
+    node.append(
+      el("time", clock(step.ms)),
+      document.createTextNode(step.title + (step.failed ? " · 失敗" : "")),
+    );
+    if (video)
+      node.addEventListener("click", () => {
+        function seek() {
+          video.currentTime = step.ms / 1000;
+          video.play().catch(() => {});
+        }
+        if (video.readyState >= 1) seek();
+        else video.addEventListener("loadedmetadata", seek, { once: true });
+      });
+    li.append(node);
+    steps.append(li);
+  }
+  split.append(screen, steps);
+  details.append(split);
+  return details;
+}
+function renderDemo(demo) {
+  if (!demo) {
+    $("recordings").append(
+      el("div", "閲覧可能な Demo の実行記録はありません。", "empty"),
+    );
+    return;
+  }
+  const available = Date.parse(demo.expires) > Date.now();
+  $("demo-source").append(
+    "収録した実行 ",
+    source(demo.run),
+    "　閲覧期限 " + date(demo.expires) + " JST",
+  );
+  for (const [i, entry] of demo.entries.entries()) {
+    const details = recording(entry, available, demo.mediaOmitted);
+    details.open = i === 0;
+    $("recordings").append(details);
+  }
+  if (!demo.entries.length)
+    $("recordings").append(
+      el("div", "この実行に記録された試行はありません。", "empty"),
+    );
+}
+function renderHistory(data) {
+  for (const [id, name] of Object.entries({
+    corne: "Corne",
+    lily58: "Lily58",
+    sofle: "Sofle",
+    cradio: "Cradio / Sweep",
+  })) {
+    const { last, passed } = data.history[id],
+      tr = el("tr"),
+      th = el("th", name);
+    th.scope = "row";
+    const attempt = el("td"),
+      success = el("td"),
+      versions = el("td");
+    attempt.append(badge(last?.result));
+    if (last)
+      attempt.append(
+        el("small", date(last.at) + " JST"),
+        el(
+          "small",
+          "Studio " + last.sha.slice(0, 8) + " / FW " + last.fw.slice(0, 8),
+        ),
+      );
+    if (passed) {
+      const days = age(passed.at);
+      success.append(
+        el("span", date(passed.at) + " JST"),
+        el("small", days + "日前" + (days > 30 ? " · 期限超過" : "")),
+      );
+      versions.append(
+        el("code", passed.sha.slice(0, 8) + " / " + passed.fw.slice(0, 8)),
+      );
+    } else {
+      success.textContent = "成功歴なし";
+      versions.textContent = "—";
+    }
+    tr.append(th, attempt, success, versions);
+    $("models").append(tr);
+  }
+  const profiles = $("author-models");
+  for (const [model, name] of Object.entries({
+    corne: "Corne",
+    lily58: "Lily58",
+    mona2: "Mona2",
+    "dya-dash": "DYA Dash",
+    kyria: "Kyria",
+  })) {
+    const record = data.authorHistory?.[model];
+    const row = el("tr"),
+      th = el("th", name),
+      cell = el("td");
+    th.scope = "row";
+    row.append(
+      th,
+      el("td", ["corne", "lily58"].includes(model) ? "Renode" : "ビルド"),
+    );
+    if (record)
+      cell.append(
+        el("small", date(record.run.at) + " JST"),
+        source(record.run),
+      );
+    else cell.textContent = "確認できた成功なし";
+    row.append(cell);
+    profiles.append(row);
+  }
+  if (data.historyRun)
+    $("compat-source").append("履歴の取得元 ", source(data.historyRun));
+  else $("compat-source").textContent = "公開された巡回履歴がありません。";
+}
+try {
+  const response = await fetch("./data.json", { cache: "no-store" });
+  if (!response.ok) throw Error();
+  const data = await response.json();
+  renderRuns(data);
+  renderDemo(data.demo);
+  renderHistory(data);
+} catch {
+  $("metadata").textContent = "テスト結果を取得できませんでした。";
+  const retry = el("button", "再読み込み");
+  retry.addEventListener("click", () => location.reload());
+  $("metadata").append(" ", retry);
+}

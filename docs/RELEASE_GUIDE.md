@@ -21,19 +21,17 @@ manually (`workflow_dispatch`). It:
    today's date and existing git tags, then rewrites
    `src/i18n/releaseNotes.json`: the `upcoming` section becomes that version
    (dated today) and a fresh empty `upcoming` is prepended.
-2. Pushes the change to a temporary `release/run-<workflow run id>` branch and
-   opens a draft pull request to `main`. Repository Actions settings must allow
-   GitHub Actions to create pull requests.
-3. A maintainer marks the pull request ready for review. This human action
-   starts the normal pull-request `Test and Build Web UI` workflow; wait for the
-   required `build` check, review the promoted notes, and merge the pull
-   request. This keeps the release subject to the same branch rules as every
-   other change to `main`.
-4. The merged release pull request starts the publish job, which builds and
-   deploys the merged commit to Cloudflare Pages, then tags it
+2. Pushes the change to a temporary `release/run-<workflow run id>` branch
+   and opens a pull request to `main`.
+3. Review the promoted notes and wait for the required checks. When hardware
+   verification is enabled, follow the checklist below before merging. Until
+   enabled, the preparation workflow opens a draft and a maintainer marks it
+   ready for review to start the normal pull request build.
+4. The merged release pull request starts the publication workflow. It builds
+   and deploys the merged commit to Cloudflare Pages, then tags it
    `vYYYY.MM.DD.N`.
-5. Creates a GitHub Release whose body links to the matching section of the
-   release notes page (`/release-notes#YYYY.MM.DD.N`).
+5. The workflow creates a GitHub Release whose body links to the matching
+   section of the release notes page (`/release-notes#YYYY.MM.DD.N`).
 
 The temporary branch is retained until publishing succeeds. Before the pull
 request is merged, rerun the original preparation run rather than starting a
@@ -43,6 +41,22 @@ rerun its failed job from the merged pull request's workflow run.
 The version-resolution and JSON-rewrite logic lives in
 `src/lib/releaseVersioning.ts` and is unit-tested
 (`src/lib/__tests__/releaseVersioning.test.ts`).
+
+## Hardware verification for releases
+
+Enable the gate with the repository variable `HARDWARE_RELEASE_ENABLED=true`
+after setup and an end-to-end test of the protected workflows. The release
+GitHub App opens the PR ready for review. Repository Actions settings must
+allow GitHub Actions to submit pull request approvals. See
+[hardware testing](HARDWARE_TESTING.md) for setup and result recording.
+
+Wait for the web build, Renode E2E checks, demo verification, and a successful
+hardware result with restoration. The workflow submits an approval for the
+tested PR commit after the required jobs pass. A maintainer reviews and merges
+the PR. Publication independently checks the approval, the latest hardware
+result, CI, and the merged tree. Leave the original base and PR head unchanged.
+If `main` advances before the merge, prepare and test a fresh release candidate
+from the new base.
 
 ## Prepare release notes once before a release
 

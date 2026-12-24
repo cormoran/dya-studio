@@ -1,0 +1,131 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { trusted, entries, history } from "./build.mjs";
+
+const workflow = "demo-verification.yml";
+const run = {
+  head_repository: { full_name: "cormoran/dya-studio" },
+  path: ".github/workflows/" + workflow,
+  head_sha: "a".repeat(40),
+  head_branch: "main",
+  event: "schedule",
+  id: 100,
+  run_attempt: 1,
+  updated_at: "2026-12-24T10:00:00Z",
+};
+
+test("only main CI and an explicitly pinned same-repository seed are accepted", () => {
+  const seed = { branch: "reviewed", sha: run.head_sha };
+  const pr = { ...run, head_branch: seed.branch, event: "pull_request" };
+  assert(trusted(run, workflow));
+  assert(!trusted(pr, workflow));
+  assert(trusted(pr, workflow, seed));
+  assert(
+    !trusted(
+      { ...pr, head_repository: { full_name: "other/dya-studio" } },
+      workflow,
+      seed,
+    ),
+  );
+  assert(!trusted({ ...pr, head_sha: "b".repeat(40) }, workflow, seed));
+  assert(!trusted({ ...run, event: "pull_request_target" }, workflow));
+  assert(!trusted({ ...run, path: ".github/workflows/test.yml" }, workflow));
+});
+test("selects only publishable fields, exact clip names and validated outcomes", () => {
+  const item = {
+    title: "Demo",
+    duration: 100,
+    outcome: "passed",
+    video: "clip-0.webm",
+    trace: "private",
+    steps: [{ title: "Connect", ms: 90, failed: false, error: "private" }],
+  };
+  assert.deepEqual(entries({ entries: [item] }), [
+    {
+      title: item.title,
+      duration: 100,
+      outcome: "passed",
+      video: item.video,
+      steps: [{ title: "Connect", ms: 90, failed: false }],
+    },
+  ]);
+  assert.equal(
+    entries({ entries: [{ ...item, video: "../private.webm" }] })[0].video,
+    null,
+  );
+  assert.throws(() => entries({ entries: [{ ...item, outcome: "unknown" }] }));
+  assert.throws(() =>
+    entries({
+      entries: [{ ...item, steps: [{ ms: -1, title: "oops", failed: false }] }],
+    }),
+  );
+});
+test("preserves historical success separately and omits unknown models and log fields", () => {
+  const passed = {
+    at: run.updated_at,
+    sha: run.head_sha,
+    fw: "b".repeat(40),
+    result: "success",
+  };
+  const last = { ...passed, result: "failure", at: "2026-12-25T10:00:00Z" };
+  const clean = history({
+    corne: { last: { ...last, log: "private" }, passed },
+    sofle: { passed: last },
+    other: { passed },
+  });
+  assert.deepEqual(clean.corne, { last, passed });
+  assert.deepEqual(clean.sofle, { last: null, passed: null });
+  assert(!Object.hasOwn(clean, "other"));
+});
+
+test("hardware separates ping and result, omits private fields and disallows other request status links", async () => {
+  const { hardwareStatus } = await import("./build.mjs");
+  const receipt = { kind: "test", sha: run.head_sha, pr: 7 };
+  const row = {
+    context: "dya/hardware",
+    creator: { login: "github-actions[bot]" },
+    state: "success",
+    description: "PR#7 100-1 full",
+    target_url: "https://github.com/cormoran/dya-studio/actions/runs/123",
+    private: "x",
+  };
+  assert.deepEqual(hardwareStatus({ kind: "ping" }, run, [row]), {
+    kind: "ping",
+  });
+  assert.deepEqual(hardwareStatus(receipt, run, [row]), {
+    ...receipt,
+    state: "success",
+    url: row.target_url,
+  });
+  for (const patch of [
+    { description: "PR#7 100-2 full" },
+    { target_url: "https://private.example/" },
+    { creator: { login: "other" } },
+  ]) {
+    assert.equal(
+      hardwareStatus(receipt, run, [{ ...row, ...patch }]).state,
+      null,
+    );
+  }
+});
+test("author firmware reports build-only and requires an executed Renode step", async () => {
+  const { collectAuthorJobs } = await import("./build.mjs");
+  const result = {};
+  collectAuthorJobs(result, run, [
+    { name: "firmware (kyria)", conclusion: "success" },
+    { name: "firmware (corne)", conclusion: "success" },
+    {
+      name: "renode (corne)",
+      conclusion: "success",
+      steps: [{ name: "Run author firmware in Renode", conclusion: "skipped" }],
+    },
+    {
+      name: "renode (lily58)",
+      conclusion: "success",
+      steps: [{ name: "Run author firmware in Renode", conclusion: "success" }],
+    },
+  ]);
+  assert.equal(result.kyria.scope, "build");
+  assert.equal(result.lily58.scope, "renode");
+  assert(!result.corne);
+});
