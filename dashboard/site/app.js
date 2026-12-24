@@ -248,7 +248,14 @@ function renderHistory(data) {
     th.scope = "row";
     row.append(
       th,
-      el("td", ["corne", "lily58"].includes(model) ? "Renode" : "ビルド"),
+      el(
+        "td",
+        {
+          corne: "Renode · 36キー表示",
+          lily58: "Renode · 保存と再読込",
+          kyria: "Renode · ロック画面とキャンセル",
+        }[model] ?? "ビルド",
+      ),
     );
     if (record)
       cell.append(
