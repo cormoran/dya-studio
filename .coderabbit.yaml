@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ja-JP
+tone_instructions: >-
+  差分に起因する問題を優先し、発生条件、ユーザーへの影響、修正案を簡潔に示してください。
+  UI ラベルと識別子は原文を保ち、未検証の挙動は推測と明記してください。
+
+reviews:
+  profile: chill
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+  # Keep the PR template and the author's description intact.
+  high_level_summary_in_walkthrough: true
+  collapse_walkthrough: true
+  poem: false
+  path_filters:
+    # buf.gen.yaml generates these bindings from proto/.
+    - "!src/proto/**"
+  path_instructions:
+    - path: "src/**/*.{ts,tsx}"
+      instructions: >-
+        観測可能な挙動が変わる場合は docs/spec/README.md から該当ページと共有モジュールを辿り、
+        利用条件、失敗時の復帰、保存先の変更が仕様とテストに反映されているか確認する。
+        共有部品では他の呼び出し元への影響も追い、仕様との矛盾には該当 ID を添える。
+    - path: "src/hooks/**/*.ts"
+      instructions: >-
+        デバイス操作では firmware の capability と unlock 条件を確認する。
+        切断や対象変更の後に古い RPC 応答や予約済み書き込みが別の対象に作用しないか追う。
+        保存処理ではページごとに RAM 反映と flash 保存を区別し、flush 完了後も
+        例外の捕捉、false 戻り値、読み戻しの不一致で Saved を誤表示しないか確認する。
+    - path: "src/**/*.tsx"
+      instructions: >-
+        訪問済みタブは非表示でもマウントされたまま残る。TabActiveContext の切り替えで
+        ポーリングやストリームが停止・再開し、購読が重複しないか確認する。
+        表示文言を変更した場合は日本語と英語の両方を確認する。
+    - path: "src/lib/transport/**/*.ts"
+      instructions: >-
+        切断時の購読解除と再接続時の状態初期化を確認する。Demo の応答や通知が
+        実機向けコードの失敗経路を隠さないか確認し、Demo の結果から実機の永続化を推定しない。
+    - path: "src/lib/abyss/**/*.ts"
+      instructions: >-
+        OAuth では callback の origin と state の照合、開始タブの PKCE 情報の扱いを確認する。
+        キーマップ適用では skipped、remaining、unverified を区別し、部分適用や
+        読み戻し失敗を完全成功として扱わないか確認する。
+    - path: "proto/**/*.proto"
+      instructions: >-
+        既存 firmware との通信互換性を確認する。フィールド番号や enum 値の再利用、
+        oneof の変更、旧 firmware が新しい値を返さない場合のクライアント処理に注意する。
+    - path: "electron/**/*.ts"
+      instructions: >-
+        renderer の分離、serial 権限の付与先、外部 URL を開く経路を確認し、
+        信頼できないページにデバイスや OS へのアクセスを広げる変更を指摘する。
+    - path: "docs/spec/**/*.md"
+      instructions: >-
+        ページとモジュールの仕様では既存 ID の維持、実装根拠、要求と現状の区別を確認する。
+        コード確認、Demo、Renode、実機の検証範囲を混同していないか確認する。
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "docs/spec/AUTHORING.md"
