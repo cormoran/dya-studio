@@ -37,7 +37,7 @@ const kinds = {
     "作者版 firmware",
     "固定した作者設定のビルド・対応機種の Renode 検証",
   ],
-  hardware: ["実機テスト", "オーナーによる main からの手動依頼"],
+  hardware: ["実機テスト", "手動・ラベル・リリースからの依頼"],
 };
 const badge = (status) =>
   el(

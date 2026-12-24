@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   prepare-release:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (vars.HARDWARE_RELEASE_ENABLED != 'true' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)) }}
     permissions:
       contents: write
       pull-requests: write

@@ -29,7 +29,9 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
         (github.event.workflow_run.head_repository.full_name == github.repository &&
-         contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event.workflow_run.event)))
+         (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event.workflow_run.event) ||
+          (github.event.workflow_run.event == 'pull_request_target' && github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.path == '.github/workflows/hardware-test.yml'))))
     concurrency:
       group: test-dashboard-publication
       cancel-in-progress: false

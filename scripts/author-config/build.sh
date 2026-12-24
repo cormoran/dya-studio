@@ -58,13 +58,14 @@ else
 fi
 cd author
 cd "$(west topdir)"
-west update --narrow
-west zephyr-export
-west manifest --freeze > "$output/west-frozen.yml"
+west update --narrow --fetch-opt=--depth=1
+west manifest --freeze --active-only > "$output/west-frozen.yml"
 
 config="$workspace/author/config"
 snippets=(-S studio-rpc-usb-uart)
-cmake_args=("-DSHIELD=$shield" "-DZMK_CONFIG=$config")
+zephyr_project=$(west list zephyr -f "{abspath}")
+cmake_args=("-DSHIELD=$shield" "-DZMK_CONFIG=$config"
+  "-DZephyr_DIR=$zephyr_project/share/zephyr-package/cmake")
 case "$profile" in
   mona2)
     cmake_args+=("-DZMK_EXTRA_MODULES=$workspace/author")

@@ -61,6 +61,13 @@ export function trusted(run, workflow, seed) {
     !validTime(run.updated_at)
   )
     return false;
+  if (workflow === workflows.hardware && run.event === "pull_request_target") {
+    return (
+      run.head_branch === "main" &&
+      ["cormoran", "dya-studio-release[bot]"].includes(run.actor?.login) &&
+      run.conclusion === "success"
+    );
+  }
   if (
     run.head_branch === "main" &&
     ["push", "schedule", "workflow_dispatch"].includes(run.event)
@@ -254,8 +261,9 @@ export function build(out, env = process.env) {
         key === "hardware"
           ? list.filter(
               (r) =>
-                r.event === "workflow_dispatch" &&
-                r.actor?.login === "cormoran",
+                r.event === "pull_request_target" ||
+                (r.event === "workflow_dispatch" &&
+                  r.actor?.login === "cormoran"),
             )
           : list;
       if (key === "hardware" && runs[0]?.conclusion === "success") {

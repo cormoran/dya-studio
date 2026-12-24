@@ -5,6 +5,7 @@ import {
   app,
   authorize,
   checkCandidate,
+  expiredRequest,
   context,
   label,
   latestHardwareStatus,
@@ -85,6 +86,8 @@ test("release requires app, provenance, correct base and exactly promoted notes"
   const base = "a".repeat(40);
   const run = {
     id: 5,
+    actor: repository.owner,
+    triggering_actor: repository.owner,
     event: manual,
     head_branch: "main",
     path: ".github/workflows/release.yml",
@@ -104,6 +107,10 @@ test("release requires app, provenance, correct base and exactly promoted notes"
   };
   assert.equal(authorize(release, event, target), "release");
   checkCandidate(release, run, commit);
+  for (const field of ["actor", "triggering_actor"])
+    assert.throws(() =>
+      checkCandidate(release, { ...run, [field]: fork.user }, commit),
+    );
   assert.throws(() => authorize({ ...release, user: pr.user }, event, target));
   assert.throws(() =>
     checkCandidate(release, { ...run, path: "untrusted.yml" }, commit),
@@ -128,6 +135,11 @@ test("late, duplicate, superseded and untrusted results cannot settle a request"
     created_at: new Date(now).toISOString(),
   };
   validatePending(status, pr, "123-1", now);
+  const deadline = now + 8 * 3600000;
+  assert(!expiredRequest(status, pr, deadline - 1));
+  assert(expiredRequest(status, pr, deadline));
+  assert(!expiredRequest({ ...status, state: "success" }, pr, deadline));
+  assert(!expiredRequest(status, { ...pr, number: 9 }, deadline));
   for (const update of [
     { state: "success" },
     { creator: fork.user },

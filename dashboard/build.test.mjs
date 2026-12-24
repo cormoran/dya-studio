@@ -129,3 +129,27 @@ test("author firmware reports build-only and requires an executed Renode step", 
   assert.equal(result.lily58.scope, "renode");
   assert(!result.corne);
 });
+
+test("target receipts require the trusted main workflow, actor and delivery", () => {
+  const workflow = "hardware-test.yml";
+  const target = {
+    ...run,
+    path: ".github/workflows/" + workflow,
+    event: "pull_request_target",
+    actor: { login: "cormoran" },
+    conclusion: "success",
+  };
+  assert(trusted(target, workflow));
+  assert(
+    trusted(
+      { ...target, actor: { login: "dya-studio-release[bot]" } },
+      workflow,
+    ),
+  );
+  for (const patch of [
+    { actor: { login: "other" } },
+    { head_branch: "fork" },
+    { conclusion: "skipped" },
+  ])
+    assert(!trusted({ ...target, ...patch }, workflow));
+});

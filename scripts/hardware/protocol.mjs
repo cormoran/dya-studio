@@ -30,6 +30,8 @@ export function releaseRun(pr) {
 export function checkCandidate(pr, run, commit) {
   assert.equal(String(run.id), releaseRun(pr));
   assert.equal(run.event, "workflow_dispatch");
+  assert.equal(run.actor?.id, pr.base.repo.owner.id);
+  assert.equal(run.triggering_actor?.id, pr.base.repo.owner.id);
   assert.equal(run.path, ".github/workflows/release.yml");
   assert.equal(run.head_branch, "main");
   assert(shaPattern.test(run.head_sha));
@@ -167,4 +169,14 @@ export function releaseRunPassed(run, jobs, pr, workflow, required) {
       jobs.some((job) => job.name === name && job.conclusion === "success"),
     )
   );
+}
+
+export function expiredRequest(status, pr, now = Date.now()) {
+  if (status?.state !== "pending") return false;
+  try {
+    readHardwareStatus(status, pr, "pending", Infinity, now);
+  } catch {
+    return false;
+  }
+  return now - Date.parse(status.created_at) >= 8 * 3600_000;
 }

@@ -1,5 +1,7 @@
 name: Record hardware test result
 on:
+  schedule:
+    - cron: "23 * * * *"
   workflow_run:
     workflows: [Test and Build Web UI, renode-webserial-e2e, Demo verification]
     types: [completed]
@@ -28,6 +30,7 @@ jobs:
   verify:
     if: >-
       github.ref == 'refs/heads/main' &&
+      (github.run_attempt == 1 || github.triggering_actor == github.repository_owner) &&
       ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
        (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -55,4 +58,48 @@ jobs:
           node-version: 24
       - run: node scripts/hardware/result.mjs
         env:
+          GH_TOKEN: ${{ github.token }}
+
+  overdue:
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      contents: read
+      statuses: read
+    outputs:
+      prs: ${{ steps.find.outputs.prs }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: find
+        run: node scripts/hardware/expire.mjs list
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  expire:
+    needs: overdue
+    if: needs.overdue.outputs.prs != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      contents: read
+      statuses: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.overdue.outputs.prs) }}
+    concurrency:
+      group: hardware-request-${{ matrix.pr }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node scripts/hardware/expire.mjs settle
+        env:
+          PR: ${{ matrix.pr }}
           GH_TOKEN: ${{ github.token }}

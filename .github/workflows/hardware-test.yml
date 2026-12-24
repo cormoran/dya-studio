@@ -21,6 +21,7 @@ jobs:
   request:
     if: >-
       github.ref == 'refs/heads/main' &&
+      (github.run_attempt == 1 || github.triggering_actor == github.repository_owner) &&
       ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
        (github.event.action == 'labeled' && github.event.label.name == 'hardware-test' &&
         github.event.sender.id == github.event.repository.owner.id) ||

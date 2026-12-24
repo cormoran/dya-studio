@@ -87,10 +87,12 @@ jobs:
           case "$MODEL" in corne|lily58|cradio|sofle) ;; *) exit 1 ;; esac
           git config --global --add safe.directory "$GITHUB_WORKSPACE/zmk"
           west init -l zmk/app
-          west update --narrow
+          cd zmk
+          west update --narrow --fetch-opt=--depth=1
           west zephyr-export
-          west build -s zmk/app -b nice_nano//zmk -d build -S studio-rpc-usb-uart -- \
+          west build -s app -b nice_nano//zmk -d "$GITHUB_WORKSPACE/build" -S studio-rpc-usb-uart -- \
             -DSHIELD="${MODEL}_left" -DCONFIG_ZMK_STUDIO=y -DCONFIG_ZMK_STUDIO_LOCKING=n
+          cd "$GITHUB_WORKSPACE"
           device=$(sed -n 's/^CONFIG_ZMK_KEYBOARD_NAME="\([^"]*\)"$/\1/p' build/zephyr/.config)
           test -n "$device"
           echo "device=$device" >> "$GITHUB_OUTPUT"

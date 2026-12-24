@@ -41,7 +41,7 @@ The repository owner dispatches **Record hardware test result** from `main`
 with the PR number, exact head SHA, and request ID. Select the observed result.
 Select `success` and confirm restoration after every required check passes.
 Use `failure` for a failed check and `error` when testing could not complete.
-A request can accept a result for eight hours. Request a new run for a changed
+A request can accept a result for eight hours. An hourly job marks overdue requests on current open PR heads as errors. Request a new run for a changed
 revision, missed deadline, or failed delivery.
 
 For a release, automated approval waits for a current success and the
