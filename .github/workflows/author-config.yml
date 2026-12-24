@@ -68,7 +68,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Describe build-only coverage
-        if: matrix.model != 'corne' && matrix.model != 'lily58' && matrix.model != 'kyria'
+        if: matrix.model == 'dya-dash'
         shell: bash
         run: echo 'Firmware build only. Renode platform coverage is pending for this profile.' >> "$GITHUB_STEP_SUMMARY"
 
@@ -88,7 +88,7 @@ jobs:
           MODEL: ${{ matrix.model }}
         run: |
           case "$MODEL" in
-            corne|lily58|kyria) echo "supported=true" >> "$GITHUB_OUTPUT" ;;
+            corne|lily58|kyria|mona2) echo "supported=true" >> "$GITHUB_OUTPUT" ;;
             *) echo 'Renode not run. This profile still needs platform validation.' >> "$GITHUB_STEP_SUMMARY" ;;
           esac
       - uses: actions/checkout@v5
@@ -133,13 +133,18 @@ jobs:
           spec=tests/compatibility/layout.spec.ts
           if [ "$MODEL" = corne ]; then
             spec=tests/compatibility/corne-layout.spec.ts
-          elif [ "$MODEL" = kyria ]; then
-            spec=tests/compatibility/kyria-lock.spec.ts
+          elif [ "$MODEL" != lily58 ]; then
+            spec=tests/compatibility/locked.spec.ts
           fi
           if [ "$MODEL" != lily58 ]; then
             cp "$GITHUB_WORKSPACE/scripts/author-config/${spec##*/}" "$spec"
           fi
-          bash ../../scripts/hardware/run-nice-nano.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
+          if [ "$MODEL" = mona2 ]; then
+            python3 ../../scripts/author-config/mona2-platform.py
+            RENODE_PLATFORM=dya2 RENODE_READY_TIMEOUT=360 bash run-local.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
+          else
+            bash ../../scripts/hardware/run-nice-nano.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
+          fi
       - uses: actions/upload-artifact@v4
         if: failure() && steps.platform.outputs.supported
         with:

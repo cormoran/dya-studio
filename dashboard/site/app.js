@@ -253,6 +253,7 @@ function renderHistory(data) {
         {
           corne: "Renode · 36キー表示",
           lily58: "Renode · 保存と再読込",
+          mona2: "Renode · ロック画面とキャンセル",
           kyria: "Renode · ロック画面とキャンセル",
         }[model] ?? "ビルド",
       ),

@@ -112,6 +112,7 @@ test("author firmware reports build-only and requires an executed Renode step", 
   const { collectAuthorJobs } = await import("./build.mjs");
   const result = {};
   collectAuthorJobs(result, run, [
+    { name: "firmware (dya-dash)", conclusion: "success" },
     { name: "firmware (mona2)", conclusion: "success" },
     { name: "firmware (kyria)", conclusion: "success" },
     {
@@ -131,7 +132,8 @@ test("author firmware reports build-only and requires an executed Renode step", 
       steps: [{ name: "Run author firmware in Renode", conclusion: "success" }],
     },
   ]);
-  assert.equal(result.mona2.scope, "build");
+  assert.equal(result["dya-dash"].scope, "build");
+  assert(!result.mona2);
   assert(!result.kyria);
   collectAuthorJobs(result, run, [
     {
