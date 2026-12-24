@@ -1,5 +1,7 @@
 # Testing Guide for Coding Agents
 
+See the proposed [release test design](RELEASE_TEST_DESIGN.md) for specification coverage, firmware persistence, and hardware automation. The plan is not yet a release requirement.
+
 For browser-based exploratory testing, start with the [product specifications](spec/README.md) and [exploratory UI testing guide](spec/EXPLORATORY_TESTING.md). Unit tests below complement browser observations; neither should be reported as the other. Run `npm run spec:check` when editing specifications.
 
 ```bash
