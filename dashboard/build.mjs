@@ -283,6 +283,21 @@ export function prepareArchive(out, env = process.env) {
   }
 }
 
+// The manual split experiment can time out while both required jobs pass.
+export function renodeResults(jobs) {
+  const results = {};
+  for (const id of [
+    "official-unlocked",
+    "dya2-nonsplit-unlocked",
+    "dya2-unlocked",
+  ]) {
+    const job = jobs.find((item) => item.name === "e2e (" + id + ")");
+    const state = job?.conclusion ?? job?.status;
+    if (statuses.includes(state)) results[id] = state;
+  }
+  return results;
+}
+
 export function build(out, env = process.env) {
   const seed =
     env.DASHBOARD_SEED_SHA || env.DASHBOARD_SEED_BRANCH
@@ -321,6 +336,14 @@ export function build(out, env = process.env) {
                   r.actor?.login === "cormoran"),
             )
           : list;
+      if (key === "renode" && runs[0]?.status === "completed") {
+        const current = runs[0];
+        data.renodeResults = renodeResults(
+          api(
+            `actions/runs/${current.id}/attempts/${current.run_attempt}/jobs?per_page=100`,
+          ).jobs,
+        );
+      }
       if (key === "hardware" && runs[0]?.conclusion === "success") {
         const read = archive(
           runs[0],
