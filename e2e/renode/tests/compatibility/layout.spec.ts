@@ -1,9 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { connect } from "../support/connect";
 
-// The upstream base layers all expose Q at a simple keypress position.
+// Use a standard letter. F13 is outside the usage range of upstream
+// builds without the extended keyboard report. Other F positions must
+// never satisfy the check for the one we changed.
 // Use the rendered position for subsequent checks, including restoration.
-test("upstream central: read layout, edit, save, reload and restore Q", async ({
+test("Studio central: read layout, edit, save, reload and restore Q", async ({
   page,
 }) => {
   test.setTimeout(300000);
@@ -34,12 +36,12 @@ test("upstream central: read layout, edit, save, reload and restore Q", async ({
     await expect(reload).toBeEnabled({ timeout: 90000 });
     await expect(target(key)).toBeVisible();
   };
-  await change("Q", "F13");
+  await change("Q", "F");
   await button("Reset").click();
   await page.getByText("Discard", { exact: true }).click();
   await expect(target("Q")).toBeVisible();
-  await change("Q", "F13");
-  await save("F13");
-  await change("F13", "Q");
+  await change("Q", "F");
+  await save("F");
+  await change("F", "Q");
   await save("Q");
 });
