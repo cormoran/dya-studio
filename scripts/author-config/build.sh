@@ -64,7 +64,9 @@ if [ "$profile" = mona2 ]; then
   done
 fi
 
-if [ "$profile" = dya-dash ]; then
+# Keep Zephyr beside the author module. Nesting Zephyr under it would
+# overwrite the module's zephyr/ metadata with the RTOS checkout.
+if [[ "$profile" = dya-dash || "$profile" = mona2 ]]; then
   west init -l author --mf config/west.yml
 else
   west init -l author/config
