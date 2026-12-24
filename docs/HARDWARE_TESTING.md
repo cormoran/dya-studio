@@ -77,3 +77,14 @@ requests. Never run untrusted PR scripts with credentials or device access.
 Use an isolated, approved test build with a trusted driver. If that is
 unavailable, report an error. The private runner handles device locks,
 recovery and evidence separately from this public repository.
+
+## Dedicated USB fixture scenario
+
+Use [the typed scenario](../scripts/hardware/fixture.ts) with the [USB-only fixture](https://github.com/cormoran/zmk-keyboard-dya2/pull/13) on an isolated, recoverable test board. Keep a trusted copy of the scenario and the platform adapter outside the PR checkout. Never execute code supplied by the candidate in the privileged runner. Review the revision and isolate the application under test.
+
+The adapter opens the real browser chooser, verifies that the intended fixture is present and checks its installed firmware against the expected SHA-256. Record the Studio head SHA separately. Map fresh reads to the complete Base binding list in position order, including non-rendered positions. Reject missing values. Use visible Studio controls for edits, Save and Reboot. Do not accept a stale page, a simulated serial connection or a second reader.
+
+- `focused` checks the unlocked USB fixture and a fresh read of an unchanged keymap.
+- `persistence` changes only position zero from A to F, checks its neighbours, saves, reads back, waits twelve seconds, reboots and reads again after USB re-enumeration. The inverse change must survive the same cycle. The budget is two saves and two reboots. This is one scenario in a full profile.
+
+Enforce bounded operations and a hard deadline in the private supervisor. Stop edits on any unexpected response. Verify the original fixture state independently, including after a failed test. Always close the browser, verify the original image and settings, and release the lease in that order. The scenario's return value describes only its checks. Report hardware success after all required scenarios and outer cleanup have succeeded. Keep failure traces and device identifiers private.
