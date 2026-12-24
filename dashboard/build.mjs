@@ -229,6 +229,60 @@ function archive(run, name, temp) {
   return (name, limit) =>
     execFileSync("unzip", ["-p", path, name], { maxBuffer: limit });
 }
+function demoReport(read, run, expires, out, env) {
+  const items = entries(JSON.parse(read("summary.json", 1048576)));
+  for (const item of items.filter((i) => i.video)) {
+    if (env.DASHBOARD_NO_MEDIA === "1") {
+      item.video = null;
+      continue;
+    }
+    const bytes = read(item.video, 25 * 1024 * 1024);
+    assert(
+      bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
+      "Expected WebM",
+    );
+    const dir = "media/" + Math.floor(expires / 1000);
+    mkdirSync(join(out, dir), { recursive: true });
+    item.video = dir + "/" + run.id + "-" + run.run_attempt + "-" + item.video;
+    writeFileSync(join(out, item.video), bytes);
+  }
+  return {
+    run: publicRun(run),
+    mediaOmitted: env.DASHBOARD_NO_MEDIA === "1",
+    expires: new Date(expires).toISOString(),
+    entries: items,
+  };
+}
+
+// Archive the triggering run even when a newer run already owns the dashboard.
+export function prepareArchive(out, env = process.env) {
+  assert(
+    /^[1-9]\d*$/.test(env.DEMO_RUN) && /^[1-9]\d*$/.test(env.DEMO_ATTEMPT),
+  );
+  const run = api(
+    "actions/runs/" + env.DEMO_RUN + "/attempts/" + env.DEMO_ATTEMPT,
+  );
+  assert(
+    trusted(run, workflows.demo) &&
+      run.status === "completed" &&
+      String(run.id) === env.DEMO_RUN &&
+      String(run.run_attempt) === env.DEMO_ATTEMPT,
+  );
+  const expires = Date.parse(run.run_started_at || run.created_at) + 7 * day;
+  assert(expires > Date.now());
+  mkdirSync(out, { recursive: true });
+  assert.equal(readdirSync(out).length, 0);
+  const tmp = mkdtempSync(join(tmpdir(), "demo-archive-"));
+  try {
+    const read = archive(run, "demo-timeline-" + run.run_attempt, tmp);
+    assert(read, "Missing Demo artifact");
+    const demo = demoReport(read, run, expires, out, env);
+    writeFileSync(join(out, "data.json"), JSON.stringify({ demo }));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 export function build(out, env = process.env) {
   const seed =
     env.DASHBOARD_SEED_SHA || env.DASHBOARD_SEED_BRANCH
@@ -323,31 +377,7 @@ export function build(out, env = process.env) {
           );
           data.historyRun = publicRun(run);
         } else {
-          const items = entries(JSON.parse(read("summary.json", 1048576)));
-          for (const item of items.filter((i) => i.video)) {
-            if (env.DASHBOARD_NO_MEDIA === "1") {
-              item.video = null;
-              continue;
-            }
-            const bytes = read(item.video, 25 * 1024 * 1024);
-            assert(
-              bytes
-                .subarray(0, 4)
-                .equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
-              "Expected WebM",
-            );
-            const dir = "media/" + Math.floor(expires / 1000);
-            mkdirSync(join(out, dir), { recursive: true });
-            item.video =
-              dir + "/" + run.id + "-" + run.run_attempt + "-" + item.video;
-            writeFileSync(join(out, item.video), bytes);
-          }
-          data.demo = {
-            run: publicRun(run),
-            mediaOmitted: env.DASHBOARD_NO_MEDIA === "1",
-            expires: new Date(expires).toISOString(),
-            entries: items,
-          };
+          data.demo = demoReport(read, run, expires, out, env);
         }
         break;
       }
@@ -364,5 +394,6 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   assert(process.argv[2], "Usage: node dashboard/build.mjs OUTPUT_DIR");
-  build(resolve(process.argv[2]));
+  if (process.argv[3] === "--archive") prepareArchive(resolve(process.argv[2]));
+  else build(resolve(process.argv[2]));
 }

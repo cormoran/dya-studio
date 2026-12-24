@@ -61,12 +61,37 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.58.0"
           command: deploy --config dashboard-worker/wrangler.toml
-      - name: Archive the completed synthetic Demo run
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/demo-verification.yml' && github.run_attempt == 1
+
+  archive:
+    if: >-
+      github.repository == 'cormoran/dya-studio' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.path == '.github/workflows/demo-verification.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event.workflow_run.event) &&
+      github.event.workflow_run.conclusion != 'cancelled' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview-auto
+    env:
+      DEMO_RUN: ${{ github.event.workflow_run.id }}
+      DEMO_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Collect one completed Demo run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node dashboard/build.mjs dashboard-worker/dist --archive
+      - name: Archive the validated synthetic report
         env:
           BUCKET: ${{ secrets.TEST_EVIDENCE_BUCKET }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          DEMO_RUN: ${{ github.event.workflow_run.id }}
-          DEMO_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: node dashboard/archive.mjs
