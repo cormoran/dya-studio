@@ -100,6 +100,15 @@ Repository Actions settings must
 allow GitHub Actions to submit pull request approvals. See
 [hardware testing](HARDWARE_TESTING.md) for setup and result recording.
 
+When coordinating a private test, follow the
+[release result handoff](HARDWARE_TESTING.md#release-result-handoff).
+Keep the owner coordinator responsible through GitHub readback. Before
+the trial, identify the private reply route, exact request and expiry.
+After testing, review the evidence, record the authorized result, return
+the receipt and check approval separately. A private attachment alone
+leaves the PR pending. If a handoff or approval is blocked, surface it
+before the eight-hour deadline.
+
 Wait for the web build, Renode E2E checks, demo verification, and a successful
 hardware result with restoration. The workflow submits an approval for the
 tested PR commit after the required jobs pass. A maintainer reviews and merges
