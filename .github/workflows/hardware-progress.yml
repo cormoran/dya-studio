@@ -16,12 +16,16 @@ on:
         description: Request run ID and attempt
         type: string
         required: true
+      observed_at:
+        description: Optional UTC timestamp from the reporter (ISO 8601 with milliseconds)
+        type: string
       milestone:
         type: choice
         required: true
         options:
           - accepted
           - preparing
+          - prepared
           - usb
           - usb_done
           - ble

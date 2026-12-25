@@ -93,7 +93,7 @@ test("late initial sync, duplicate and older milestones cannot rewind progress",
   assert.equal(progress(args), undefined);
   args.status.description = "PR#42 51-1 full";
   const next = publish(args);
-  assert.doesNotMatch(next, /BLE|50-1/);
+  assert.doesNotMatch(next, /BLE を検証中|50-1/);
   assert.match(next, /51-1/);
 });
 
@@ -183,7 +183,7 @@ test("dispatcher passes only public request fields for a release", async () => {
     request_id: "50-1",
     private: "local-only",
   };
-  assert.deepEqual(dispatchArgs(request, "split"), [
+  assert.deepEqual(dispatchArgs(request, "split", new Date(now)), [
     "workflow",
     "run",
     "hardware-progress.yml",
@@ -199,6 +199,8 @@ test("dispatcher passes only public request fields for a release", async () => {
     "request=50-1",
     "-f",
     "milestone=split",
+    "-f",
+    "observed_at=" + new Date(now).toISOString(),
   ]);
   for (const field of [
     { external: true },
@@ -209,4 +211,74 @@ test("dispatcher passes only public request fields for a release", async () => {
   ])
     assert.throws(() => dispatchArgs({ ...request, ...field }, "split"));
   assert.throws(() => dispatchArgs(request, "success"));
+});
+
+test("list every task up front and time each attempt at source, excluding queue delay", () => {
+  const a = setup();
+  const initial = publish(a);
+  for (const label of [
+    "依頼・受付",
+    "試験環境",
+    "USB",
+    "BLE",
+    "分割同期",
+    "復元",
+    "結果報告",
+  ])
+    assert(initial.includes(label));
+  assert.equal(initial.match(/未着手/g).length, 6);
+  let n = 10;
+  const send = (code, seconds) => {
+    const update = dispatch(code, n++);
+    update.input.observed_at = new Date(now + seconds * 1000).toISOString();
+    a.now = now + seconds * 1000 + 30000;
+    return publish(a, update);
+  };
+  send("accepted", 0);
+  send("preparing", 1);
+  send("prepared", 12);
+  send("usb", 15);
+  send("blocked", 80);
+  send("retrying", 83);
+  const retry = send("usb", 90);
+  assert.match(
+    retry,
+    /依頼・受付 \| 完了 \| 05\/04 20:29:00 \| 05\/04 20:30:00 \| 1分0秒/,
+  );
+  assert.match(retry, /試験環境の準備 \| 完了 .*0分11秒/);
+  assert.match(retry, /読み戻し（1回目） \| 中断 .*1分5秒/);
+  assert.match(retry, /読み戻し（2回目） .*実行中.*20:31:30 \| — \| —/);
+  assert.equal(retry.match(/実行中/g).length, 1);
+  const complete = send("usb_done", 120);
+  assert.match(complete, /読み戻し（2回目） \| 完了 .*0分30秒/);
+  assert.doesNotMatch(complete, /実行中/);
+});
+
+test("missing transitions or a terminal error cannot manufacture completion", () => {
+  const a = setup();
+  publish(a, dispatch("usb"));
+  const body = publish(a, dispatch("split", 11));
+  assert.match(body, /USB .*終了未報告/);
+  assert.match(body, /BLE .*未報告/);
+  assert.equal(body.match(/実行中/g).length, 1);
+  a.status.state = "error";
+  a.now += 1000;
+  a.status.created_at = new Date(a.now).toISOString();
+  const terminal = publish(a);
+  assert.doesNotMatch(terminal, /実行中/);
+  assert.match(terminal, /分割同期.*未完了/);
+});
+
+test("reject malformed, out of order or future source timestamps", () => {
+  const a = setup();
+  publish(a, dispatch("accepted"));
+  for (const observed_at of [
+    "not a time",
+    new Date(now - 1).toISOString(),
+    new Date(now + 1).toISOString(),
+  ]) {
+    const d = dispatch("preparing", 11);
+    d.input.observed_at = observed_at;
+    assert.throws(() => progress({ ...a, ...d }), /Invalid milestone time/);
+  }
 });

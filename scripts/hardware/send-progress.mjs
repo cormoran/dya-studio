@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { milestones } from "./progress.mjs";
 import { shaPattern } from "./protocol.mjs";
 
-export function dispatchArgs(request, milestone) {
+export function dispatchArgs(request, milestone, now = new Date()) {
   assert(
     request.kind === "dya-hardware-test" &&
       request.release === true &&
@@ -36,6 +36,8 @@ export function dispatchArgs(request, milestone) {
     "request=" + request.request_id,
     "-f",
     "milestone=" + milestone,
+    "-f",
+    "observed_at=" + now.toISOString(),
   ];
 }
 

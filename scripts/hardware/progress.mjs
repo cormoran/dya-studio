@@ -11,6 +11,7 @@ export const milestones = new Map(
   Object.entries({
     accepted: "受付完了",
     preparing: "FW・Web・試験環境を準備中",
+    prepared: "試験準備完了",
     usb: "USB を検証中",
     usb_done: "USB の保存・再起動後の読み戻しを確認",
     ble: "BLE を検証中",
@@ -33,8 +34,74 @@ const labels = new Map([
   ["failure", "実機テスト不合格"],
 ]);
 const marker = "<!-- dya-release-hardware-progress:v1 -->";
+// The order is the release checklist. Missing reports never imply completion.
+const tasks = [
+  ["依頼・受付", "pending", "accepted"],
+  ["FW・Web・試験環境の準備", "preparing", "prepared"],
+  ["USB 保存・再起動・読み戻し", "usb", "usb_done"],
+  ["BLE 保存・再接続・読み戻し", "ble", "ble_done"],
+  ["分割同期・保存・再起動", "split", "split_done"],
+  ["復元・排他解放", "restoring", "restored"],
+  ["結果報告", "reporting", "success", "failure", "error", "delivery"],
+];
 const date = (value) =>
-  new Date(value).toISOString().slice(0, 19).replace("T", " ");
+  value == null
+    ? "—"
+    : new Date(value + 9 * 3600_000)
+        .toISOString()
+        .slice(5, 19)
+        .replace("T", " ")
+        .replace("-", "/");
+
+function taskTable(rows) {
+  const attempts = tasks.map(() => []);
+  let active;
+  let furthest = -1;
+  for (const [, time, code] of rows) {
+    if (code === "blocked" || code === "retrying") {
+      if (active) Object.assign(active, { state: "中断", end: time });
+      active = undefined;
+      continue;
+    }
+    const index = tasks.findIndex(([, ...events]) => events.includes(code));
+    furthest = Math.max(furthest, index);
+    const list = attempts[index];
+    const start = tasks[index][1] === code;
+    const terminal = index === tasks.length - 1 && !start;
+    if (active && (start || terminal || active.index < index)) {
+      if (start || active !== list.at(-1))
+        active.state = terminal ? "未完了" : "終了未報告";
+      active = undefined;
+    }
+    if (start) {
+      active = { index, state: "▶ **実行中**", start: time };
+      list.push(active);
+      continue;
+    }
+    let entry = list.at(-1);
+    if (!entry || entry.end != null) {
+      entry = {};
+      list.push(entry);
+    }
+    entry.state = terminal && code !== "success" ? labels.get(code) : "完了";
+    entry.end = time;
+    if (active === entry) active = undefined;
+  }
+  return tasks.flatMap(([name], index) => {
+    const list = attempts[index];
+    if (!list.length)
+      return [
+        `| ${name} | ${index < furthest ? "未報告" : "未着手"} | — | — | — |`,
+      ];
+    return list.map(({ state, start, end }, n) => {
+      const seconds = Math.floor((end - start) / 1000);
+      const elapsed =
+        seconds >= 0 ? `${Math.floor(seconds / 60)}分${seconds % 60}秒` : "—";
+      const attempt = list.length > 1 ? `（${n + 1}回目）` : "";
+      return `| ${name}${attempt} | ${state} | ${date(start)} | ${date(end)} | ${elapsed} |`;
+    });
+  });
+}
 
 export function progress({
   pr,
@@ -93,26 +160,41 @@ export function progress({
   else if (rows.length && !input && status.state === "pending") return;
   const previous = rows.at(-1);
   if (input && previous?.[0] >= number) return;
-  if (previous?.[2] !== stage)
-    rows.push([
-      input ? number : 0,
-      input ? now : Date.parse(status.created_at),
-      stage,
-    ]);
+  let time = input ? now : Date.parse(status.created_at);
+  if (input?.observed_at) {
+    time = Date.parse(input.observed_at);
+    assert(
+      Number.isFinite(time) &&
+        new Date(time).toISOString() === input.observed_at &&
+        time >= Date.parse(status.created_at) &&
+        time <= now &&
+        time >= previous[1],
+      "Invalid milestone time",
+    );
+  }
+  if (previous?.[2] !== stage) rows.push([input ? number : 0, time, stage]);
   // Bound retries and preserve the original request time.
-  if (rows.length > 64) rows.splice(1, rows.length - 64);
+  if (rows.length > 256) rows.splice(1, rows.length - 256);
   const last = rows.at(-1);
   const body = [
     marker,
     `<!-- ${key} -->`,
     "## リリース実機テスト",
-    `**${labels.get(last[2])}** · 最終更新 ${date(last[1])} UTC`,
+    `**${labels.get(last[2])}** · 最終更新 ${date(last[1])} JST`,
     "",
     `対象 \`${pr.head.sha}\` · [依頼 ${request}](https://github.com/cormoran/dya-studio/actions/runs/${request.split("-")[0]}/attempts/${request.split("-")[1]}) · \`${profile}\``,
     "",
-    "| 報告時刻 (UTC) | 進捗 |",
-    "| --- | --- |",
-    ...rows.map(([, time, code]) => `| ${date(time)} | ${labels.get(code)} |`),
+    "| タスク | 状態 | 開始 (JST) | 終了 (JST) | 所要時間 |",
+    "| --- | --- | --- | --- | --- |",
+    ...taskTable(rows),
+    "",
+    "<details><summary>直近の進捗履歴（JST）</summary>",
+    "",
+    ...rows
+      .slice(-32)
+      .map(([, time, code]) => `- ${date(time)}　${labels.get(code)}`),
+    "",
+    "</details>",
     "",
     "合否は対象コミットの `dya/hardware` で確認してください。未報告の項目は未確認です。",
     "",
