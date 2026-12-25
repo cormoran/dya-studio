@@ -149,6 +149,6 @@ run, `failure` for a failed assertion or `success` only for `all` with confirmed
 restoration. Report `restored=true` only after both boards and host settings
 match their baselines, the temporary pairing is gone and locks are released.
 
-The dashboard reads versioned run titles and links to the Actions summary.
+The dashboard reads versioned run titles and shows the checklist on the public history page alongside a link to the publishing run.
 Only the original successful publication is listed. Do not rerun or submit a
 duplicate. Keep logs, hostnames, pairing data and device identifiers private.

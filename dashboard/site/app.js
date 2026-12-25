@@ -77,6 +77,10 @@ const clock = (ms) => {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 };
 function attemptUrl(run) {
+  if (run.key === "ble") return "./history.html?ble=" + run.id + "#ble-report";
+  return actionsUrl(run);
+}
+function actionsUrl(run) {
   return (
     "https://github.com/cormoran/dya-studio/actions/runs/" +
     run.id +
@@ -205,6 +209,55 @@ function renderCommits(commits, rows) {
   expand.addEventListener("click", () =>
     show(expand.getAttribute("aria-expanded") !== "true"),
   );
+}
+function renderReport(rows) {
+  const id = new URLSearchParams(location.search).get("ble");
+  const panel = $("ble-report");
+  if (id === null || !panel) return;
+  panel.hidden = false;
+  const run = rows.find((row) => row.key === "ble" && String(row.id) === id);
+  if (!run?.steps) {
+    panel.append(el("p", "指定された BLE 実機レポートは見つかりません。"));
+    return;
+  }
+  const heading = el("div", undefined, "card-heading");
+  heading.append(el("h2", "DYA2 · BLE 実機レポート"), badge(run.state));
+  const meta = el("p", date(run.at) + " JST · ローカル実機 · オーナー申告");
+  const links = el("div", undefined, "ble-links");
+  for (const [name, repo, sha] of [
+    ["Studio", "dya-studio", run.sha],
+    ["試験 FW", "zmk-keyboard-dya2", run.firmware],
+  ]) {
+    const link = el("a", name + " @ " + sha.slice(0, 8));
+    link.href = "https://github.com/cormoran/" + repo + "/commit/" + sha;
+    links.append(link);
+  }
+  const origin = el("a", "掲載ジョブ #" + run.id);
+  origin.href = actionsUrl(run);
+  links.append(origin);
+  const list = el("ol");
+  for (const step of run.steps) {
+    const item = el("li");
+    item.append(
+      el("span", step.label),
+      el(
+        "span",
+        step.verified ? "確認済み" : "未確認",
+        step.verified ? "badge good" : "badge",
+      ),
+    );
+    list.append(item);
+  }
+  const footer = el("div", undefined, "ble-cleanup");
+  footer.append(
+    el("strong", "両機とホストの復元・試験用ペアリング削除・排他解除"),
+    el(
+      "span",
+      run.restored ? "確認済み" : "未確認",
+      run.restored ? "badge good" : "badge wait",
+    ),
+  );
+  panel.append(heading, meta, links, list, footer);
 }
 function renderTimeline(rows) {
   const category = $("category");
@@ -446,6 +499,7 @@ try {
   $("metadata").textContent =
     "更新 " + date(data.updated) + " JST　·　main @ " + data.main.slice(0, 8);
   if (timeline) {
+    renderReport(data.timeline);
     renderCommits(data.commits, data.timeline);
     renderTimeline(data.timeline);
   } else {

@@ -39,14 +39,19 @@ export function parseReport(title) {
     at,
     through,
     checkpoint: checks[through],
+    firmware,
+    steps: Object.keys(checks)
+      .slice(1)
+      .map((key, i) => ({
+        label: checks[key],
+        verified: i < Object.keys(checks).indexOf(through),
+      })),
     state: outcome,
     restored: restored === "true",
   };
 }
 
 export function summary(report) {
-  const keys = Object.keys(checks);
-  const last = keys.indexOf(report.through);
   return [
     "# DYA2 · BLE 実機レポート",
     "",
@@ -69,12 +74,10 @@ export function summary(report) {
     "",
     "| 確認項目 | 結果 |",
     "| --- | --- |",
-    ...keys
-      .slice(1)
-      .map(
-        (k, i) =>
-          "| " + checks[k] + " | " + (i < last ? "確認済み" : "未確認") + " |",
-      ),
+    ...report.steps.map(
+      ({ label, verified }) =>
+        "| " + label + " | " + (verified ? "確認済み" : "未確認") + " |",
+    ),
     "| 両機とホストの復元・試験用ペアリング削除・排他解除 | " +
       (report.restored ? "確認済み" : "未確認") +
       " |",
