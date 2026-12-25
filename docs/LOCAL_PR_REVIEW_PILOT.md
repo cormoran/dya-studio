@@ -1,0 +1,43 @@
+# Local external PR review pilot (private, dry run)
+
+This is an **inactive proposal** for `cormoran/dya-studio`. It has no workflow, webhook, scheduled task, GitHub App, reviewer invocation, validation executor, approval, comment, or publishing path. The only live read path is an operator-run CLI that fetches public GitHub API data. Its JSON output contains fixed reason codes, immutable commit IDs, and fixed preset IDs; it never echoes PR title, body, diff, or paths. Do not feed raw GitHub events or CLI fetch data to a privileged Orca agent.
+
+## Trusted setup and intake
+
+The trusted operator creates `~/.config/dya-pr-review/pilot.json` outside the checkout:
+
+```json
+{"repository":"cormoran/dya-studio","pinned_main_sha":"<40-hex commit already on origin/main>"}
+```
+
+The pinned commit must contain `.github/pr-review.yml`. `scripts/pr-review/pilot.py` reads that blob with `git show <sha>:.github/pr-review.yml` and requires the SHA to be an ancestor of the local `refs/remotes/origin/main`. Live mode also reads the public GitHub `main` ref before and after PR acquisition and requires it to equal the pin; the offline fixture mode is explicitly exempt from this fresh-main check. A missing, malformed, or untrusted policy defers. Current main has no such policy, so live `plan` is intentionally unavailable until a later reviewed main commit and local pin update. The policy file uses JSON syntax, which is valid YAML; the pilot parses only that strict subset and rejects unfamiliar fields. Local config and the ref are trusted operator inputs; they must never come from the PR checkout or GitHub event body.
+
+After that separate setup, the operator can call from a clean trusted repository checkout:
+
+```sh
+python3 scripts/pr-review/pilot.py plan --repo cormoran/dya-studio --pr 362
+```
+
+The intake contains only trusted repository identity and PR number. The script uses anonymous read-only GitHub REST requests; no token is read or sent. The number above is an example, not an enabled trigger. The controller re-fetches the PR after collecting comparison and every files page. It requires the same head, base and file count, then cross-checks every mutable PR-files record against the file records returned by the immutable base/head compare request. The compare files list is limited to 300 entries, so any larger PR defers. It also requires coherent compare base/head/merge-base, exact file counts, matching patch metadata, and complete hunk line ranges. An intervening head change and revert can no longer swap the diff because the mutable files must match the immutable compare. Missing patches (including binaries), over-limit responses, over 250 compare commits, malformed paths, drafts, changed commits, or other incomplete evidence defer. A later update after the final read is still possible: any future dispatch must re-fetch and recheck immediately before materializing immutable trees, then recheck before accepting a result. This pilot has no dispatcher.
+
+The state directory defaults to `~/.local/state/dya-pr-review` with private permissions. The key covers repo, PR, policy SHA, head SHA, base SHA, and merge-base SHA. A complete state record is atomically linked into place. Repeating the same bound outcome, including simultaneous runs, returns `duplicate: true`; a conflicting outcome for the same tuple defers. A changed head gets a new tuple. For a real service, use a transactionally durable store and idempotency key shared by all workers.
+
+## Routing and handoff
+
+The controller alone chooses `defer`, `static-review-only`, or `validation-candidate`. The policy on pinned main supplies path classes and exact VM preset IDs. Hardware paths yield `static-review-only` plus `pending: ["hardware-maintainer"]`. Mixed, unclassified, dependency, workflow, and script changes stay static. Only software paths are candidates, and only after a trusted reviewer adapter marks its isolated run complete. Reviewer output may add a known verification need or veto with uncertainty; it cannot name a command, remove a trusted preset, grant approval, or promote a static path. The dry-run fixture can set `review_complete` to exercise that contract. The live CLI sets it false because no genuinely tools-disabled, credentials-isolated reviewer is wired in this pilot. The `review_signal` object is a **schema stub**, not an AI review result.
+
+A hardware result includes a `manual_handoff` record with the same immutable tuple, fixed `hardware-maintainer` kind, `open-pending` status, and disabled execution. A candidate includes a bounded `dispatch` record with the six immutable identity fields, fixed presets, `executor: "disabled"`, 600-second maximum per preset, `network: "none"`, and `credentials: "none"`. This is a SHA-bound handoff for a future isolated VM executor. No PR workflow or PR-supplied script may be executed through this pilot. A later executor must resolve only the pinned head and base, check the merge base, reject moved refs, provision a fresh NIC-less and credential-less VM, select commands from an independently trusted harness, enforce wall-clock/resource limits, and destroy the VM after collecting bounded fixed-code results. Even a successful VM result cannot produce approval automatically.
+
+Hardware-required checks remain **open pending** for a maintainer. The shared `zmk-dev` container is a provisional maintainer-controlled manual path only; it is outside the external PR execution boundary. A maintainer can receive the immutable tuple and fixed `hardware-maintainer` need from the bounded record, then use trusted instructions and read-only inspection. No external PR code or PR-supplied workflow is run on `zmk-dev`. A future dedicated bench could reuse cabling and configuration with an isolated runner, one sacrificial board, an exclusive lock, fixed trusted harness, and verified cleanup. This pilot does not provision that bench or touch hardware.
+
+## Private Orca delivery and future app
+
+An Orca privileged session may receive only the controller's bounded JSON fields after local schema validation; it must not subscribe directly to native GitHub PR events, which include attacker-controlled text in the model input. A future numeric-only local intake can accept a trusted repo constant and numeric PR number, then invoke the deterministic data process and relay only fixed codes and SHAs. The process that fetches public PR data is not an Orca agent and never forwards title, body, patch, or path strings into that session.
+
+Enabling a dedicated GitHub App later requires separate authorization, a new app with minimum read permissions for pull requests and contents, webhook signature verification and replay protection, an authenticated numeric-only event adapter that discards all attacker text before model delivery, secure installation token handling, rate-limit/retry and audit storage, a genuinely tools-disabled reviewer with isolated credentials, and a fresh VM executor and result verifier. Comments, reviews, approvals and publication must remain disabled until independently reviewed. Repository branch protection currently does not make a model result an approval gate.
+
+## Offline verification
+
+`python3 -m unittest discover -s scripts/pr-review -p "test_*.py" -v` creates a temporary Git repository, commits the proposed policy to a pinned `origin/main` ref, and checks validation dispatch shape, duplicate handling, moved commits, missing patch data, compare mismatch, hardware pending state, malformed policy, and model-output limits. The test fixtures are inert strings. No dependency install, repository workflow, or external PR code is required. This file documents internal infrastructure only; the reviewed `docs/spec/README.md` and `docs/spec/AUTHORING.md` define UI behavior and contain no applicable UI spec ID, so no product spec changes are needed.
+
+Observed on UbuntuRyzen in the isolated implementation container: eight unit tests passed; a read-only bounded acquisition of public PR #362 returned five of five declared files matching the immutable compare and stable head and base, and route `static-review-only` / `mixed_or_unclassified_paths`. A separate Ubuntu 24.04 VM with a root disk and **no NIC device** exposed only loopback and returned `42` from `env -i ... timeout 5s python3 -c "print(6 * 7)"`. No PR code was used in that VM. The VM was a throwaway proof, not the disabled validation executor. A live read with a deliberately wrong policy pin returned `defer` / `policy_not_current_main`. Actual reviewer isolation, external PR validation, maintainer hardware checks, App delivery, and approval remain untested and disabled.

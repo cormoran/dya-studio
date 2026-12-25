@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "repository": "cormoran/dya-studio",
+  "limits": {"max_files": 300, "max_patch_bytes": 1000000},
+  "routing": {
+    "software_prefixes": ["src/", "dashboard/", "dashboard-worker/"],
+    "software_presets": ["vm-typecheck", "vm-unit"],
+    "hardware_prefixes": ["firmware/", "scripts/hardware/"],
+    "static_prefixes": [".github/", "scripts/", "docs/"],
+    "static_files": ["package.json", "package-lock.json", "README.md"]
+  },
+  "presets": {
+    "vm-typecheck": {"kind": "vm-software", "timeout_seconds": 600},
+    "vm-unit": {"kind": "vm-software", "timeout_seconds": 600},
+    "hardware-maintainer": {"kind": "human-hardware", "timeout_seconds": 0}
+  }
+}
