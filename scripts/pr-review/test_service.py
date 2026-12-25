@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import approval
 import policy
@@ -134,14 +135,12 @@ class ServiceTest(unittest.TestCase):
                "allow_external_review": False, "validation_enabled": False,
                "validation_manifest_file": "", "runner_receipt_dir": "",
                "approval_enabled": False}
-        path = self.root / "config.json"
-        path.write_text(json.dumps(raw))
-        path.chmod(0o600)
-        self.assertEqual(service.config(path)["reviewer_backend"], "disabled")
+        with patch.object(service, "private_file", return_value=json.dumps(raw).encode()):
+            self.assertEqual(service.config("fixture")["reviewer_backend"], "disabled")
         raw["reviewer_backend"] = "platform_api"
-        path.write_text(json.dumps(raw))
-        with self.assertRaises(policy.Closed) as error:
-            service.config(path)
+        with patch.object(service, "private_file", return_value=json.dumps(raw).encode()):
+            with self.assertRaises(policy.Closed) as error:
+                service.config("fixture")
         self.assertEqual(error.exception.code, "external_review_not_authorized")
 
     def test_missing_config_and_disabled_service(self):
