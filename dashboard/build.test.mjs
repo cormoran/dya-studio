@@ -147,26 +147,23 @@ test("author firmware reports build-only and requires an executed Renode step", 
   assert(!result.corne);
 });
 
-test("target receipts require the trusted main workflow, actor and delivery", () => {
+test("hardware requests only use owner or automated dispatch on main", () => {
   const workflow = "hardware-test.yml";
   const target = {
     ...run,
     path: ".github/workflows/" + workflow,
-    event: "pull_request_target",
+    event: "workflow_dispatch",
     actor: { login: "cormoran" },
     conclusion: "success",
   };
   assert(trusted(target, workflow));
   assert(
-    trusted(
-      { ...target, actor: { login: "dya-studio-release[bot]" } },
-      workflow,
-    ),
+    trusted({ ...target, actor: { login: "github-actions[bot]" } }, workflow),
   );
   for (const patch of [
     { actor: { login: "other" } },
     { head_branch: "fork" },
-    { conclusion: "skipped" },
+    { event: "pull_request_target" },
   ])
     assert(!trusted({ ...target, ...patch }, workflow));
 });

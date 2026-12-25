@@ -27,7 +27,8 @@ manually (`workflow_dispatch`). It:
    verification is enabled, follow the checklist below before merging. Until
    enabled, the preparation workflow opens a draft and a maintainer marks it
    ready for review to start the normal pull request build.
-4. The merged release pull request starts the publication workflow. It builds
+4. The `pull_request: closed` event starts publication only for a merged
+   same-repository release PR on `main` at the matching merge SHA. It builds
    and deploys the merged commit to Cloudflare Pages, then tags it
    `vYYYY.MM.DD.N`.
 5. The workflow creates a GitHub Release whose body links to the matching
@@ -46,7 +47,11 @@ The version-resolution and JSON-rewrite logic lives in
 
 Enable the gate with the repository variable `HARDWARE_RELEASE_ENABLED=true`
 after setup and an end-to-end test of the protected workflows. The release
-GitHub App opens the PR ready for review. Repository Actions settings must
+GitHub App opens the PR ready for review. Preparation dispatches
+`hardware-test.yml` on `main` with the PR number, head SHA and release run ID.
+Reusing an existing PR leaves its existing result in place. If a request never
+arrived, dispatch the hardware workflow manually on its exact SHA.
+Repository Actions settings must
 allow GitHub Actions to submit pull request approvals. See
 [hardware testing](HARDWARE_TESTING.md) for setup and result recording.
 

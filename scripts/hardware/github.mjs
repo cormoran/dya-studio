@@ -5,6 +5,7 @@ import {
   checkCandidate,
   context,
   latestHardwareStatus,
+  labelApproval,
   releaseChecks,
   releaseRun,
   releaseRunPassed,
@@ -105,4 +106,15 @@ export function record(pr, state, description) {
     target_url: runUrl,
   });
   summary(`PR #${pr.number} · ${pr.head.sha} · **${state}** · ${description}`);
+}
+
+export function approvalFor(pr) {
+  const events = list(`issues/${pr.number}/events?per_page=100`).flat();
+  const query = new URLSearchParams({
+    event: "pull_request",
+    branch: pr.head.ref,
+    per_page: "100",
+  });
+  const runs = api("actions/workflows/test.yml/runs?" + query).workflow_runs;
+  return labelApproval(pr, events, runs);
 }

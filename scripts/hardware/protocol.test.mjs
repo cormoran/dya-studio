@@ -8,6 +8,8 @@ import {
   expiredRequest,
   context,
   label,
+  labelApproval,
+  actionsBot,
   latestHardwareStatus,
   readHardwareStatus,
   releaseChecks,
@@ -37,44 +39,91 @@ const dispatch = {
   sender: repository.owner,
   inputs: { expected_sha: sha, profile: "focused" },
 };
-const labeled = {
-  repository,
-  sender: repository.owner,
-  action: "labeled",
-  label: { name: label },
-  pull_request: fork,
-};
 const manual = "workflow_dispatch";
-const target = "pull_request_target";
-test("owner dispatch is restricted to the exact reviewed first-party revision", () => {
-  assert.equal(authorize(pr, dispatch, manual), "focused");
+const automated = {
+  ...dispatch,
+  sender: { login: actionsBot },
+  inputs: { ...dispatch.inputs, label_event: "100" },
+};
+test("owner may dispatch a current PR, including forks, with an optional SHA pin", () => {
+  for (const subject of [pr, fork, { ...pr, user: fork.user }]) {
+    assert.equal(authorize(subject, dispatch, manual), "focused");
+    assert.equal(
+      authorize(subject, { ...dispatch, inputs: { profile: "full" } }, manual),
+      "full",
+    );
+  }
   for (const other of [
-    fork,
     { ...pr, state: "closed" },
-    { ...pr, user: fork.user },
+    { ...pr, base: { ...pr.base, ref: "other" } },
+    { ...pr, head: { ...pr.head, repo: null } },
     { ...pr, head: { ...pr.head, sha: "2".repeat(40) } },
   ])
     assert.throws(() => authorize(other, dispatch, manual));
   assert.throws(() =>
-    authorize(pr, { ...dispatch, sender: fork.user }, manual),
+    authorize(fork, { ...dispatch, sender: fork.user }, manual),
   );
-});
-test("only owner label events authorize a fork, without persisting across changes", () => {
-  assert.equal(authorize(fork, labeled, target), "focused");
-  for (const event of [
-    { ...labeled, sender: fork.user },
-    { ...labeled, action: "synchronize" },
-    { ...labeled, label: { name: "other" } },
-  ])
-    assert.throws(() => authorize(fork, event, target));
-  assert.throws(() => authorize({ ...fork, labels: [] }, labeled, target));
+  assert.throws(() => authorize(fork, dispatch, "pull_request"));
+  assert.throws(() => authorize(fork, automated, manual));
+  assert.throws(() => authorize(fork, automated, manual, "99"));
   assert.throws(() =>
     authorize(
-      { ...fork, head: { ...fork.head, sha: "2".repeat(40) } },
-      labeled,
-      target,
+      fork,
+      { ...automated, inputs: { ...automated.inputs, expected_sha: "" } },
+      manual,
+      "100",
     ),
   );
+  assert.equal(authorize(fork, automated, manual, "100"), "focused");
+});
+test("a scheduled request needs a fresh owner label and a matching pre-label head", () => {
+  const now = Date.now();
+  const time = (offset) => new Date(now + offset).toISOString();
+  const subject = {
+    ...fork,
+    created_at: time(-60000),
+    updated_at: time(-1000),
+  };
+  const entry = {
+    id: 100,
+    actor: repository.owner,
+    event: "labeled",
+    created_at: time(-1000),
+    label: { name: label },
+  };
+  const run = {
+    event: "pull_request",
+    path: ".github/workflows/test.yml",
+    head_branch: fork.head.ref,
+    head_repository: fork.head.repo,
+    head_sha: sha,
+    created_at: time(-10000),
+  };
+  const check = (p = {}, events = [entry], runs = [run]) =>
+    labelApproval({ ...subject, ...p }, events, runs, now);
+  assert.equal(check(), "100");
+  assert.equal(check({ labels: [] }), null);
+  assert.equal(check({ updated_at: time(0) }), null);
+  assert.equal(check({ head: { ...fork.head, sha: "2".repeat(40) } }), null);
+  assert.equal(check({}, []), null);
+  for (const patch of [
+    { actor: fork.user },
+    { event: "unlabeled" },
+    { created_at: time(-9 * 3600000) },
+  ])
+    assert.equal(check({}, [entry, { ...entry, ...patch }]), null);
+  assert.equal(check({}, [entry], []), null);
+  for (const patch of [
+    { created_at: entry.created_at },
+    { head_sha: "2".repeat(40) },
+  ])
+    assert.equal(check({}, [entry], [{ ...run, ...patch }, run]), null);
+  for (const patch of [
+    { head_repository: repository },
+    { head_branch: "other" },
+    { event: "push" },
+  ])
+    assert.equal(check({}, [entry], [{ ...run, ...patch }]), null);
 });
 test("release requires app, provenance, correct base and exactly promoted notes", () => {
   const release = {
@@ -100,18 +149,24 @@ test("release requires app, provenance, correct base and exactly promoted notes"
     files: [{ filename: "src/i18n/releaseNotes.json", status: "modified" }],
   };
   const event = {
-    ...labeled,
-    action: "opened",
-    pull_request: release,
-    sender: release.user,
+    ...automated,
+    inputs: { ...dispatch.inputs, release_run: "5" },
   };
-  assert.equal(authorize(release, event, target), "release");
+  assert.equal(authorize(release, event, manual), "release");
+  assert.throws(() => authorize(release, automated, manual, "100"));
+  assert.throws(() =>
+    authorize(
+      release,
+      { ...event, inputs: { ...event.inputs, release_run: "6" } },
+      manual,
+    ),
+  );
   checkCandidate(release, run, commit);
   for (const field of ["actor", "triggering_actor"])
     assert.throws(() =>
       checkCandidate(release, { ...run, [field]: fork.user }, commit),
     );
-  assert.throws(() => authorize({ ...release, user: pr.user }, event, target));
+  assert.throws(() => authorize({ ...release, user: pr.user }, event, manual));
   assert.throws(() =>
     checkCandidate(release, { ...run, path: "untrusted.yml" }, commit),
   );

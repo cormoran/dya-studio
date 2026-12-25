@@ -8,16 +8,40 @@ in the private test environment.
 
 ## Request a test
 
-- For an eligible first-party PR, the repository owner dispatches **Request
-  hardware test** from `main` with the PR number, reviewed head SHA, and test
-  profile.
-- For an external PR, the repository owner reviews the exact revision and adds
-  the `hardware-test` label. The workflow consumes the label. A new revision
-  needs a new authorization. The device operator reviews the changes and uses
-  the dedicated fixture.
-- When enabled, the release GitHub App opens the release PR and the request
-  workflow selects the profile from the changes since the latest release.
-  An unknown or broad scope requires the full profile.
+Open **Actions → Request hardware test → Run workflow**, select `main` and
+enter the PR number. The owner can request tests for an open PR into `main`,
+including a fork. Leave the automation fields blank. The default profile is
+`focused`. The command-line equivalent is
+
+```sh
+gh workflow run hardware-test.yml --ref main -f pr=123
+```
+
+The job resolves the current head when it starts. Add `-f expected_sha=<full-sha>`
+to require a specific reviewed revision. Unpinned requests need a fresh dispatch
+instead of a rerun. Delivery rechecks the head. A request for external code
+requires separate operator review and isolation before any device access.
+
+### One-time label requests
+
+After the PR's Web UI workflow has started, the owner can add `hardware-test`.
+**Poll hardware test labels** checks open PRs every ten minutes on a best-effort
+schedule. Its manual preview lists eligible PRs without dispatching.
+The label history contains no commit ID. Both the poller and the protected
+request job check the latest label event, owner ID, eight-hour window, PR
+update time and the latest matching Web UI run for that repository and
+branch. The run must predate the label and match the current head. Later
+updates, even comments, may invalidate a label. If the poller cannot establish
+a match, review again and reapply the label or request the exact SHA manually.
+The request job consumes the label once before posting a pending status.
+
+### Release requests
+
+When enabled, release preparation dispatches the same workflow on `main`
+after the release App opens the PR. It supplies the PR, candidate SHA and
+preparation run ID. The request job verifies the candidate and selects the
+profile from changes since the last release. Unknown or broad changes require
+the full profile.
 
 A delivered request is pending until a result is recorded. The status and the
 request run display the PR revision, request ID, and profile.

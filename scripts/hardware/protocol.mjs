@@ -47,42 +47,71 @@ export function checkCandidate(pr, run, commit) {
   );
 }
 
-export function authorize(pr, event, kind) {
-  const { repository, sender } = event;
+// GitHub issue label events have no commit SHA. Reject stale labels, later
+// PR changes and heads without a matching GitHub-recorded PR run before
+// the label. Never use author-controlled commit or artifact timestamps.
+export function labelApproval(pr, events, runs, now = Date.now()) {
+  const last = events
+    .filter(
+      (e) =>
+        ["labeled", "unlabeled"].includes(e.event) && e.label?.name === label,
+    )
+    .at(-1);
+  const at = Date.parse(last?.created_at);
+  if (
+    !last ||
+    last.event !== "labeled" ||
+    !Number.isSafeInteger(last.id) ||
+    last.actor?.id !== pr.base.repo.owner.id ||
+    !(at <= now && now - at < 8 * 3600000 && Date.parse(pr.updated_at) <= at) ||
+    pr.state !== "open" ||
+    pr.base.ref !== "main" ||
+    !pr.labels.some((item) => item.name === label) ||
+    !pr.head.repo ||
+    !shaPattern.test(pr.head.sha) ||
+    pr.user.login === app ||
+    releaseRef.test(pr.head.ref)
+  )
+    return null;
+  const latest = runs.find(
+    (run) =>
+      run.event === "pull_request" &&
+      run.path === ".github/workflows/test.yml" &&
+      run.head_repository?.id === pr.head.repo.id &&
+      run.head_branch === pr.head.ref &&
+      Date.parse(run.created_at) >= Date.parse(pr.created_at),
+  );
+  if (latest?.head_sha !== pr.head.sha || !(Date.parse(latest.created_at) < at))
+    return null;
+  return String(last.id);
+}
+
+export function authorize(pr, event, kind, approval = null) {
+  const { repository, sender, inputs } = event;
+  assert.equal(kind, "workflow_dispatch");
   assert.equal(pr.base.repo.id, repository.id);
   assert.equal(pr.base.ref, "main");
   assert.equal(pr.state, "open");
-  assert(shaPattern.test(pr.head.sha));
-  const manual = kind === "workflow_dispatch";
-  const expected = manual
-    ? event.inputs.expected_sha
-    : event.pull_request.head.sha;
-  assert.equal(pr.head.sha, expected, "PR changed since review");
+  assert(pr.head.repo && shaPattern.test(pr.head.sha));
+  const bot = sender.login === actionsBot;
+  if (!bot) {
+    assert.equal(sender.id, repository.owner.id, "Owner dispatch required");
+    assert(!inputs.label_event && !inputs.release_run);
+  }
+  if (bot || inputs.expected_sha)
+    assert.equal(pr.head.sha, inputs.expected_sha, "PR changed since review");
   if (pr.user.login === app || releaseRef.test(pr.head.ref)) {
-    releaseRun(pr);
-    assert(!pr.draft);
-    if (manual) assert.equal(sender.id, repository.owner.id);
-    else {
-      assert.equal(event.action, "opened");
-      assert.equal(sender.login, app);
-    }
+    const id = releaseRun(pr);
+    assert(!pr.draft && !inputs.label_event);
+    if (bot) assert.equal(inputs.release_run, id);
     return "release";
   }
-  assert.equal(
-    sender.id,
-    repository.owner.id,
-    "Only the owner may authorize a device test",
-  );
-  if (manual) {
-    assert.equal(pr.head.repo?.id, repository.id);
-    assert.equal(pr.user.id, repository.owner.id);
-    assert(["focused", "full"].includes(event.inputs.profile));
-    return event.inputs.profile;
+  if (bot) {
+    assert(!inputs.release_run && approval && inputs.label_event === approval);
+    assert.equal(inputs.profile, "focused");
   }
-  assert.equal(event.action, "labeled");
-  assert.equal(event.label.name, label);
-  assert(pr.labels.some((item) => item.name === label));
-  return "focused";
+  assert(["focused", "full"].includes(inputs.profile));
+  return inputs.profile;
 }
 
 export function risk(paths) {

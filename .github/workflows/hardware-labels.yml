@@ -1,0 +1,40 @@
+name: Poll hardware test labels
+on:
+  schedule:
+    - cron: "4,14,24,34,44,54 * * * *"
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: List eligible requests without dispatching
+        type: boolean
+        default: true
+
+permissions: {}
+concurrency:
+  group: hardware-label-poll
+  cancel-in-progress: false
+jobs:
+  poll:
+    if: >-
+      github.repository == 'cormoran/dya-studio' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.actor == github.repository_owner) &&
+      (github.run_attempt == 1 || github.triggering_actor == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node scripts/hardware/poll.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.preview }}
