@@ -86,3 +86,34 @@ test("public checklist mirrors Actions even when readback stopped before restora
       );
   }
 });
+
+test("BLE persistence requires both fresh readbacks and independent cleanup", () => {
+  const parse = (profile, fields) =>
+    parseReport(title(fields).replace("BLE.v1", "BLE.v2 " + profile));
+  const complete = parse("persistence", "roundtrip success true");
+  assert.equal(complete.scope, "保存・再起動");
+  assert.equal(complete.steps.length, 16);
+  assert(complete.steps.every((s) => s.verified));
+  assert.match(summary(complete), /初期86位置と完全一致/);
+  const partial = parse("persistence", "persisted interrupted true");
+  assert.equal(partial.steps.filter((s) => s.verified).length, 12);
+  assert.match(summary(partial), /初期86位置と完全一致.*未確認/);
+  for (const stage of [
+    "all",
+    "saved",
+    "rebooted",
+    "persisted",
+    "resaved",
+    "restarted",
+  ]) {
+    assert.equal(parse("persistence", stage + " success true"), null);
+  }
+  assert.equal(parse("persistence", "roundtrip success false"), null);
+  assert.equal(parse("read", "roundtrip success true"), null);
+  assert.equal(parse("invalid", "all success true"), null);
+  assert.equal(parseReport(title("roundtrip success true")), null);
+  assert.deepEqual(
+    parse("read", "all success true"),
+    parseReport(title("all success true")),
+  );
+});

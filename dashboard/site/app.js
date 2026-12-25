@@ -40,7 +40,7 @@ const kinds = {
     "メーカー・作者の公開設定",
     "公開設定からファームウェアをビルドし、対応機種は動作も確認",
   ],
-  ble: ["BLE 実機レポート", "main · DYA2 BLE Test の読み取り"],
+  ble: ["BLE 実機レポート", "main · DYA2 BLE Test"],
   hardware: ["実機テスト", "リリース PR の実機判定"],
 };
 const badge = (status) =>
@@ -180,7 +180,7 @@ function renderCommits(commits, rows) {
       const result = badge(latest.state);
       const test = el(
         "a",
-        name +
+        (latest.scope ? name + " · " + latest.scope : name) +
           " · " +
           result.textContent +
           (group.length > 1 ? "（全" + group.length + "回）" : ""),
@@ -222,7 +222,13 @@ function renderReport(rows) {
   }
   const heading = el("div", undefined, "card-heading");
   heading.append(el("h2", "DYA2 · BLE 実機レポート"), badge(run.state));
-  const meta = el("p", date(run.at) + " JST · ローカル実機 · オーナー申告");
+  const meta = el(
+    "p",
+    (run.scope ?? "読み取り") +
+      " · " +
+      date(run.at) +
+      " JST · ローカル実機 · オーナー申告",
+  );
   const links = el("div", undefined, "ble-links");
   for (const [name, repo, sha] of [
     ["Studio", "dya-studio", run.sha],
@@ -286,6 +292,8 @@ function renderTimeline(rows) {
         target.append(source(run));
         const categoryName = el("th", label(run.key));
         categoryName.scope = "row";
+        if (run.key === "ble")
+          categoryName.append(el("small", run.scope ?? "読み取り"));
         if (modelLabel(run)) categoryName.append(el("small", modelLabel(run)));
         const environment = el("td");
         environment.append(execution(run.key, run));
@@ -310,7 +318,16 @@ function renderRuns(data) {
       card = el("article", undefined, "card");
     const heading = el("div", undefined, "card-heading");
     heading.append(el("h3", title), badge(run?.state));
-    card.append(heading, execution(key, run), el("small", scope));
+    card.append(
+      heading,
+      execution(key, run),
+      el(
+        "small",
+        key === "ble" && run
+          ? scope + " · " + (run.scope ?? "読み取り")
+          : scope,
+      ),
+    );
     if (modelLabel(run)) card.append(el("strong", modelLabel(run), "models"));
     if (run?.url) {
       const verdict = el("a", "実機判定を開く");

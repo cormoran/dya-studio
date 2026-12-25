@@ -1,6 +1,6 @@
 name: Record BLE bench report
 # Public, versioned metadata for the dashboard. No raw logs or device identifiers.
-run-name: BLE.v1 ${{ inputs.studio }} ${{ inputs.finished }} ${{ inputs.firmware }} ${{ inputs.through }} ${{ inputs.outcome }} ${{ inputs.restored }}
+run-name: BLE.v2 ${{ inputs.profile }} ${{ inputs.studio }} ${{ inputs.finished }} ${{ inputs.firmware }} ${{ inputs.through }} ${{ inputs.outcome }} ${{ inputs.restored }}
 on:
   workflow_dispatch:
     inputs:
@@ -17,12 +17,36 @@ on:
         required: true
         type: choice
         options: [b7da330]
+      profile:
+        description: Verification scope
+        type: choice
+        required: true
+        default: read
+        options: [read, persistence]
       through:
         description: Last consecutive checkpoint verified on real hardware
         type: choice
         required: true
         options:
-          [none, chooser, pair, encrypted, notify, info, header, base, all]
+          [
+            none,
+            chooser,
+            pair,
+            encrypted,
+            notify,
+            info,
+            header,
+            base,
+            all,
+            edited,
+            saved,
+            rebooted,
+            persisted,
+            reverted,
+            resaved,
+            restarted,
+            roundtrip,
+          ]
       outcome:
         description: Physical test outcome
         required: true
