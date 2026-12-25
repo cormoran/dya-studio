@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Private, read-only PR review routing pilot. No code execution or publication."""
-import argparse
+"""Private, read-only PR review policy engine. No code execution or publication."""
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 import urllib.error
 import urllib.request
@@ -16,7 +14,6 @@ REPO = "cormoran/dya-studio"
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 MAX_RESPONSE = 2_000_000
 HUNK = re.compile(r"@@ -(?:[0-9]+)(?:,([0-9]+))? \+(?:[0-9]+)(?:,([0-9]+))? @@")
-CONTROL = Path.home() / ".config/dya-pr-review/pilot.json"
 
 class Closed(Exception):
     def __init__(self, code):
@@ -64,7 +61,6 @@ def load_policy(main_sha):
             "vm-typecheck": {"kind": "vm-software", "timeout_seconds": 600},
             "vm-unit": {"kind": "vm-software", "timeout_seconds": 600},
             "hardware-maintainer": {"kind": "human-hardware", "timeout_seconds": 0},
-            "vm-inert-fixture": {"kind": "operator-fixture", "timeout_seconds": 5},
         }:
             raise ValueError()
         routing = policy["routing"]
@@ -79,7 +75,7 @@ def load_policy(main_sha):
 
 
 def api(path):
-    req = urllib.request.Request("https://api.github.com" + path, headers={"Accept": "application/vnd.github+json", "User-Agent": "dya-private-review-pilot/1"})
+    req = urllib.request.Request("https://api.github.com" + path, headers={"Accept": "application/vnd.github+json", "User-Agent": "dya-private-review-service/1"})
     try:
         with urllib.request.urlopen(req, timeout=20) as response:
             if response.status != 200 or response.geturl() != req.full_url:
@@ -92,28 +88,30 @@ def api(path):
         raise Closed("fetch_failed") from None
 
 
-def verify_fresh_main(policy_sha):
+def verify_fresh_main(policy_sha, api_fn=None):
+    api_fn = api_fn or api
     try:
-        current = sha(api(f"/repos/{REPO}/git/ref/heads/main")["object"]["sha"])
+        current = sha(api_fn(f"/repos/{REPO}/git/ref/heads/main")["object"]["sha"])
     except (KeyError, TypeError):
         raise Closed("main_ref_unavailable") from None
     if current != policy_sha:
         raise Closed("policy_not_current_main")
 
 
-def fetch_snapshot(pr_number):
+def fetch_snapshot(pr_number, api_fn=None):
+    api_fn = api_fn or api
     root = f"/repos/{REPO}"
-    before = api(f"{root}/pulls/{pr_number}")
+    before = api_fn(f"{root}/pulls/{pr_number}")
     try:
         base, head = sha(before["base"]["sha"]), sha(before["head"]["sha"])
     except (KeyError, TypeError):
         raise Closed("incomplete_pr") from None
     if type(before.get("changed_files")) is not int or before["changed_files"] > 300:
         raise Closed("incomplete_files")
-    compare = api(f"{root}/compare/{base}...{head}")
+    compare = api_fn(f"{root}/compare/{base}...{head}")
     pages = []
     for page in range(1, 5):
-        files = api(f"{root}/pulls/{pr_number}/files?per_page=100&page={page}")
+        files = api_fn(f"{root}/pulls/{pr_number}/files?per_page=100&page={page}")
         if not isinstance(files, list):
             raise Closed("incomplete_files")
         pages.append(files)
@@ -121,7 +119,7 @@ def fetch_snapshot(pr_number):
             break
     else:
         raise Closed("incomplete_files")
-    after = api(f"{root}/pulls/{pr_number}")
+    after = api_fn(f"{root}/pulls/{pr_number}")
     return {"before": before, "after": after, "compare": compare, "file_pages": pages, "review_complete": False, "review_signal": None}
 
 
@@ -287,45 +285,3 @@ def plan(repo, number, policy_sha, snapshot, state_dir):
     finally:
         os.unlink(temporary)
     return result
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["plan", "dry-run"])
-    parser.add_argument("--repo", required=True)
-    parser.add_argument("--pr", required=True, type=int)
-    parser.add_argument("--fixture", type=Path)
-    parser.add_argument("--policy-sha")
-    parser.add_argument("--control", type=Path, default=CONTROL)
-    parser.add_argument("--state-dir", type=Path, default=Path.home() / ".local/state/dya-pr-review")
-    args = parser.parse_args()
-    try:
-        if args.mode == "plan":
-            if args.fixture or args.policy_sha:
-                raise Closed("invalid_intake")
-            control = json.loads(args.control.read_text())
-            exact(control, ["repository", "pinned_main_sha"])
-            if control["repository"] != REPO:
-                raise Closed("invalid_control")
-            policy_sha = sha(control["pinned_main_sha"])
-            if args.repo != REPO or args.pr < 1 or args.pr > 1_000_000_000:
-                raise Closed("invalid_intake")
-            load_policy(policy_sha)
-            verify_fresh_main(policy_sha)
-            snapshot = fetch_snapshot(args.pr)
-            verify_fresh_main(policy_sha)
-        else:
-            if not args.fixture or not args.policy_sha:
-                raise Closed("invalid_intake")
-            policy_sha = sha(args.policy_sha)
-            snapshot = json.loads(args.fixture.read_text())
-        result = plan(args.repo, args.pr, policy_sha, snapshot, args.state_dir)
-    except Closed as error:
-        result = {"decision": "defer", "reason": error.code, "presets": [], "publish_enabled": False, "approval_enabled": False}
-    except (OSError, ValueError):
-        result = {"decision": "defer", "reason": "input_unavailable", "presets": [], "publish_enabled": False, "approval_enabled": False}
-    print(json.dumps(result, sort_keys=True, separators=(",", ":")))
-    return 0 if result["decision"] != "defer" else 2
-
-if __name__ == "__main__":
-    sys.exit(main())

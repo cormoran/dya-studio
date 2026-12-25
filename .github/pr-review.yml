@@ -1,20 +1,55 @@
 {
   "schema": 1,
   "repository": "cormoran/dya-studio",
-  "review_focus": ["correctness", "regression risk"],
-  "required_observations": ["uncertainty", "verification needs"],
-  "limits": {"max_files": 300, "max_patch_bytes": 1000000},
+  "review_focus": [
+    "correctness",
+    "regression risk"
+  ],
+  "required_observations": [
+    "uncertainty",
+    "verification needs"
+  ],
+  "limits": {
+    "max_files": 300,
+    "max_patch_bytes": 1000000
+  },
   "routing": {
-    "software_prefixes": ["src/", "dashboard/", "dashboard-worker/"],
-    "software_presets": ["vm-typecheck", "vm-unit"],
-    "hardware_prefixes": ["firmware/", "scripts/hardware/"],
-    "static_prefixes": [".github/", "scripts/", "docs/"],
-    "static_files": ["package.json", "package-lock.json", "README.md"]
+    "software_prefixes": [
+      "src/",
+      "dashboard/",
+      "dashboard-worker/"
+    ],
+    "software_presets": [
+      "vm-typecheck",
+      "vm-unit"
+    ],
+    "hardware_prefixes": [
+      "firmware/",
+      "scripts/hardware/"
+    ],
+    "static_prefixes": [
+      ".github/",
+      "scripts/",
+      "docs/"
+    ],
+    "static_files": [
+      "package.json",
+      "package-lock.json",
+      "README.md"
+    ]
   },
   "presets": {
-    "vm-typecheck": {"kind": "vm-software", "timeout_seconds": 600},
-    "vm-unit": {"kind": "vm-software", "timeout_seconds": 600},
-    "hardware-maintainer": {"kind": "human-hardware", "timeout_seconds": 0},
-    "vm-inert-fixture": {"kind": "operator-fixture", "timeout_seconds": 5}
+    "vm-typecheck": {
+      "kind": "vm-software",
+      "timeout_seconds": 600
+    },
+    "vm-unit": {
+      "kind": "vm-software",
+      "timeout_seconds": 600
+    },
+    "hardware-maintainer": {
+      "kind": "human-hardware",
+      "timeout_seconds": 0
+    }
   }
 }
