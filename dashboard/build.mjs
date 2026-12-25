@@ -171,6 +171,19 @@ function branchRuns(base, request) {
   return [...runs.values()];
 }
 
+function newestRun(a, b) {
+  return (
+    Date.parse(b.updated_at) - Date.parse(a.updated_at) ||
+    b.id - a.id ||
+    b.run_attempt - a.run_attempt
+  );
+}
+function newestResult(a, b) {
+  return (
+    Date.parse(b.at) - Date.parse(a.at) || b.id - a.id || b.attempt - a.attempt
+  );
+}
+
 export function runsFor(key, request = api) {
   const workflow = workflows[key];
   return branchRuns(
@@ -178,7 +191,7 @@ export function runsFor(key, request = api) {
     request,
   )
     .filter((run) => trusted(run, workflow))
-    .sort((a, b) => b.id - a.id);
+    .sort(newestRun);
 }
 
 function releaseRuns(releases) {
@@ -318,21 +331,27 @@ export function hardwareStatus(receipt, run, statuses) {
   );
   const prefix =
     "PR#" + receipt.pr + " " + run.id + "-" + run.run_attempt + " ";
+  const profiles = ["focused", "full", "quick", "standard"];
   const row = statuses.find(
     (s) =>
       s.context === "dya/hardware" &&
       s.creator?.login === "github-actions[bot]" &&
       typeof s.description === "string" &&
       s.description.startsWith(prefix) &&
-      ["focused", "full", "quick", "standard"].includes(
-        s.description.slice(prefix.length),
+      profiles.some(
+        (profile) =>
+          s.description === prefix + profile ||
+          (s.state === "error" &&
+            s.description === prefix + profile + " delivery failed"),
       ) &&
       ["pending", "success", "failure", "error"].includes(s.state) &&
       /^https:\/\/github\.com\/cormoran\/dya-studio\/actions\/runs\/[1-9]\d*$/.test(
         s.target_url,
       ),
   );
+  const at = row?.updated_at ?? row?.created_at;
   return {
+    ...(validTime(at) ? { at } : {}),
     kind: "test",
     pr: receipt.pr,
     sha: receipt.sha,
@@ -360,12 +379,13 @@ export function hardwareTests(attempts, releases, request = api) {
           pr: release.pr,
           branch: release.branch,
           sha: release.sha,
+          at: status.at ?? run.at,
           state: status.state,
           url: status.url,
         });
     }
   }
-  return tests.sort((a, b) => b.id - a.id || b.attempt - a.attempt);
+  return tests.sort(newestResult);
 }
 function archive(run, name, temp) {
   const artifact = api(
@@ -477,7 +497,7 @@ export function build(out, env = process.env) {
           (run) => run.path === ".github/workflows/" + workflows[key],
         ),
       );
-      runs.sort((a, b) => b.id - a.id);
+      runs.sort(newestRun);
       const attempts = runHistory(key, runs, releases);
       if (key === "hardware") {
         const tests = hardwareTests(attempts, releases);
@@ -542,12 +562,7 @@ export function build(out, env = process.env) {
         break;
       }
     }
-    timeline.sort(
-      (a, b) =>
-        Date.parse(b.at) - Date.parse(a.at) ||
-        b.id - a.id ||
-        b.attempt - a.attempt,
-    );
+    timeline.sort(newestResult);
     writeFileSync(
       join(out, "history.json"),
       JSON.stringify({

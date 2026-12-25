@@ -312,12 +312,13 @@ test("main hardware dispatches are attributed only to matching release PR status
       sha: run.head_sha,
       state: "success",
     },
-    { id: 101, attempt: 1 },
+    { id: 101, attempt: 1, at: "2026-12-25T03:00:00Z" },
   ];
   const status = {
     context: "dya/hardware",
     creator: { login: "github-actions[bot]" },
     state: "failure",
+    updated_at: "2026-12-25T04:00:00Z",
     description: "PR#7 100-1 focused",
     target_url: "https://github.com/cormoran/dya-studio/actions/runs/678",
   };
@@ -330,6 +331,60 @@ test("main hardware dispatches are attributed only to matching release PR status
     },
   );
   assert.deepEqual(tests, [
-    { ...attempts[0], ...release, state: "failure", url: status.target_url },
+    {
+      ...attempts[0],
+      ...release,
+      at: status.updated_at,
+      state: "failure",
+      url: status.target_url,
+    },
   ]);
+});
+
+test("delivery failures replace pending only for exact error descriptions", async () => {
+  const { hardwareTests } = await import("./build.mjs");
+  const release = { pr: 15, branch: "release/run-2", sha: run.head_sha };
+  const pending = {
+    context: "dya/hardware",
+    creator: { login: "github-actions[bot]" },
+    state: "pending",
+    description: "PR#15 1-1 full",
+    created_at: "2026-12-25T01:00:00Z",
+    target_url: "https://github.com/cormoran/dya-studio/actions/runs/1",
+  };
+  const failure = {
+    ...pending,
+    state: "error",
+    description: pending.description + " delivery failed",
+    created_at: "2026-12-25T03:00:00Z",
+  };
+  const other = {
+    ...pending,
+    description: "PR#15 2-1 full",
+    created_at: "2026-12-25T02:00:00Z",
+  };
+  const results = hardwareTests(
+    [
+      { id: 2, attempt: 1 },
+      { id: 1, attempt: 1 },
+    ],
+    new Map([[release.branch, release]]),
+    () => [{ ...failure, state: "success" }, failure, other, pending],
+  );
+  assert.deepEqual(
+    results.map((r) => [r.id, r.state, r.at]),
+    [
+      [1, "error", failure.created_at],
+      [2, "pending", other.created_at],
+    ],
+  );
+});
+
+test("an older run with the most recent retry ranks first", async () => {
+  const { runsFor } = await import("./build.mjs");
+  const retry = { ...run, run_attempt: 2, updated_at: "2026-12-25T12:00:00Z" };
+  assert.deepEqual(
+    runsFor("demo", () => ({ workflow_runs: [{ ...run, id: 200 }, retry] }))[0],
+    retry,
+  );
 });
