@@ -242,14 +242,14 @@ function releaseRuns(releases) {
 }
 
 // The publisher's SHA, timestamp and success describe delivery only.
-export function bleReports(runs) {
+export function benchReports(runs) {
   return runs
     .filter((run) => trusted(run, workflows.ble))
     .flatMap((run) => {
       const report = parseReport(run.display_title);
       if (!report || Date.parse(report.at) > Date.parse(run.updated_at))
         return [];
-      return [{ key: "ble", ...publicRun(run), ...report }];
+      return [{ ...publicRun(run), ...report }];
     })
     .sort(newestResult);
 }
@@ -601,9 +601,12 @@ export function build(out, env = process.env) {
       );
       runs.sort(newestRun);
       if (key === "ble") {
-        const reports = bleReports(runs);
+        const reports = benchReports(runs);
         timeline.push(...reports);
-        data.runs.ble = reports[0] ?? null;
+        for (const transport of ["ble", "usb"]) {
+          data.runs[transport] =
+            reports.find((r) => r.key === transport) ?? null;
+        }
         continue;
       }
       const attempts = runHistory(key, runs, releases);

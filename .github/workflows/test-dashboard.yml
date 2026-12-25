@@ -11,7 +11,7 @@ on:
       - Author firmware compatibility
       - Request hardware test
       - Record hardware test result
-      - Record BLE bench report
+      - Record USB or BLE bench report
     types: [completed]
     branches: [main, "release/run-*"]
   workflow_dispatch:

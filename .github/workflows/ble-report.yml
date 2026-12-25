@@ -1,9 +1,15 @@
-name: Record BLE bench report
+name: Record USB or BLE bench report
 # Public, versioned metadata for the dashboard. No raw logs or device identifiers.
-run-name: BLE.v2 ${{ inputs.profile }} ${{ inputs.studio }} ${{ inputs.finished }} ${{ inputs.firmware }} ${{ inputs.through }} ${{ inputs.outcome }} ${{ inputs.restored }}
+run-name: ${{ inputs.transport }}.v2 ${{ inputs.profile }} ${{ inputs.studio }} ${{ inputs.finished }} ${{ inputs.firmware }} ${{ inputs.through }} ${{ inputs.outcome }} ${{ inputs.restored }}
 on:
   workflow_dispatch:
     inputs:
+      transport:
+        description: Physical connection
+        type: choice
+        options: [BLE, USB]
+        required: true
+        default: BLE
       studio:
         description: Tested main commit (40 lowercase hex digits)
         required: true
@@ -53,7 +59,7 @@ on:
         type: choice
         options: [interrupted, failure, success]
       restored:
-        description: Both boards and host restored, test pairing removed and locks released
+        description: Both boards and host restored, any test pairing removed and locks released
         required: true
         type: boolean
         default: false

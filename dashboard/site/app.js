@@ -40,6 +40,7 @@ const kinds = {
     "メーカー・作者の公開設定",
     "公開設定からファームウェアをビルドし、対応機種は動作も確認",
   ],
+  usb: ["USB 実機レポート", "main · DYA2 Studio Test"],
   ble: ["BLE 実機レポート", "main · DYA2 BLE Test"],
   hardware: ["実機テスト", "リリース PR の実機判定"],
 };
@@ -76,8 +77,12 @@ const clock = (ms) => {
   const s = Math.floor(ms / 1000);
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 };
+const isBench = (key) => key === "usb" || key === "ble";
 function attemptUrl(run) {
-  if (run.key === "ble") return "./history.html?ble=" + run.id + "#ble-report";
+  if (isBench(run.key))
+    return (
+      "./history.html?" + run.key + "=" + run.id + "#" + run.key + "-report"
+    );
   return actionsUrl(run);
 }
 function actionsUrl(run) {
@@ -92,7 +97,7 @@ function source(run) {
   const n = el("span", undefined, "source");
   const link = el(
     "a",
-    run.key === "ble" ? "レポートを開く" : "#" + run.id + "." + run.attempt,
+    isBench(run.key) ? "レポートを開く" : "#" + run.id + "." + run.attempt,
   );
   link.href = attemptUrl(run);
   const stage = run.pr ? "リリース PR #" + run.pr : run.branch;
@@ -115,6 +120,7 @@ function execution(key, run) {
     renode: "Renode",
     compatibility: "Renode",
     hardware: "実機",
+    usb: "実機",
     ble: "実機",
     author:
       run?.target === "renode"
@@ -124,9 +130,9 @@ function execution(key, run) {
           : "判定不明",
   }[key];
   let place = "Actions runner";
-  if (key === "hardware" || key === "ble") {
+  if (key === "hardware" || isBench(key)) {
     if (!run) place = "";
-    else if (key === "ble") place = "ローカル · オーナー申告";
+    else if (isBench(key)) place = "ローカル · オーナー申告";
     else if (run.localUser) place = "ローカル · @" + run.localUser;
     else if (run.state === "pending") place = "実行待ち";
     else if (run.state === "error") place = "実行場所不明";
@@ -138,7 +144,7 @@ function execution(key, run) {
       "span",
       target,
       "method " +
-        (key === "hardware" || key === "ble"
+        (key === "hardware" || isBench(key)
           ? "device"
           : target === "Renode"
             ? "emulator"
@@ -211,17 +217,19 @@ function renderCommits(commits, rows) {
   );
 }
 function renderReport(rows) {
-  const id = new URLSearchParams(location.search).get("ble");
-  const panel = $("ble-report");
+  const params = new URLSearchParams(location.search);
+  const key = params.has("usb") ? "usb" : "ble";
+  const id = params.get(key);
+  const panel = $(key + "-report");
   if (id === null || !panel) return;
   panel.hidden = false;
-  const run = rows.find((row) => row.key === "ble" && String(row.id) === id);
+  const run = rows.find((row) => row.key === key && String(row.id) === id);
   if (!run?.steps) {
-    panel.append(el("p", "指定された BLE 実機レポートは見つかりません。"));
+    panel.append(el("p", "指定された " + kinds[key][0] + "は見つかりません。"));
     return;
   }
   const heading = el("div", undefined, "card-heading");
-  heading.append(el("h2", "DYA2 · BLE 実機レポート"), badge(run.state));
+  heading.append(el("h2", "DYA2 · " + kinds[key][0]), badge(run.state));
   const meta = el(
     "p",
     (run.scope ?? "読み取り") +
@@ -256,7 +264,10 @@ function renderReport(rows) {
   }
   const footer = el("div", undefined, "ble-cleanup");
   footer.append(
-    el("strong", "両機とホストの復元・試験用ペアリング削除・排他解除"),
+    el(
+      "strong",
+      run.cleanup ?? "両機とホストの復元・試験用ペアリング削除・排他解除",
+    ),
     el(
       "span",
       run.restored ? "確認済み" : "未確認",
@@ -292,7 +303,7 @@ function renderTimeline(rows) {
         target.append(source(run));
         const categoryName = el("th", label(run.key));
         categoryName.scope = "row";
-        if (run.key === "ble")
+        if (isBench(run.key))
           categoryName.append(el("small", run.scope ?? "読み取り"));
         if (modelLabel(run)) categoryName.append(el("small", modelLabel(run)));
         const environment = el("td");
@@ -323,9 +334,7 @@ function renderRuns(data) {
       execution(key, run),
       el(
         "small",
-        key === "ble" && run
-          ? scope + " · " + (run.scope ?? "読み取り")
-          : scope,
+        isBench(key) && run ? scope + " · " + (run.scope ?? "読み取り") : scope,
       ),
     );
     if (modelLabel(run)) card.append(el("strong", modelLabel(run), "models"));
@@ -334,7 +343,7 @@ function renderRuns(data) {
       verdict.href = run.url;
       card.append(verdict);
     }
-    if (key === "ble" && run) {
+    if (isBench(key) && run) {
       card.append(
         el("strong", "最終確認 · " + run.checkpoint, "models"),
         el("small", run.restored ? "復元確認済み" : "復元未確認"),
