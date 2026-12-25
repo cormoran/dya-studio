@@ -138,15 +138,27 @@ It does not request a new run, set a commit status or approve a release.
 ```sh
 gh workflow run ble-report.yml --ref main \
   -f studio="$TESTED_MAIN_SHA" -f finished="$FINISHED_UTC" -f firmware=b7da330 \
-  -f through="$LAST_VERIFIED" -f outcome="$OUTCOME" -f restored="$RESTORED"
+  -f profile=read -f through="$LAST_VERIFIED" -f outcome="$OUTCOME" -f restored="$RESTORED"
 ```
 
 Use the full first-parent main SHA and UTC completion time (YYYY-MM-DDTHH:MM:SSZ).
 Use only the verified [BLE fixture](https://github.com/cormoran/zmk-keyboard-dya2/commit/b7da33006d193a56893911be66174e9d67848243).
 Record the last consecutive checkpoint from [the checklist](../dashboard/ble-report.mjs).
 A mock result cannot advance it. Set outcome to `interrupted` for an incomplete
-run, `failure` for a failed assertion or `success` only for `all` with confirmed
-restoration. Report `restored=true` only after both boards and host settings
+run, `failure` for a failed assertion or `success` only after the final checkpoint
+and confirmed restoration. Read-only reports end at `all`. Existing v1 reports
+retain this scope.
+
+For `-f profile=persistence`, first complete all read checks. Edit only Base
+position 0 from A to F through Studio over BLE, verify the pending change,
+save and confirm the saved value. Wait at least 12 seconds before resetting
+the test board with the probe. Open a new browser, verify the device and
+read all 86 bindings over a fresh encrypted BLE connection. Repeat from F
+to A. Both readbacks must match in order with no pending changes. Only then
+select `roundtrip`. Stop further edits on any unexpected result and restore
+the original images independently. A probe reset does not test loss of power.
+
+Report `restored=true` only after both boards and host settings
 match their baselines, the temporary pairing is gone and locks are released.
 
 The dashboard reads versioned run titles and shows the checklist on the public history page alongside a link to the publishing run.
