@@ -3,7 +3,10 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const firmware = "b7da33006d193a56893911be66174e9d67848243";
+const fixtures = new Map([
+  ["b7da330", "b7da33006d193a56893911be66174e9d67848243"],
+  ["56f0f28", "56f0f28eb6e34415c59df8da82c7146ce5a4bfb0"],
+]);
 const readChecks = {
   none: "未到達",
   chooser: "SESSION-001 · Web Bluetooth で対象1台を選択",
@@ -40,13 +43,15 @@ export function parseReport(title) {
         : null;
   if (profile !== "read" && profile !== "persistence") return null;
   const [sha, at, fw, through, outcome, restored] = fields;
+  const firmware = fixtures.get(fw);
   const checks = profile === "read" ? readChecks : persistenceChecks;
   const keys = Object.keys(checks);
   const last = keys.indexOf(through);
   if (
     fields.length !== 6 ||
     !/^[a-f0-9]{40}$/.test(sha) ||
-    fw !== firmware.slice(0, 7) ||
+    !firmware ||
+    (version === "BLE.v1" && fw !== "b7da330") ||
     !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(at) ||
     !Number.isFinite(Date.parse(at)) ||
     new Date(at).toISOString() !== at.replace("Z", ".000Z") ||
@@ -88,9 +93,9 @@ export function summary(report) {
       report.sha +
       ")",
     "- [DYA2 BLE Test " +
-      firmware +
+      report.firmware +
       "](https://github.com/cormoran/zmk-keyboard-dya2/commit/" +
-      firmware +
+      report.firmware +
       ")",
     "",
     "| 確認項目 | 結果 |",

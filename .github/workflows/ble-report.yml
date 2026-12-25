@@ -16,7 +16,7 @@ on:
         description: Verified fixture
         required: true
         type: choice
-        options: [b7da330]
+        options: [b7da330, 56f0f28]
       profile:
         description: Verification scope
         type: choice
