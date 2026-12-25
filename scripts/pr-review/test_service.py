@@ -29,7 +29,6 @@ class ServiceTest(unittest.TestCase):
                     "pinned_main_sha": "f" * 40, "allow_external_review": False,
                     "reviewer_backend": "disabled", "validation_enabled": False,
                     "validation_manifest_file": "", "runner_receipt_dir": "",
-                    "openai_key_file": str(self.secret), "model": "gpt-5.2-2025-12-11",
                     "approval_enabled": False}
         self.body = {"action": "opened", "number": 7, "repository": {"full_name": policy.REPO, "id": 111},
                      "installation": {"id": 222}, "pull_request": {"number": 7,
@@ -107,24 +106,19 @@ class ServiceTest(unittest.TestCase):
             service.complete_content(Fake(), bound)
 
     def test_hostile_model_and_missing_opt_in(self):
-        self.cfg["allow_external_review"] = True
-        class Response:
-            status = "completed"
-            output_text = '{"uncertainty":"low","extra_needs":[],"blocking_findings":false,"command":"rm"}'
-        class Responses:
-            def create(self, **kwargs):
-                self.kwargs = kwargs
-                return Response()
-        class Client:
-            responses = Responses()
         with self.assertRaises(policy.Closed):
-            service.hosted_review(self.cfg, {"review_focus": ["correctness"],
-                "required_observations": ["uncertainty"]}, [{"path": "src/a", "base": "x", "head": "y"}], Client())
-        self.assertEqual(Client.responses.kwargs["tools"], [])
-        self.assertFalse(Client.responses.kwargs["store"])
-        self.cfg["allow_external_review"] = False
+            service.validate_signal({"uncertainty": "low", "extra_needs": [],
+                                     "blocking_findings": False, "findings": [],
+                                     "command": "rm"})
         with self.assertRaises(policy.Closed):
-            service.hosted_review(self.cfg, {}, [], Client())
+            service.subscription_review(self.cfg, {}, [])
+        self.cfg.update({"allow_external_review": True,
+                         "reviewer_socket": "/run/dya-codex-review/reviewer.sock"})
+        with self.assertRaises(policy.Closed) as error:
+            service.subscription_review(self.cfg,
+                {"review_focus": ["correctness"], "required_observations": ["uncertainty"]},
+                [{"path": "src/a", "base": "x", "head": "y"}])
+        self.assertEqual(error.exception.code, "reviewer_unavailable")
 
     def test_subscription_first_config_has_no_platform_key(self):
         raw = {"schema": 1, "enabled": False, "repository": policy.REPO,
@@ -137,11 +131,15 @@ class ServiceTest(unittest.TestCase):
                "approval_enabled": False}
         with patch.object(service, "private_file", return_value=json.dumps(raw).encode()):
             self.assertEqual(service.config("fixture")["reviewer_backend"], "disabled")
-        raw["reviewer_backend"] = "platform_api"
+        raw["reviewer_backend"] = "codex_subscription"
         with patch.object(service, "private_file", return_value=json.dumps(raw).encode()):
             with self.assertRaises(policy.Closed) as error:
                 service.config("fixture")
         self.assertEqual(error.exception.code, "external_review_not_authorized")
+        raw.update({"allow_external_review": True,
+                    "reviewer_socket": "/run/dya-codex-review/reviewer.sock"})
+        with patch.object(service, "private_file", return_value=json.dumps(raw).encode()):
+            self.assertEqual(service.config("fixture")["reviewer_backend"], "codex_subscription")
 
     def test_missing_config_and_disabled_service(self):
         path = self.root / "config.json"
@@ -179,7 +177,7 @@ class ServiceTest(unittest.TestCase):
         snap = fixture()
         main_policy = json.loads((Path(__file__).parents[2] / ".github/pr-review.yml").read_text())
         self.cfg["allow_external_review"] = True
-        self.cfg["reviewer_backend"] = "platform_api"
+        self.cfg["reviewer_backend"] = "codex_subscription"
         class FakeGitHub:
             moved = False
             def request(self, path):

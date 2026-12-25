@@ -1,0 +1,13 @@
+table inet dya_codex_review {
+    chain input {
+        type filter hook input priority -50; policy accept;
+        iifname "dya-codex-net" udp sport 68 udp dport 67 accept
+        iifname "dya-codex-net" ip saddr 10.221.77.2 tcp dport 3129 accept
+        iifname "dya-codex-net" drop
+    }
+    chain forward {
+        type filter hook forward priority -50; policy accept;
+        iifname "dya-codex-net" drop
+        oifname "dya-codex-net" drop
+    }
+}

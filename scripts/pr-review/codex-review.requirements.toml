@@ -2,6 +2,7 @@
 default_permissions = "dya-review"
 allowed_approval_policies = ["never"]
 allowed_login_methods = ["chatgpt"]
+forced_login_method = "chatgpt"
 allowed_web_search_modes = []
 allow_managed_hooks_only = true
 

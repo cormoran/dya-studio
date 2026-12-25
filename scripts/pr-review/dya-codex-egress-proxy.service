@@ -1,0 +1,24 @@
+[Unit]
+Description=Dedicated HTTPS egress proxy for DYA Codex reviewer
+After=network-online.target snap.lxd.daemon.service
+Wants=network-online.target
+Requires=dya-codex-egress-firewall.service
+After=dya-codex-egress-firewall.service
+
+[Service]
+Type=simple
+DynamicUser=true
+ExecStart=/usr/bin/python3 /usr/local/libexec/dya-codex-egress-proxy.py
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
