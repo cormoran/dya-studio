@@ -49,6 +49,7 @@ if (publish) {
   );
   assert(["success", "failure", "error", "verify"].includes(input.result));
   const status = current(pr);
+  if (release) candidate(pr);
   if (input.result !== "verify") {
     validatePending(status, pr, input.request);
     if (input.result === "success")
@@ -64,7 +65,7 @@ if (publish) {
   }
 }
 
-candidate(pr);
+if (publish || followUp) candidate(pr);
 const status = current(pr);
 const { request, profile } = readHardwareStatus(
   status,

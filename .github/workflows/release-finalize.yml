@@ -74,9 +74,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.check.outputs.version }}
+          RELEASE_SHA: ${{ steps.check.outputs.sha }}
         run: |
-          gh workflow run electron.yml \
-            --field release_tag="v$VERSION"
+          gh workflow run electron.yml --ref main \
+            --field release_tag="v$VERSION" --field expected_sha="$RELEASE_SHA"
 
       - name: Delete release branch
         env:

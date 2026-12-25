@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkReleaseSource } from "./hardware/protocol.mjs";
+import { checkPreparation, checkReleaseSource } from "./hardware/protocol.mjs";
 import { verify, bundle } from "./release-candidate.mjs";
 
 const candidate = {
@@ -10,15 +10,16 @@ const candidate = {
   sha: "a".repeat(40),
   pr: "384",
 };
+const repo = { id: 42, owner: { id: 10 }, full_name: "cormoran/dya-studio" };
 const pr = {
   merged: true,
   merge_commit_sha: "b".repeat(40),
   title: "chore(release): " + candidate.version,
-  base: { ref: "main" },
+  base: { ref: "main", repo },
   head: {
     sha: candidate.sha,
     ref: "release/run-123",
-    repo: { full_name: "cormoran/dya-studio" },
+    repo,
   },
   user: { login: "github-actions[bot]" },
 };
@@ -50,12 +51,16 @@ test("bind the live candidate to the original release PR and commit", () => {
 test("only the dispatch snapshot plus the notes promotion can ship", () => {
   const run = {
     id: 123,
+    repository: repo,
+    head_repository: repo,
+    actor: repo.owner,
+    triggering_actor: repo.owner,
     event: "workflow_dispatch",
     path: ".github/workflows/release.yml",
     head_branch: "main",
     head_sha: "c".repeat(40),
   };
-  const advanced = { ...pr, base: { ref: "main", sha: "d".repeat(40) } };
+  const advanced = { ...pr, base: { ref: "main", repo, sha: "d".repeat(40) } };
   const commit = {
     sha: pr.head.sha,
     parents: [{ sha: run.head_sha }],
@@ -75,7 +80,15 @@ test("only the dispatch snapshot plus the notes promotion can ship", () => {
     assert.throws(() =>
       checkReleaseSource(advanced, run, { ...commit, ...change }),
     );
-  for (const change of [{ id: 124 }, { head_branch: "dev" }, { event: "push" }])
+  for (const change of [
+    { actor: { id: 11 } },
+    { triggering_actor: { id: 11 } },
+    { repository: { id: 43 } },
+    { head_repository: { id: 43 } },
+    { id: 124 },
+    { head_branch: "dev" },
+    { event: "push" },
+  ])
     assert.throws(() =>
       checkReleaseSource(advanced, { ...run, ...change }, commit),
     );
@@ -102,15 +115,62 @@ test("stage, notify and exit without waiting or holding deploy credentials", () 
   assert.equal(
     stage.match(/RELEASE_SHA: \$\{\{ github.event.pull_request.head.sha \}\}/g)
       ?.length,
-    2,
+    3,
   );
   assert.doesNotMatch(stage, /merge_commit_sha/);
   const finalize = readFileSync(
     ".github/workflows/release-finalize.yml",
     "utf8",
   );
+  assert.match(finalize, /--field expected_sha="\$RELEASE_SHA"/);
+  const desktop = readFileSync(".github/workflows/electron.yml", "utf8");
+  assert.equal(
+    desktop.match(/Verify the approved desktop revision/g)?.length,
+    2,
+  );
   assert.match(
     finalize,
     /inputs.candidate_id[\s\S]*release-candidate.mjs verify[\s\S]*git tag "v\$VERSION"[\s\S]*gh release create[\s\S]*gh workflow run electron.yml/,
   );
+});
+
+test("the successful preparation must belong to this attempt on first-parent main", () => {
+  const run = { id: 123, run_attempt: 1, head_sha: "a".repeat(40) };
+  const job = {
+    name: "prepare-release",
+    run_id: 123,
+    run_attempt: 1,
+    head_sha: run.head_sha,
+    conclusion: "success",
+  };
+  const main = ["b".repeat(40), run.head_sha];
+  checkPreparation(run, [job], main);
+  assert.throws(() => checkPreparation(run, [job], main.slice(0, 1)));
+  for (const patch of [
+    { run_id: 124 },
+    { run_attempt: 2 },
+    { head_sha: main[0] },
+    { conclusion: "failure" },
+    { name: "other" },
+  ])
+    assert.throws(() => checkPreparation(run, [{ ...job, ...patch }], main));
+});
+
+test("release CI checks out the head for Web, Demo, Renode and overlays", () => {
+  for (const [workflow, count] of [
+    ["test", 1],
+    ["demo-verification", 1],
+    ["renode-webserial-e2e", 2],
+  ]) {
+    const yaml = readFileSync(`.github/workflows/${workflow}.yml`, "utf8");
+    const refs = yaml
+      .split("\n")
+      .filter((line) => line.includes("ref:") && line.includes("release/run-"));
+    assert.equal(refs.length, count);
+    for (const ref of refs)
+      assert.match(
+        ref,
+        /github\.event\.pull_request\.head\.sha \|\| github\.sha/,
+      );
+  }
 });

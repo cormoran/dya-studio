@@ -15,7 +15,8 @@ never set it by hand.
 
 First complete and merge the dedicated release-notes PR described below. Then
 start the **Release DYA Studio** workflow (`.github/workflows/release.yml`)
-manually (`workflow_dispatch`). It:
+manually (`workflow_dispatch`). Only the repository owner can start or
+rerun preparation, including when hardware verification is disabled. It:
 
 1. Runs `node scripts/release.ts`, which resolves the next `YYYY.MM.DD.N` from
    today's date and existing git tags, then rewrites
@@ -27,8 +28,10 @@ manually (`workflow_dispatch`). It:
    while checks run. They belong to the next release. Do not update, rebase
    or add commits to the release branch. If it conflicts, close the PR and
    start again after reconciling the notes.
-3. Review the promoted notes and wait for the required checks. When hardware
-   verification is enabled, follow the checklist below before merging. Until
+3. Review the promoted notes and wait for the required checks. The web build,
+   demo and Renode jobs check out the release PR head. The dispatch commit
+   must remain on the first-parent history of main through publication.
+   When hardware verification is enabled, follow the checklist below. Until
    enabled, the preparation workflow opens a draft and a maintainer marks it
    ready for review to start the normal pull request build.
 4. On merge, `verify-publication` checks the same-repository release PR,
