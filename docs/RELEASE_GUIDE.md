@@ -76,11 +76,12 @@ desktop binaries. This boundary protects the web deployment only.
    `dya-studio-test-dashboard` in `preview-auto`, preserving only the required
    evidence bucket access there. Neither token may edit production or the
    release Worker. Use a separate account if isolation cannot be enforced.
-3. Independently review and copy only `release-worker/worker.mjs` and
-   `release-worker/wrangler.toml` to a clean directory outside the checkout.
-   With trusted Wrangler installed, run `wrangler deploy` there to create
-   **dya-studio-release**. Do not connect it to Git or run repository scripts
-   with owner credentials. Review and repeat manually for Worker upgrades.
+3. Review the [manual deployment script](../release-worker/deploy.sh),
+   Worker source and Wrangler configuration in this repository. On the
+   isolated owner workstation, follow the [Japanese setup guide](../release-worker/README.md).
+   Run `./release-worker/deploy.sh --dry-run`, check the account with
+   `wrangler whoami`, then run `./release-worker/deploy.sh --deploy` to
+   create or update **dya-studio-release**. Do not enable automatic deployments.
 4. In that Worker's Dashboard settings add plain variables `ACCOUNT_ID`
    (production account) and `SUBDOMAIN` (the account's workers.dev label
    without the suffix). Add two **secrets** and deploy the settings:
