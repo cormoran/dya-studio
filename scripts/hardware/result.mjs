@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   actionsBot,
+  localLogin,
   app,
   readHardwareStatus,
   validatePending,
@@ -14,6 +15,7 @@ import {
   getPr,
   list,
   record,
+  publicUser,
   summary,
   verificationPassed,
 } from "./github.mjs";
@@ -51,7 +53,10 @@ if (publish) {
     validatePending(status, pr, input.request);
     if (input.result === "success")
       assert(input.restored === "true", "Missing restoration confirmation");
-    record(pr, input.result, status.description);
+    const attribution = input.local_user
+      ? " local:@" + publicUser(localLogin(input.local_user))
+      : "";
+    record(pr, input.result, status.description + attribution);
   }
   if (!release || input.result === "failure" || input.result === "error") {
     summary("Result recorded. No automated review requested.");

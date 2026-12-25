@@ -21,6 +21,10 @@ on:
         type: choice
         options: [error, failure, success, verify]
         required: true
+      local_user:
+        description: Public GitHub login of the local test environment owner (omit if unknown or not run)
+        type: string
+        required: false
       restored:
         description: All required checks and restoration confirmed
         type: boolean

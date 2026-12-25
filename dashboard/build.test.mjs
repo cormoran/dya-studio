@@ -388,3 +388,71 @@ test("an older run with the most recent retry ranks first", async () => {
     retry,
   );
 });
+
+test("keyboard scopes use known models and distinguish actual Renode steps from build-only", async () => {
+  const { keyboardScope } = await import("./build.mjs");
+  const build = {
+    name: "firmware (dya-dash)",
+    steps: [
+      { name: "Build from pinned author configuration", conclusion: "success" },
+    ],
+  };
+  const skipped = {
+    name: "renode (dya-dash)",
+    steps: [{ name: "Run author firmware in Renode", conclusion: "skipped" }],
+  };
+  assert.deepEqual(keyboardScope("author", [build, skipped]), {
+    models: ["dya-dash"],
+    target: "build",
+  });
+  assert.deepEqual(
+    keyboardScope("author", [
+      {
+        name: "renode (corne)",
+        steps: [
+          { name: "Run author firmware in Renode", conclusion: "failure" },
+        ],
+      },
+    ]),
+    { models: ["corne"], target: "renode" },
+  );
+  assert.deepEqual(keyboardScope("author", []), {
+    models: [],
+    target: "unknown",
+  });
+  assert.deepEqual(
+    keyboardScope("compatibility", [
+      { name: "Renode / cradio" },
+      { name: "Renode / private" },
+    ]),
+    { models: ["cradio"] },
+  );
+});
+
+test("local attribution follows the exact recorded hardware result, never its dispatcher", async () => {
+  const { hardwareTests } = await import("./build.mjs");
+  const release = { branch: "release/run-123", pr: 7, sha: run.head_sha };
+  const status = {
+    context: "dya/hardware",
+    creator: { login: "github-actions[bot]" },
+    state: "success",
+    description: "PR#7 100-1 full local:@test-user",
+    target_url: "https://github.com/cormoran/dya-studio/actions/runs/123",
+  };
+  const results = (patch) =>
+    hardwareTests(
+      [{ id: 100, attempt: 1, actor: "other" }],
+      new Map([[release.branch, release]]),
+      () => [{ ...status, ...patch }],
+    );
+  assert.equal(results({})[0].localUser, "test-user");
+  assert.equal(
+    results({ description: "PR#7 100-1 full" })[0].localUser,
+    undefined,
+  );
+  assert.equal(results({ state: "pending" }).length, 0);
+  assert.equal(
+    results({ description: "PR#7 100-1 full local:@not.a.host" }).length,
+    0,
+  );
+});

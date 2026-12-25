@@ -1,3 +1,4 @@
+import { resultLocation } from "../scripts/hardware/protocol.mjs";
 import { buildCoverage } from "./coverage.mjs";
 import { execFileSync } from "node:child_process";
 import {
@@ -296,6 +297,39 @@ export function entries(data) {
   });
 }
 const authorProfiles = ["corne", "lily58", "mona2", "dya-dash", "kyria"];
+export function keyboardScope(key, jobs) {
+  if (key === "compatibility") {
+    return {
+      models: models.filter((model) =>
+        jobs.some((job) => job.name === "Renode / " + model),
+      ),
+    };
+  }
+  const ran = (name) =>
+    jobs.some((job) =>
+      job.steps?.some(
+        (step) =>
+          step.name === name &&
+          (step.status === "in_progress" ||
+            ["success", "failure", "timed_out"].includes(step.conclusion)),
+      ),
+    );
+  const target = ran("Run author firmware in Renode")
+    ? "renode"
+    : ran("Build from pinned author configuration")
+      ? "build"
+      : "unknown";
+  return {
+    target,
+    models: authorProfiles.filter((model) =>
+      jobs.some(
+        (job) =>
+          job.name === "firmware (" + model + ")" ||
+          job.name === "renode (" + model + ")",
+      ),
+    ),
+  };
+}
 export function collectAuthorJobs(result, run, jobs) {
   for (const model of authorProfiles) {
     const emulator = ["corne", "lily58", "kyria", "mona2"].includes(model);
@@ -340,7 +374,8 @@ export function hardwareStatus(receipt, run, statuses) {
       s.description.startsWith(prefix) &&
       profiles.some(
         (profile) =>
-          s.description === prefix + profile ||
+          resultLocation(s.description, s.state).description ===
+            prefix + profile ||
           (s.state === "error" &&
             s.description === prefix + profile + " delivery failed"),
       ) &&
@@ -349,8 +384,10 @@ export function hardwareStatus(receipt, run, statuses) {
         s.target_url,
       ),
   );
+  const { localUser } = resultLocation(row?.description, row?.state);
   const at = row?.updated_at ?? row?.created_at;
   return {
+    ...(localUser ? { localUser } : {}),
     ...(validTime(at) ? { at } : {}),
     kind: "test",
     pr: receipt.pr,
@@ -379,6 +416,7 @@ export function hardwareTests(attempts, releases, request = api) {
           pr: release.pr,
           branch: release.branch,
           sha: release.sha,
+          ...(status.localUser ? { localUser: status.localUser } : {}),
           at: status.at ?? run.at,
           state: status.state,
           url: status.url,
@@ -514,23 +552,31 @@ export function build(out, env = process.env) {
           ).jobs,
         );
       }
-      if (key === "author") {
-        for (const run of runs
-          .filter((r) => r.status === "completed")
-          .slice(0, 10)) {
-          const jobs = api(
-            "actions/runs/" +
-              run.id +
-              "/attempts/" +
-              run.run_attempt +
-              "/jobs?per_page=100",
-          ).jobs;
-          collectAuthorJobs(data.authorHistory, run, jobs);
-          if (Object.keys(data.authorHistory).length === authorProfiles.length)
-            break;
-        }
-      }
       data.runs[key] = publicRun(runs[0]);
+      if (key === "author" || key === "compatibility") {
+        const recent = new Map(
+          runs
+            .filter((r) => r.status === "completed")
+            .slice(0, 10)
+            .map((r) => [r.id, r]),
+        );
+        for (const attempt of attempts) {
+          let jobs;
+          try {
+            jobs = api(
+              `actions/runs/${attempt.id}/attempts/${attempt.attempt}/jobs?per_page=100`,
+            ).jobs;
+          } catch (error) {
+            if (!/HTTP 404/.test(String(error.stderr))) throw error;
+            jobs = [];
+          }
+          Object.assign(attempt, keyboardScope(key, jobs));
+          const run = recent.get(attempt.id);
+          if (key === "author" && run?.run_attempt === attempt.attempt)
+            collectAuthorJobs(data.authorHistory, run, jobs);
+        }
+        data.runs[key] = attempts[0] ?? null;
+      }
       if (!["demo", "compatibility"].includes(key)) continue;
       for (const run of runs
         .filter((r) => r.head_branch === "main" && r.status === "completed")

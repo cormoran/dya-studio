@@ -33,9 +33,10 @@
     </section>
     <section id="compatibility">
       <h2>キーボード互換性</h2>
+      <h3>ZMK標準設定でのキー編集</h3>
       <p>
-        Renode 上の nice!nano
-        中央側での検証結果です。実機での動作確認は別途必要です。
+        Actions runner 上の Renode で、ZMK
+        公式の機種別設定を使って左側のキーボードを動かします。キーの変更、保存、再読込、元の設定への復元を確認します。実機での確認は別途必要です。
       </p>
       <div class="tablewrap">
         <table>
@@ -51,8 +52,12 @@
         </table>
       </div>
       <p id="compat-source"></p>
-      <h3>作者設定の firmware</h3>
-      <p>直近10件の完了した実行から、機種と検証範囲ごとの成功を表示します。</p>
+      <h3>メーカー・作者の公開設定</h3>
+      <p>
+        メーカーやキーボード作者が公開した設定を使い、Actions runner
+        上でビルドします。直近10件の完了分から、機種ごとにビルドのみか、Renode
+        でどこまで動作を確認したかを示します。
+      </p>
       <div class="tablewrap">
         <table>
           <thead>

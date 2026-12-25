@@ -402,7 +402,7 @@ summary:focus-visible {
   }
 }
 #revisions th {
-  width: 45%;
+  width: 37%;
   overflow-wrap: anywhere;
 }
 #revisions th small {
@@ -410,11 +410,7 @@ summary:focus-visible {
   color: #51665f;
   font-weight: 400;
 }
-.tests {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+
 .tests a {
   text-decoration: none;
 }
@@ -452,5 +448,69 @@ summary:focus-visible {
   #revisions tbody th {
     border: none;
     padding-bottom: 0;
+  }
+}
+.execution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.method {
+  font-weight: 650;
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+.emulator {
+  color: #3d438a;
+  background: #edefff;
+}
+.device {
+  color: #89401e;
+  background: #ffebd9;
+}
+.other {
+  color: #3e5267;
+  background: #eaf1f6;
+}
+.place,
+#timeline th small {
+  color: #51665f;
+  font-weight: 450;
+}
+.models,
+#timeline th small {
+  font-size: 13px;
+  display: block;
+}
+.tests {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 12px;
+}
+.test-item {
+  min-width: 0;
+}
+.test-item .execution {
+  margin-top: 4px;
+}
+#compatibility h3 {
+  margin-top: 18px;
+}
+#timeline .badge {
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  #timeline td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  .filters select {
+    max-width: 100%;
+  }
+  .tests {
+    gap: 9px;
   }
 }

@@ -30,6 +30,14 @@ function ghJson(args, input) {
     throw Error("GitHub API operation failed.");
   }
 }
+export function publicUser(login) {
+  const user = ghJson(["api", "users/" + login]);
+  assert(
+    user.type === "User" && user.login.toLowerCase() === login.toLowerCase(),
+    "Expected a GitHub user",
+  );
+  return user.login;
+}
 export function api(path, body, method = body ? "POST" : "GET") {
   const args = ["api", "--method", method, `repos/${repo}/${path}`];
   if (body) args.push("--input", "-");
