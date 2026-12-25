@@ -62,11 +62,11 @@ export function trusted(run, workflow, seed) {
     !validTime(run.updated_at)
   )
     return false;
-  if (workflow === workflows.hardware && run.event === "pull_request_target") {
+  if (workflow === workflows.hardware) {
     return (
       run.head_branch === "main" &&
-      ["cormoran", "dya-studio-release[bot]"].includes(run.actor?.login) &&
-      run.conclusion === "success"
+      run.event === "workflow_dispatch" &&
+      ["cormoran", "github-actions[bot]"].includes(run.actor?.login)
     );
   }
   if (
@@ -326,16 +326,7 @@ export function build(out, env = process.env) {
     };
     assert(sha.test(data.main));
     for (const key of Object.keys(workflows)) {
-      const list = runsFor(key, key === "hardware" ? null : seed);
-      const runs =
-        key === "hardware"
-          ? list.filter(
-              (r) =>
-                r.event === "pull_request_target" ||
-                (r.event === "workflow_dispatch" &&
-                  r.actor?.login === "cormoran"),
-            )
-          : list;
+      const runs = runsFor(key, key === "hardware" ? null : seed);
       if (key === "renode" && runs[0]?.status === "completed") {
         const current = runs[0];
         data.renodeResults = renodeResults(

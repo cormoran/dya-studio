@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { authorize, label, signature } from "./protocol.mjs";
 import {
   api,
+  approvalFor,
   candidate,
   event,
   getPr,
@@ -15,8 +16,10 @@ import {
 
 const env = process.env;
 assert.equal(env.GITHUB_REF, "refs/heads/main");
-const dispatch = env.GITHUB_EVENT_NAME === "workflow_dispatch";
-const ping = dispatch && event.inputs.profile === "ping";
+assert.equal(env.GITHUB_EVENT_NAME, "workflow_dispatch");
+const ping = event.inputs.profile === "ping";
+if (!ping && env.GITHUB_RUN_ATTEMPT !== "1")
+  assert(event.inputs.expected_sha, "A rerun requires a pinned SHA");
 const request_id = env.GITHUB_RUN_ID + "-" + env.GITHUB_RUN_ATTEMPT;
 let payload = { kind: "dya-hardware-ping", request_id };
 let pr, description;
@@ -24,7 +27,8 @@ if (ping) {
   assert.equal(event.sender.id, event.repository.owner.id);
 } else {
   pr = getPr();
-  let profile = authorize(pr, event, env.GITHUB_EVENT_NAME);
+  const approval = event.inputs.label_event ? approvalFor(pr) : null;
+  let profile = authorize(pr, event, env.GITHUB_EVENT_NAME, approval);
   const release = profile === "release";
   if (release) {
     const { base } = candidate(pr);
@@ -49,11 +53,10 @@ if (ping) {
       (!release && pr.user.id !== event.repository.owner.id),
   };
   description = `PR#${pr.number} ${request_id} ${profile}`;
+  if (approval) api(`issues/${pr.number}/labels/${label}`, null, "DELETE");
   record(pr, "pending", description);
 }
 try {
-  if (!dispatch && event.action === "labeled")
-    api(`issues/${pr.number}/labels/${label}`, null, "DELETE");
   const url = new URL(env.HOOK_URL);
   assert(url.protocol === "https:" && !url.username && !url.password);
   const body = JSON.stringify(payload);
@@ -78,7 +81,17 @@ try {
     JSON.stringify(
       ping
         ? { kind: "ping" }
-        : { kind: "test", pr: pr.number, sha: pr.head.sha },
+        : {
+            kind: "test",
+            pr: pr.number,
+            sha: pr.head.sha,
+            ...(event.inputs.label_event && {
+              label_event: event.inputs.label_event,
+            }),
+            ...(event.inputs.release_run && {
+              release_run: event.inputs.release_run,
+            }),
+          },
     ),
   );
   summary(
