@@ -40,18 +40,35 @@ def private_file(path):
 
 def config(path):
     raw = json.loads(private_file(path))
-    policy.exact(raw, ("schema", "enabled", "repository", "repository_id", "installation_id",
-                       "app_id", "webhook_secret_file", "app_key_file", "state_dir",
-                       "pinned_main_sha", "allow_external_review", "openai_key_file", "model",
-                       "approval_enabled"))
+    required = {"schema", "enabled", "repository", "repository_id", "installation_id",
+                "app_id", "webhook_secret_file", "app_key_file", "state_dir",
+                "pinned_main_sha", "reviewer_backend", "allow_external_review",
+                "validation_enabled", "validation_manifest_file", "runner_receipt_dir",
+                "approval_enabled"}
+    optional = {"openai_key_file", "model"}
+    require(isinstance(raw, dict) and required <= set(raw)
+            and set(raw) <= required | optional, "invalid_config")
     require(raw["schema"] == 1 and raw["repository"] == policy.REPO, "invalid_config")
     for name in ("repository_id", "installation_id", "app_id"):
         require(type(raw[name]) is int and raw[name] > 0, "invalid_config")
-    for name in ("enabled", "allow_external_review", "approval_enabled"):
+    for name in ("enabled", "allow_external_review", "validation_enabled", "approval_enabled"):
         require(type(raw[name]) is bool, "invalid_config")
     require(raw["approval_enabled"] is False, "approval_not_configured")
     policy.sha(raw["pinned_main_sha"])
-    require(raw["model"] == "gpt-5.2-2025-12-11", "model_not_allowlisted")
+    require(raw["reviewer_backend"] in ("disabled", "platform_api"), "invalid_reviewer")
+    if raw["reviewer_backend"] == "platform_api":
+        require(raw["allow_external_review"] is True
+                and set(raw) == required | optional
+                and raw["model"] == "gpt-5.2-2025-12-11",
+                "external_review_not_authorized")
+    else:
+        require(raw["allow_external_review"] is False and not (set(raw) & optional),
+                "external_review_not_authorized")
+    if raw["validation_enabled"]:
+        require(isinstance(raw["validation_manifest_file"], str)
+                and bool(raw["validation_manifest_file"])
+                and isinstance(raw["runner_receipt_dir"], str)
+                and bool(raw["runner_receipt_dir"]), "validation_config_missing")
     return raw
 
 
@@ -100,6 +117,10 @@ def database(path):
           id INTEGER PRIMARY KEY, delivery TEXT NOT NULL, pr INTEGER NOT NULL,
           head TEXT NOT NULL, base TEXT NOT NULL, merge_base TEXT NOT NULL, policy TEXT NOT NULL,
           decision TEXT NOT NULL, reason TEXT NOT NULL, pending TEXT NOT NULL, created INTEGER NOT NULL)""")
+        con.execute("""CREATE TABLE IF NOT EXISTS validations (
+          run_id TEXT PRIMARY KEY, pr INTEGER NOT NULL, head TEXT NOT NULL,
+          base TEXT NOT NULL, merge_base TEXT NOT NULL, policy TEXT NOT NULL,
+          created INTEGER NOT NULL)""")
         yield con
     finally:
         con.close()
@@ -270,33 +291,59 @@ def hosted_review(cfg, policy_data, content, client=None):
     return signal
 
 
+def fresh_identity(gh, policy_sha, number, head, base):
+    policy.verify_fresh_main(policy_sha, gh.request)
+    current = gh.request(f"/repos/{policy.REPO}/pulls/{number}")
+    require(policy.valid_pr(current, policy.REPO, number)[:2] == (head, base),
+            "stale_delivery")
+
+
+def candidate(bound, cfg, number, review_status):
+    if not cfg.get("validation_enabled"):
+        return {"decision": "static-review-only", "reason": "vm_validation_unavailable",
+                "merge_base_sha": bound["merge_base"], "pending": []}
+    try:
+        import vm_runner
+        manifest = vm_runner.load_manifest(cfg["validation_manifest_file"])
+        require(manifest["main_sha"] == cfg["pinned_main_sha"], "policy_changed")
+    except (policy.Closed, OSError, ValueError, KeyError, TypeError):
+        return {"decision": "static-review-only", "reason": "vm_validation_unavailable",
+                "merge_base_sha": bound["merge_base"], "pending": []}
+    identity = {"repository": policy.REPO, "pr": number,
+                "policy_sha": cfg["pinned_main_sha"], "head_sha": bound["head"],
+                "base_sha": bound["base"], "merge_base_sha": bound["merge_base"]}
+    return {"decision": "validation-candidate", "reason": "trusted_software_paths",
+            "merge_base_sha": bound["merge_base"], "pending": [],
+            "review_status": review_status,
+            "dispatch": {**identity, "presets": ["vm-typecheck", "vm-unit"],
+                         "executor": "operator_vm_runner", "network": "none",
+                         "credentials": "none"}}
+
+
 def process(row, cfg, gh, reviewer=hosted_review):
-    delivery, number, event_head, event_base = row
+    _delivery, number, event_head, event_base = row
     policy_sha = cfg["pinned_main_sha"]
     policy_data = policy.load_policy(policy_sha)
     policy.verify_fresh_main(policy_sha, gh.request)
     snapshot = policy.fetch_snapshot(number, gh.request)
     bound = policy.materialize(snapshot, policy.REPO, number, policy_data)
     require(bound["head"] == event_head and bound["base"] == event_base, "stale_delivery")
-    policy.verify_fresh_main(policy_sha, gh.request)
-    current = gh.request(f"/repos/{policy.REPO}/pulls/{number}")
-    require(policy.valid_pr(current, policy.REPO, number)[:2] == (event_head, event_base), "stale_delivery")
-    early, early_reason, _presets, _pending = policy.route(bound["files"], policy_data, False, None)
+    fresh_identity(gh, policy_sha, number, event_head, event_base)
+    early, early_reason, _presets, pending = policy.route(bound["files"], policy_data, False, None)
     if early == "static-review-only" and early_reason != "reviewer_unavailable":
-        return {"decision": early, "reason": early_reason, "merge_base_sha": bound["merge_base"], "pending": _pending}
+        return {"decision": early, "reason": early_reason,
+                "merge_base_sha": bound["merge_base"], "pending": pending}
+    if cfg.get("reviewer_backend", "disabled") == "disabled":
+        fresh_identity(gh, policy_sha, number, event_head, event_base)
+        return candidate(bound, cfg, number, "manual_required")
     content = complete_content(gh, bound)
-    if not cfg["allow_external_review"]:
-        return {"decision": "static-review-only", "reason": "external_review_disabled", "merge_base_sha": bound["merge_base"], "pending": []}
     signal = reviewer(cfg, policy_data, content)
-    policy.verify_fresh_main(policy_sha, gh.request)
-    current = gh.request(f"/repos/{policy.REPO}/pulls/{number}")
-    require(policy.valid_pr(current, policy.REPO, number)[:2] == (event_head, event_base), "stale_delivery")
-    decision, reason, _presets, _pending = policy.route(bound["files"], policy_data, True, signal)
-    # No production project VM harness or verified check identity is installed.
-    # A candidate remains review-only until those independent prerequisites exist.
+    fresh_identity(gh, policy_sha, number, event_head, event_base)
+    decision, reason, _presets, pending = policy.route(bound["files"], policy_data, True, signal)
     if decision == "validation-candidate":
-        return {"decision": "static-review-only", "reason": "vm_validation_unavailable", "merge_base_sha": bound["merge_base"], "pending": []}
-    return {"decision": decision, "reason": reason, "merge_base_sha": bound["merge_base"], "pending": _pending}
+        return candidate(bound, cfg, number, "reviewed_low")
+    return {"decision": decision, "reason": reason,
+            "merge_base_sha": bound["merge_base"], "pending": pending}
 
 
 def run_worker(cfg):
@@ -319,6 +366,82 @@ def run_worker(cfg):
                 "merge_base_sha": result["merge_base_sha"], "kind": "hardware-maintainer",
                 "status": "open-pending", "execution": "disabled"}
         return output
+
+
+def accept_validation(cfg, receipt_path, gh=None):
+    require(cfg["enabled"] is True and cfg["validation_enabled"] is True,
+            "validation_disabled")
+    receipt_path = Path(receipt_path)
+    trusted_dir = Path(cfg["runner_receipt_dir"])
+    directory_info = trusted_dir.stat()
+    require(stat.S_ISDIR(directory_info.st_mode)
+            and directory_info.st_mode & 0o077 == 0
+            and not receipt_path.is_symlink()
+            and receipt_path.resolve().parent == trusted_dir.resolve(),
+            "untrusted_receipt_path")
+    info = receipt_path.stat()
+    require(stat.S_ISREG(info.st_mode) and info.st_uid == directory_info.st_uid
+            and info.st_mode & 0o077 == 0 and info.st_size <= 4096,
+            "invalid_receipt")
+    receipt = json.loads(receipt_path.read_text())
+    identity = receipt.get("identity", {})
+    policy.exact(identity, IDENTITY)
+    require(identity["repository"] == policy.REPO
+            and identity["policy_sha"] == cfg["pinned_main_sha"], "validation_identity_mismatch")
+    import vm_runner
+    import validation
+    manifest = vm_runner.load_manifest(cfg["validation_manifest_file"])
+    require(manifest["main_sha"] == identity["policy_sha"], "policy_changed")
+    validation.verify_receipt(receipt, identity, manifest["harness_sha256"],
+                              manifest["image_fingerprint"], manifest["bundle_sha256"])
+    with database(Path(cfg["state_dir"]) / "queue.sqlite3") as con:
+        candidate_row = con.execute(
+            """SELECT 1 FROM audit WHERE pr=? AND head=? AND base=? AND merge_base=?
+               AND policy=? AND decision='validation-candidate' LIMIT 1""",
+            (identity["pr"], identity["head_sha"], identity["base_sha"],
+             identity["merge_base_sha"], identity["policy_sha"])).fetchone()
+        require(candidate_row is not None, "missing_dispatch")
+        gh = gh or GitHub(cfg)
+        policy_data = policy.load_policy(identity["policy_sha"])
+        fresh_identity(gh, identity["policy_sha"], identity["pr"],
+                       identity["head_sha"], identity["base_sha"])
+        snapshot = policy.fetch_snapshot(identity["pr"], gh.request)
+        bound = policy.materialize(snapshot, policy.REPO, identity["pr"], policy_data)
+        require((bound["head"], bound["base"], bound["merge_base"]) ==
+                (identity["head_sha"], identity["base_sha"], identity["merge_base_sha"]),
+                "stale_delivery")
+        fresh_identity(gh, identity["policy_sha"], identity["pr"],
+                       identity["head_sha"], identity["base_sha"])
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            old = con.execute(
+                "SELECT pr,head,base,merge_base,policy FROM validations WHERE run_id=?",
+                (receipt["run_id"],)).fetchone()
+            if old is not None:
+                require(old == (identity["pr"], identity["head_sha"], identity["base_sha"],
+                                identity["merge_base_sha"], identity["policy_sha"]),
+                        "receipt_conflict")
+            if old is None:
+                con.execute("INSERT INTO validations VALUES (?,?,?,?,?,?,?)",
+                            (receipt["run_id"], identity["pr"], identity["head_sha"],
+                             identity["base_sha"], identity["merge_base_sha"],
+                             identity["policy_sha"], int(time.time())))
+                con.execute(
+                    """INSERT INTO audit(delivery,pr,head,base,merge_base,policy,decision,
+                       reason,pending,created) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                    (receipt["run_id"], identity["pr"], identity["head_sha"],
+                     identity["base_sha"], identity["merge_base_sha"],
+                     identity["policy_sha"], "static-review-only",
+                     "vm_validated_review_pending", "[]", int(time.time())))
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+    return {"repository": policy.REPO, "pr": identity["pr"],
+            "head_sha": identity["head_sha"], "base_sha": identity["base_sha"],
+            "merge_base_sha": identity["merge_base_sha"], "policy_sha": identity["policy_sha"],
+            "decision": "static-review-only", "reason": "vm_validated_review_pending",
+            "run_id": receipt["run_id"], "duplicate": old is not None}
 
 
 def serve(cfg):
@@ -348,13 +471,17 @@ def serve(cfg):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("serve", "work-once"))
+    parser.add_argument("command", choices=("serve", "work-once", "accept-validation"))
+    parser.add_argument("--receipt", type=Path)
     parser.add_argument("--config", required=True, type=Path)
     args = parser.parse_args()
     try:
         cfg = config(args.config)
         if args.command == "serve":
             serve(cfg)
+        elif args.command == "accept-validation":
+            require(args.receipt is not None, "receipt_required")
+            print(json.dumps(accept_validation(cfg, args.receipt), sort_keys=True))
         else:
             print(json.dumps(run_worker(cfg), sort_keys=True))
         return 0

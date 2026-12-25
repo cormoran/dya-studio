@@ -26,6 +26,8 @@ class ServiceTest(unittest.TestCase):
         self.cfg = {"repository": policy.REPO, "repository_id": 111,
                     "installation_id": 222, "webhook_secret_file": str(self.secret),
                     "pinned_main_sha": "f" * 40, "allow_external_review": False,
+                    "reviewer_backend": "disabled", "validation_enabled": False,
+                    "validation_manifest_file": "", "runner_receipt_dir": "",
                     "openai_key_file": str(self.secret), "model": "gpt-5.2-2025-12-11",
                     "approval_enabled": False}
         self.body = {"action": "opened", "number": 7, "repository": {"full_name": policy.REPO, "id": 111},
@@ -123,6 +125,25 @@ class ServiceTest(unittest.TestCase):
         with self.assertRaises(policy.Closed):
             service.hosted_review(self.cfg, {}, [], Client())
 
+    def test_subscription_first_config_has_no_platform_key(self):
+        raw = {"schema": 1, "enabled": False, "repository": policy.REPO,
+               "repository_id": 111, "installation_id": 222, "app_id": 333,
+               "webhook_secret_file": str(self.secret), "app_key_file": str(self.secret),
+               "state_dir": str(self.root / "state"),
+               "pinned_main_sha": "f" * 40, "reviewer_backend": "disabled",
+               "allow_external_review": False, "validation_enabled": False,
+               "validation_manifest_file": "", "runner_receipt_dir": "",
+               "approval_enabled": False}
+        path = self.root / "config.json"
+        path.write_text(json.dumps(raw))
+        path.chmod(0o600)
+        self.assertEqual(service.config(path)["reviewer_backend"], "disabled")
+        raw["reviewer_backend"] = "platform_api"
+        path.write_text(json.dumps(raw))
+        with self.assertRaises(policy.Closed) as error:
+            service.config(path)
+        self.assertEqual(error.exception.code, "external_review_not_authorized")
+
     def test_missing_config_and_disabled_service(self):
         path = self.root / "config.json"
         path.write_text("{}")
@@ -159,6 +180,7 @@ class ServiceTest(unittest.TestCase):
         snap = fixture()
         main_policy = json.loads((Path(__file__).parents[2] / ".github/pr-review.yml").read_text())
         self.cfg["allow_external_review"] = True
+        self.cfg["reviewer_backend"] = "platform_api"
         class FakeGitHub:
             moved = False
             def request(self, path):
@@ -182,20 +204,108 @@ class ServiceTest(unittest.TestCase):
                 service.process(("delivery", 362, A, B), self.cfg, gh, moving_reviewer)
             self.assertEqual(error.exception.code, "stale_delivery")
 
+    def test_disabled_reviewer_uses_operator_vm_dispatch(self):
+        from unittest.mock import patch
+        snap = fixture()
+        main_policy = json.loads((Path(__file__).parents[2] / ".github/pr-review.yml").read_text())
+        self.cfg.update({"validation_enabled": True, "validation_manifest_file": "/trusted/manifest"})
+        class FakeGitHub:
+            def request(self, path):
+                return snap["after"]
+            def content(self, *_args, **_kwargs):
+                raise AssertionError("No source should be sent to a model")
+        with patch.object(policy, "load_policy", return_value=main_policy), patch.object(
+                policy, "verify_fresh_main"), patch.object(
+                policy, "fetch_snapshot", return_value=snap), patch(
+                "vm_runner.load_manifest", return_value={"schema": 1, "main_sha": "f" * 40}):
+            result = service.process(("delivery", 362, A, B), self.cfg, FakeGitHub())
+        self.assertEqual(result["decision"], "validation-candidate")
+        self.assertEqual(result["review_status"], "manual_required")
+        self.assertEqual(result["dispatch"]["head_sha"], A)
+        self.assertEqual(result["dispatch"]["presets"], ["vm-typecheck", "vm-unit"])
+        self.assertNotIn("command", result["dispatch"])
+
+    def test_accept_runner_receipt_is_fresh_and_idempotent(self):
+        from unittest.mock import patch
+        import vm_runner
+        snap = fixture()
+        self.cfg.update({"enabled": True, "validation_enabled": True,
+                         "validation_manifest_file": "/trusted/manifest",
+                         "runner_receipt_dir": str(self.root),
+                         "state_dir": str(self.root / "state")})
+        ident = {"repository": policy.REPO, "pr": 362, "policy_sha": "f" * 40,
+                 "head_sha": A, "base_sha": B, "merge_base_sha": M}
+        receipt = {"schema": 2, "producer": "vm_runner_v1", "run_id": "1" * 24,
+                   "identity": ident, "harness_sha": "e" * 64,
+                   "image_fingerprint": "f" * 64, "bundle_sha256": "d" * 64,
+                   "source_archive_sha256": "c" * 64, "isolation": validation.ISOLATION,
+                   "presets": [{"id": p, "status": "passed", "head_sha": A, "seconds": 5,
+                                "exit_code": 0, "output_sha256": "b" * 64,
+                                "output_bytes": 42} for p in validation.PRESETS]}
+        receipt_path = self.root / "runner.json"
+        receipt_path.write_text(json.dumps(receipt))
+        receipt_path.chmod(0o600)
+        manifest = {"main_sha": "f" * 40, "harness_sha256": "e" * 64, "image_fingerprint": "f" * 64,
+                    "bundle_sha256": "d" * 64}
+        with service.database(self.root / "state" / "queue.sqlite3") as con:
+            service.finish(con, ("delivery", 362, A, B), ident["policy_sha"],
+                           {"decision": "validation-candidate", "reason": "trusted_software_paths",
+                            "merge_base_sha": M, "pending": []})
+        class FakeGitHub:
+            moved = False
+            def request(self, path):
+                current = copy.deepcopy(snap["after"])
+                if self.moved:
+                    current["head"]["sha"] = "d" * 40
+                return current
+        gh = FakeGitHub()
+        main_policy = json.loads((Path(__file__).parents[2] / ".github/pr-review.yml").read_text())
+        with patch.object(vm_runner, "load_manifest", return_value=manifest), patch.object(
+                policy, "load_policy", return_value=main_policy), patch.object(
+                policy, "verify_fresh_main"), patch.object(
+                policy, "fetch_snapshot", return_value=snap):
+            first = service.accept_validation(self.cfg, receipt_path, gh)
+            self.assertEqual(first["reason"], "vm_validated_review_pending")
+            self.assertFalse(first["duplicate"])
+            self.assertTrue(service.accept_validation(self.cfg, receipt_path, gh)["duplicate"])
+            gh.moved = True
+            with self.assertRaises(policy.Closed) as error:
+                service.accept_validation(self.cfg, receipt_path, gh)
+            self.assertEqual(error.exception.code, "stale_delivery")
+        with service.database(self.root / "state" / "queue.sqlite3") as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM validations").fetchone()[0], 1)
+        self.root.chmod(0o777)
+        try:
+            with self.assertRaises(policy.Closed) as error:
+                service.accept_validation(self.cfg, receipt_path, gh)
+            self.assertEqual(error.exception.code, "untrusted_receipt_path")
+        finally:
+            self.root.chmod(0o700)
+
     def test_vm_receipt_and_approval_gate(self):
         ident = {"repository": policy.REPO, "pr": 7, "policy_sha": "f" * 40,
                  "head_sha": A, "base_sha": B, "merge_base_sha": M}
-        receipt = {"schema": 1, "identity": ident, "harness_sha": "e" * 40,
-                   "isolation": {"vm": True, "network": "none", "mounts": "none",
-                   "credentials": "none", "devices": "none", "cpu_limit": 1,
-                   "memory_mib": 2048, "wall_seconds": 1200},
-                   "presets": [{"id": p, "status": "passed", "head_sha": A, "seconds": 5}
+        receipt = {"schema": 2, "producer": "vm_runner_v1",
+                   "run_id": "1" * 24, "identity": ident, "harness_sha": "e" * 64,
+                   "image_fingerprint": "f" * 64, "bundle_sha256": "d" * 64,
+                   "source_archive_sha256": "c" * 64,
+                   "isolation": validation.ISOLATION,
+                   "presets": [{"id": p, "status": "passed", "head_sha": A,
+                                "seconds": 5, "exit_code": 0,
+                                "output_sha256": "b" * 64, "output_bytes": 42}
                                for p in validation.PRESETS]}
-        self.assertTrue(validation.verify_receipt(receipt, ident, "e" * 40))
+        self.assertTrue(validation.verify_receipt(receipt, ident, "e" * 64))
         bad = copy.deepcopy(receipt)
         bad["presets"][0]["head_sha"] = B
         with self.assertRaises(policy.Closed):
-            validation.verify_receipt(bad, ident, "e" * 40)
+            validation.verify_receipt(bad, ident, "e" * 64)
+        bad = copy.deepcopy(receipt)
+        bad["presets"][0]["exit_code"] = 1
+        with self.assertRaises(policy.Closed):
+            validation.verify_receipt(bad, ident, "e" * 64)
+        with self.assertRaises(policy.Closed) as error:
+            validation.verify_receipt(receipt, ident, "e" * 64, "a" * 64, "d" * 64)
+        self.assertEqual(error.exception.code, "untrusted_image")
         class API:
             def __init__(self):
                 self.calls = 0
@@ -207,7 +317,9 @@ class ServiceTest(unittest.TestCase):
                 "extra_needs": [], "blocking_findings": False}, receipt)
         self.assertEqual(api.calls, 0)
         cfg = {"approval_enabled": True, "stale_approval_protection_verified": True,
-               "trusted_harness_sha": "e" * 40}
+               "trusted_harness_sha": "e" * 64,
+               "trusted_image_fingerprint": "f" * 64,
+               "trusted_bundle_sha256": "d" * 64}
         main_policy = {"approval": {"enabled": True, "low_risk_prefixes": ["src/lib/"],
                        "required_check": {"name": "typecheck", "app_id": 77}}}
         bound = {"head": A, "base": B, "merge_base": M,

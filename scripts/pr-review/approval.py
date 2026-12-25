@@ -17,7 +17,8 @@ def eligibility(cfg, identity, review, receipt, bound, main_policy, checks):
     policy.exact(rule, ("enabled", "low_risk_prefixes", "required_check"))
     if review != {"uncertainty": "low", "extra_needs": [], "blocking_findings": False}:
         raise policy.Closed("review_not_clear")
-    validation.verify_receipt(receipt, identity, cfg["trusted_harness_sha"])
+    validation.verify_receipt(receipt, identity, cfg["trusted_harness_sha"],
+                              cfg["trusted_image_fingerprint"], cfg["trusted_bundle_sha256"])
     if (identity["head_sha"], identity["base_sha"], identity["merge_base_sha"]) != (
             bound["head"], bound["base"], bound["merge_base"]):
         raise policy.Closed("validation_identity_mismatch")
