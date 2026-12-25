@@ -137,8 +137,6 @@ west zephyr-export
 # central (DUT) + peripheral (wired-split peer) -- BOTH halves are needed
 west zmk-build config -af right_trackball_studio_unlocked -d build
 west zmk-build config -af left -d build
-# Additional central used only in Renode
-west zmk-build config -af right_trackball_studio_unlocked -d build-renode --cmake-args ' -DCONFIG_ZMK_WATCHDOG_FREEZE_DETECT=n'
 # -> build/right_trackball_studio_unlocked/zephyr/zmk.elf   (central, DEVICE_NAME=DYA2)
 # -> build/left/zephyr/zmk.elf                              (wired-split peripheral)
 ```
@@ -159,7 +157,7 @@ for spec in tests/common/connect.spec.ts tests/dya2/*.spec.ts; do
   DEVICE_NAME=DYA2 RENODE_PLATFORM=dya2 \
   DYA2_PERIPHERAL_ELF=/path/to/build/left/zephyr/zmk.elf \
     bash run-local.sh \
-      /path/to/build-renode/right_trackball_studio_unlocked/zephyr/zmk.elf \
+      /path/to/build/right_trackball_studio_unlocked/zephyr/zmk.elf \
       "$spec"
 done
 ```
@@ -220,14 +218,15 @@ the monitor on the central machine:
 >    `zmk,wired-split` machinery (uart0, half-duplex, INTERRUPT mode) with **no
 >    peripheral** keeps USB from wiring. Giving uart0 a real peripheral peer
 >    (the second machine) lets USB enumerate and the Studio CDC wire.
->
-The standard central can hit `watchdog_freeze_channel_fired` after ten
-emulated seconds. A reset then starts at address zero without the UF2 bootloader.
-CI keeps that build and separately runs the two-machine tests with freeze
-detection disabled on the central, as for non-split. Watchdog diagnostics
-remain enabled. These tests do not validate freeze recovery or physical
-half-duplex timing. The harness waits for the central's USB pull-up and pauses
-both machines together while attaching the bridge.
+
+The DYA2 platforms model the nRF52840 SAADC battery read at `0x40007000`
+with a synthetic mid-scale sample, EasyDMA and IRQ 7. Without completion,
+`bvd_sample_fetch` blocks the low-priority work queue in
+`adc_context_wait_for_completion`. Its watchdog feed stays queued and the
+central resets after ten emulated seconds into empty bootloader flash.
+Both DYA2 builds retain freeze detection. The harness waits for USB pull-up
+and pauses both machines together while attaching the bridge. This setup
+does not validate physical battery voltage or half-duplex timing.
 
 ## Adding a DUT
 
@@ -236,7 +235,6 @@ Append one entry to the `duts` JSON in the `matrix` job of
 source (`repo`/`ref`/`manifest`/`build`/`elf`), its `device` name, its Renode
 `platform` (`""` harness USB, `dya2` USB+trackball), its `specs` dirs/files (run
 in one boot; `tests/common` for all, plus `tests/official` or `tests/dya2`). Optional fields:
-`emulated_elf` — an additional central image for emulation (empty by default);
 `keymap_overlay` — a keymap vendored in this repo (path from the dya-studio repo
 root) that `build-dut` copies over the `renode_tester` shield keymap before
 building (the official DUT uses this for its 4-layer keymap); `destructive_specs`

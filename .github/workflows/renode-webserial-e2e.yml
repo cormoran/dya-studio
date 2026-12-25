@@ -114,14 +114,11 @@ jobs:
   #              instead of one boot for the whole `specs` set. dya2 (two-machine
   #              wired split) needs this; official does not. See firmware/README
   #              ("Per-boot execution") and tests/dya2/dya2.helpers.ts.
-  #   emulated_elf - optional Renode-specific central build. Still build
-  #              and upload the unmodified hardware image separately.
   # The three DUTs (all STUDIO_LOCKING=n so they boot UNLOCKED -- the tabs need
   # the keymap/subsystems served and there is no RPC unlock plumbing here):
   #   - official-unlocked (gating): the exact zmkfirmware/zmk studio-rpc-usb-uart
   #     image, renode_tester shield -- proves dya-studio works with upstream ZMK.
-  #   - dya2-unlocked (gating): real wired split with a separate Renode
-  #     central build to avoid a watchdog reset under emulation.
+  #   - dya2-unlocked (gating): real wired split, both images unmodified.
   #   - dya2-nonsplit-unlocked (GATING): the SAME dya2 fork feature set built
   #     NON-SPLIT (CONFIG_ZMK_SPLIT=n via a vendored overlay/conf), so it boots as
   #     a SINGLE machine and wires USB CDC reliably like the official DUT. It runs
@@ -155,8 +152,7 @@ jobs:
               "platform": "",
               "specs": "tests/common tests/official/keymap-layers.spec.ts tests/official/keymap.spec.ts",
               "destructive_specs": "tests/official/reset.spec.ts",
-              "one_connection_per_boot": false,
-              "emulated_elf": ""
+              "one_connection_per_boot": false
             },
             {
               "id": "dya2-unlocked",
@@ -172,8 +168,7 @@ jobs:
               "platform": "dya2",
               "specs": "tests/common tests/dya2",
               "destructive_specs": "",
-              "one_connection_per_boot": true,
-              "emulated_elf": "build-renode/right_trackball_studio_unlocked/zephyr/zmk.elf"
+              "one_connection_per_boot": true
             },
             {
               "id": "dya2-nonsplit-unlocked",
@@ -189,8 +184,7 @@ jobs:
               "platform": "dya2",
               "specs": "tests/common tests/dya2",
               "destructive_specs": "",
-              "one_connection_per_boot": true,
-              "emulated_elf": ""
+              "one_connection_per_boot": true
             }
           ]
           JSON
@@ -242,29 +236,14 @@ jobs:
           west zephyr-export
       - name: Build DUT (real studio-rpc-usb-uart image)
         run: ${{ matrix.dut.build }}
+      - name: Verify DYA2 freeze detection is enabled
+        if: matrix.dut.platform == 'dya2'
+        run: grep -qx 'CONFIG_ZMK_WATCHDOG_FREEZE_DETECT=y' "$(dirname "${{ matrix.dut.elf }}")/.config"
       - name: Upload DUT ELF
         uses: actions/upload-artifact@v4
         with:
           name: dut-elf-${{ matrix.dut.id }}
           path: ${{ matrix.dut.elf }}
-          retention-days: 1
-      # Keep the release-like ELF above. Only the emulator build omits the
-      # freeze reset, which otherwise reboots into empty flash after 10s.
-      - name: Build wired-split central for Renode
-        if: matrix.dut.emulated_elf != ''
-        run: |
-          west zmk-build config -af right_trackball_studio_unlocked -d build-renode --cmake-args ' -DCONFIG_ZMK_WATCHDOG_FREEZE_DETECT=n'
-          config="$(dirname "${{ matrix.dut.emulated_elf }}")/.config"
-          grep -qx 'CONFIG_ZMK_SPLIT=y' "$config"
-          grep -qx 'CONFIG_ZMK_WATCHDOG_STUDIO_RPC=y' "$config"
-          grep -qx '# CONFIG_ZMK_WATCHDOG_FREEZE_DETECT is not set' "$config"
-      - name: Upload wired-split central for Renode
-        if: matrix.dut.emulated_elf != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: dut-elf-${{ matrix.dut.id }}-renode
-          path: ${{ matrix.dut.emulated_elf }}
-          if-no-files-found: error
           retention-days: 1
       # Wired-split DUTs (dya2) also build a PERIPHERAL half; the e2e boots it as
       # the second machine so the central's wired-split link has a peer.
@@ -314,7 +293,7 @@ jobs:
       - name: Download DUT ELF
         uses: actions/download-artifact@v4
         with:
-          name: dut-elf-${{ matrix.dut.id }}${{ matrix.dut.emulated_elf != '' && '-renode' || '' }}
+          name: dut-elf-${{ matrix.dut.id }}
           path: fw
       - name: Download DUT peripheral ELF (wired split)
         if: matrix.dut.peripheral_build != ''

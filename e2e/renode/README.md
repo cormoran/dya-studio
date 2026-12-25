@@ -147,11 +147,11 @@ All three DUTs gate scoped PRs, scheduled runs and manual runs. Non-split
 DYA2 distributes active spec files round-robin across two runners. Both
 shards must pass for the combined DYA2 check to pass.
 
-Wired split runs the same active files with both halves booted. CI builds
-the standard central and a [Renode central](firmware/README.md#dya2-unlocked--the-wired-split-trackball-dut)
-without freeze-triggered reboots. If startup exhausts the harness retry or
-readiness timeout (exit 75), this job fails and uploads diagnostics.
-Browser failures still get the usual per-spec retry.
+Wired split runs the same active files with both halves booted from the
+standard firmware builds. Both DYA2 suites keep watchdog freeze detection
+enabled. If startup exhausts the harness retry or readiness timeout (exit
+75), the wired-split job fails and uploads diagnostics. Browser failures
+still get the usual per-spec retry.
 
 App and Playwright dependencies are installed from their lockfiles with `npm ci`.
 `npm-ci.sh` retries once after a transient network error (including a nested
