@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bleReports, runsFor } from "./build.mjs";
+import { benchReports, runsFor } from "./build.mjs";
 import { parseReport, summary } from "./ble-report.mjs";
 const sha = "a".repeat(40);
 const title = (fields) =>
@@ -19,7 +19,7 @@ const run = {
   display_title: title("notify interrupted true"),
 };
 test("report records the tested revision, real outcome and independent cleanup", () => {
-  const [r] = bleReports([run]);
+  const [r] = benchReports([run]);
   assert.equal(r.sha, sha);
   assert.equal(r.localUser, undefined);
   assert.equal(r.state, "interrupted");
@@ -51,11 +51,11 @@ test("reject incomplete success, untrusted delivery and unexpected public metada
     { display_title: title("all success true private") },
     { display_title: run.display_title.replace("12-25", "02-30") },
   ])
-    assert.deepEqual(bleReports([{ ...run, ...patch }]), []);
+    assert.deepEqual(benchReports([{ ...run, ...patch }]), []);
 });
 test("a skipped rerun preserves only a verified original publication", () => {
   function read(original) {
-    return bleReports(
+    return benchReports(
       runsFor("ble", (path) => {
         if (path === "actions/runs/1/attempts/1") return original;
         return {
@@ -64,7 +64,7 @@ test("a skipped rerun preserves only a verified original publication", () => {
       }),
     );
   }
-  assert.deepEqual(read(run), bleReports([run]));
+  assert.deepEqual(read(run), benchReports([run]));
   assert.deepEqual(read({ ...run, conclusion: "failure" }), []);
   assert.deepEqual(read({ ...run, id: 2 }), []);
 });
@@ -134,4 +134,33 @@ test("BLE reports link the exact approved fixture and preserve legacy attributio
     parseReport(legacy).firmware,
     "b7da33006d193a56893911be66174e9d67848243",
   );
+});
+
+test("USB persistence keeps its own history, checkpoints and cleanup", () => {
+  const usb = title("roundtrip success true")
+    .replace("BLE.v1", "USB.v2 persistence")
+    .replace("b7da330", "56f0f28");
+  const [a, b] = benchReports([run, { ...run, id: 2, display_title: usb }]);
+  assert.equal(a.key, "usb");
+  assert.equal(b.key, "ble");
+  assert.equal(a.steps.length, 13);
+  assert(a.steps.every((s) => s.verified));
+  assert.match(summary(a), /Web Serial/);
+  assert.match(summary(a), /DYA2 Studio Test/);
+  assert.doesNotMatch(summary(a), /BLE|ペアリング|Bluetooth/);
+  assert.equal(
+    parseReport(
+      usb.replace("roundtrip success", "rebooted interrupted"),
+    ).steps.filter((s) => s.verified).length,
+    8,
+  );
+  for (const invalid of [
+    usb.replace("56f0f28", "b7da330"),
+    usb.replace("USB.v2", "USB.v1"),
+    usb.replace("roundtrip success", "pair interrupted"),
+    usb.replace("roundtrip", "persisted"),
+    usb.replace("true", "false"),
+    usb.replace("persistence", "read"),
+  ])
+    assert.equal(parseReport(invalid), null);
 });

@@ -19,38 +19,54 @@ const readChecks = {
   all: "Base 86件すべてを期待順に照合",
 };
 
-const persistenceChecks = {
-  ...readChecks,
+const usbChecks = {
+  none: readChecks.none,
+  chooser: "SESSION-001 · Web Serial で対象1台を選択",
+  info: "実 RPC から機器名 DYA2 Studio Test を取得",
+  header: "SESSION-003 · ヘッダーに USB と機器名を表示",
+  base: readChecks.base,
+  all: readChecks.all,
+};
+const persistenceChecks = (transport) => ({
   edited: "KM-002 · Base 位置0だけを A → F に変更し未保存状態を確認",
   saved: "KM-007 · Save 成功後に F と未保存変更なしを確認",
   rebooted: "保存後12秒以上待機し、実機をリセット",
-  persisted: "新規 BLE 接続で F / B / C と全86位置、未保存変更なしを確認",
+  persisted:
+    "新規 " + transport + " 接続で F / B / C と全86位置、未保存変更なしを確認",
   reverted: "位置0を F → A に戻し未保存状態を確認",
   resaved: "再度 Save し、A と未保存変更なしを確認",
   restarted: "再保存後12秒以上待機し、実機を再度リセット",
-  roundtrip: "新規 BLE 接続で初期86位置と完全一致、未保存変更なしを確認",
-};
+  roundtrip:
+    "新規 " + transport + " 接続で初期86位置と完全一致、未保存変更なしを確認",
+});
 
 export function parseReport(title) {
   if (typeof title !== "string") return null;
   const fields = title.split(" ");
   const version = fields.shift();
+  const usb = version === "USB.v2";
+  const transport = usb ? "USB" : "BLE";
   const profile =
     version === "BLE.v1"
       ? "read"
-      : version === "BLE.v2"
+      : usb || version === "BLE.v2"
         ? fields.shift()
         : null;
   if (profile !== "read" && profile !== "persistence") return null;
   const [sha, at, fw, through, outcome, restored] = fields;
   const firmware = fixtures.get(fw);
-  const checks = profile === "read" ? readChecks : persistenceChecks;
+  const initial = usb ? usbChecks : readChecks;
+  const checks =
+    profile === "read"
+      ? initial
+      : { ...initial, ...persistenceChecks(transport) };
   const keys = Object.keys(checks);
   const last = keys.indexOf(through);
   if (
     fields.length !== 6 ||
     !/^[a-f0-9]{40}$/.test(sha) ||
     !firmware ||
+    (usb && fw !== "56f0f28") ||
     (version === "BLE.v1" && fw !== "b7da330") ||
     !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(at) ||
     !Number.isFinite(Date.parse(at)) ||
@@ -65,6 +81,10 @@ export function parseReport(title) {
     sha,
     at,
     through,
+    key: transport.toLowerCase(),
+    cleanup: usb
+      ? "両機とホストの復元・排他解除"
+      : "両機とホストの復元・試験用ペアリング削除・排他解除",
     scope: profile === "read" ? "読み取り" : "保存・再起動",
     checkpoint: checks[through],
     firmware,
@@ -79,7 +99,7 @@ export function parseReport(title) {
 
 export function summary(report) {
   return [
-    "# DYA2 · BLE 実機レポート · " + report.scope,
+    "# DYA2 · " + report.key.toUpperCase() + " 実機レポート · " + report.scope,
     "",
     "ローカル実機での観測をオーナーが登録した記録です。掲載ジョブは実機試験を再実行しません。",
     "",
@@ -92,7 +112,8 @@ export function summary(report) {
       "](https://github.com/cormoran/dya-studio/commit/" +
       report.sha +
       ")",
-    "- [DYA2 BLE Test " +
+    "- [" +
+      (report.key === "usb" ? "DYA2 Studio Test " : "DYA2 BLE Test ") +
       report.firmware +
       "](https://github.com/cormoran/zmk-keyboard-dya2/commit/" +
       report.firmware +
@@ -104,7 +125,9 @@ export function summary(report) {
       ({ label, verified }) =>
         "| " + label + " | " + (verified ? "確認済み" : "未確認") + " |",
     ),
-    "| 両機とホストの復元・試験用ペアリング削除・排他解除 | " +
+    "| " +
+      report.cleanup +
+      " | " +
       (report.restored ? "確認済み" : "未確認") +
       " |",
     "",
@@ -120,7 +143,7 @@ if (
   );
   const report = parseReport(
     [
-      "BLE.v2",
+      inputs.transport + ".v2",
       inputs.profile,
       inputs.studio,
       inputs.finished,

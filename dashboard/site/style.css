@@ -717,7 +717,7 @@ summary:focus-visible {
   }
 }
 
-#ble-report {
+:is(#ble-report, #usb-report) {
   margin: 20px 0 32px;
   padding: clamp(14px, 3vw, 28px);
   border: 1px solid var(--glass-border);
@@ -725,10 +725,10 @@ summary:focus-visible {
   border-radius: 12px;
   scroll-margin-top: 90px;
 }
-#ble-report h2 {
+:is(#ble-report, #usb-report) h2 {
   margin: 0;
 }
-#ble-report ol {
+:is(#ble-report, #usb-report) ol {
   list-style: none;
   padding: 0;
   margin: 18px 0 0;
@@ -739,7 +739,7 @@ summary:focus-visible {
   gap: 6px 20px;
   font-size: 14px;
 }
-#ble-report li,
+:is(#ble-report, #usb-report) li,
 .ble-cleanup {
   display: flex;
   justify-content: space-between;
@@ -749,10 +749,10 @@ summary:focus-visible {
   border-top: 1px solid var(--line);
   font-size: 14px;
 }
-#ble-report .badge {
+:is(#ble-report, #usb-report) .badge {
   flex-shrink: 0;
 }
 
-#ble-report p {
+:is(#ble-report, #usb-report) p {
   text-wrap: balance;
 }

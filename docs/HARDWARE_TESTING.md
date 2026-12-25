@@ -129,17 +129,19 @@ The adapter opens the real browser chooser, verifies that the intended fixture i
 
 Enforce bounded operations and a hard deadline in the private supervisor. Stop edits on any unexpected response. Verify the original fixture state independently, including after a failed test. Always close the browser, verify the original image and settings, and release the lease in that order. The scenario's return value describes only its checks. Report hardware success after all required scenarios and outer cleanup have succeeded. Keep failure traces and device identifiers private.
 
-## Publish an independent BLE report for main
+## Publish an independent USB or BLE report for main
 
-After reviewing a physical DYA2 BLE Test run, the owner can use **Record BLE
+After reviewing a physical DYA2 fixture run, the owner can use **Record USB or BLE
 bench report** on main. This publishes a public, manually attested summary.
 It does not request a new run, set a commit status or approve a release.
 
 ```sh
 gh workflow run ble-report.yml --ref main \
-  -f studio="$TESTED_MAIN_SHA" -f finished="$FINISHED_UTC" -f firmware=b7da330 \
+  -f transport=BLE -f studio="$TESTED_MAIN_SHA" -f finished="$FINISHED_UTC" -f firmware=b7da330 \
   -f profile=read -f through="$LAST_VERIFIED" -f outcome="$OUTCOME" -f restored="$RESTORED"
 ```
+
+For USB use `-f transport=USB -f firmware=56f0f28` with the DYA2 Studio Test USB image. Use native Web Serial and skip the BLE-only pair, encrypted and notify checkpoints. The workflow filename is retained for historical reports.
 
 Use the full first-parent main SHA and UTC completion time (YYYY-MM-DDTHH:MM:SSZ).
 Select the tested firmware revision. Use [56f0f28](https://github.com/cormoran/zmk-keyboard-dya2/commit/56f0f28eb6e34415c59df8da82c7146ce5a4bfb0) for the fixture that retains its test identity across resets. Keep [b7da330](https://github.com/cormoran/zmk-keyboard-dya2/commit/b7da33006d193a56893911be66174e9d67848243) for original fixture results.
@@ -150,16 +152,16 @@ and confirmed restoration. Read-only reports end at `all`. Existing v1 reports
 retain this scope.
 
 For `-f profile=persistence`, first complete all read checks. Edit only Base
-position 0 from A to F through Studio over BLE, verify the pending change,
+position 0 from A to F through Studio over the selected connection, verify the pending change,
 save and confirm the saved value. Wait at least 12 seconds before resetting
 the test board with the probe. Open a new browser, verify the device and
-read all 86 bindings over a fresh encrypted BLE connection. Repeat from F
+read all 86 bindings over a fresh Web Serial or encrypted BLE connection. Repeat from F
 to A. Both readbacks must match in order with no pending changes. Only then
 select `roundtrip`. Stop further edits on any unexpected result and restore
 the original images independently. A probe reset does not test loss of power.
 
 Report `restored=true` only after both boards and host settings
-match their baselines, the temporary pairing is gone and locks are released.
+match their baselines, any temporary pairing is gone and locks are released.
 
 The dashboard reads versioned run titles and shows the checklist on the public history page alongside a link to the publishing run.
 Only the original successful publication is listed. Do not rerun or submit a
