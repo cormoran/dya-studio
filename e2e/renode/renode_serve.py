@@ -23,6 +23,7 @@ console are drained in the background so the firmware never back-pressures on an
 unread terminal.
 """
 import os
+import re
 import socket
 import sys
 import tempfile
@@ -121,6 +122,7 @@ def boot_dya2_real(renode_path, elf, port_base, boot_wait):
         console = session.connect_uart(port_base + 1)
         rpc = session.connect_uart(port_base + 2)
         assert session.mon is not None
+        session.mon.sock.settimeout(0.2)
         session.mon.execute(
             f"sysbus LoadBinary @{ff_path} {hex(H.STORAGE_ADDR_DEFAULT)}"
         )
@@ -183,6 +185,10 @@ def boot_dya2_wired_split(renode_path, central_elf, peripheral_elf, port_base, b
         console = session.connect_uart(central_diag_port)  # central uart1 (idle)
         rpc = session.connect_uart(peripheral_diag_port)  # peripheral uart1 (idle)
         assert session.mon is not None
+        # MonitorConnection drains the socket twice per command until idle.
+        # The default 2s per drain adds over a minute to a two-machine boot.
+        # Both terminal connections above already confirmed platform loading.
+        session.mon.sock.settimeout(0.2)
         # Preload each ZMK half's erased NVS sectors before the CPUs run.
         # LoadBinary is machine-scoped; select each half, then leave the CENTRAL
         # selected so attach_dual_cdc_bridge (sysbus.usbd ...) targets it.
@@ -204,11 +210,21 @@ def boot_dya2_wired_split(renode_path, central_elf, peripheral_elf, port_base, b
     return session, console, rpc
 
 
+def _wait_for_usb_pullup(mon, timeout):
+    """Wait for the guest to connect its nRF USBD before sending SETUP."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        # NRF_USBD_Full at 0x40027000, USBPULLUP.CONNECT at offset 0x504.
+        reply = mon.execute("sysbus ReadDoubleWord 0x40027504")
+        for line in re.sub(r"\x1b\[[0-9;]*m", "", reply).splitlines():
+            if re.fullmatch(r"0x0*1", line.strip()):
+                return
+    raise TimeoutError("DYA2 did not assert USBD.USBPULLUP before host attach")
+
+
 def _mon_is_wired(mon, channel: str) -> bool:
     """True/False for a `sysbus.<channel> IsWired` monitor query (parses the
     ANSI-colored, echo-prefixed reply); False when nothing parseable is found."""
-    import re
-
     text = re.sub(r"\x1b\[[0-9;]*m", "", mon.execute(f"sysbus.{channel} IsWired", settle=0.3))
     for line in text.splitlines():
         if line.strip() in ("True", "False"):
@@ -289,25 +305,13 @@ def main() -> None:
     console_port = port_base + 1
     relay_port = port_base + 6
 
-    # Two machines (dya2 central + wired peripheral) is much heavier than a
-    # single machine: the peripheral's BLE stack and the half-duplex wired-split
-    # traffic burn host CPU, so the shared emulation runs well under realtime and
-    # the CENTRAL's USB enumeration + CDC wiring completes only after ~90s of wall
-    # clock (measured), far beyond the single-machine 30s default. Use much longer
-    # settle/wiring defaults for that path (still overridable via env).
-    # A SINGLE-machine dya2 image (the non-split DUT: RENODE_PLATFORM=dya2, no
-    # peripheral) is heavier than the minimal official image -- it brings up the
-    # full fork feature set (custom-settings load, default installers, PMW3610)
-    # before USB enumerates -- so on a CPU-starved stock CI runner its CDC wires
-    # noticeably slower than the official 30s default. Give it middle-ground
-    # defaults (between the plain single and the two-machine values).
     two_machine_dya2 = bool(_want_dya2(elf) and os.environ.get("DYA2_PERIPHERAL_ELF", "").strip())
     single_dya2 = bool(_want_dya2(elf)) and not two_machine_dya2
 
     def _tiered(two: str, single: str, plain: str) -> str:
         return two if two_machine_dya2 else (single if single_dya2 else plain)
 
-    boot_settle = float(os.environ.get("RENODE_BOOT_SETTLE", _tiered("20", "12", "8")))
+    boot_settle = float(os.environ.get("RENODE_BOOT_SETTLE", _tiered("0", "0", "8")))
     wiring_timeout = float(
         os.environ.get("RENODE_WIRING_TIMEOUT", _tiered("150", "120", "30"))
     )
@@ -353,9 +357,14 @@ def main() -> None:
         while time.monotonic() - t0 < boot_settle:
             H.drain_text(console._sock, timeout=0.5)
 
+        if two_machine_dya2 or single_dya2:
+            _wait_for_usb_pullup(mon, wiring_timeout)
+
         # Attach the USB host + expose both CDC channels as sockets (Python owns
         # them, as the harness requires: one client per Renode terminal).
-        cdc = list(H.attach_dual_cdc_bridge(session, port_base + 4, port_base + 5))
+        # Pause/resume both peers together and return to the USB central.
+        options = {"machines": ["dya2_right", "dya2_left"]} if two_machine_dya2 else {}
+        cdc = list(H.attach_dual_cdc_bridge(session, port_base + 4, port_base + 5, **options))
 
         deadline = time.monotonic() + wiring_timeout
         while time.monotonic() < deadline:

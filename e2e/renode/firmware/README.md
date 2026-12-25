@@ -117,11 +117,11 @@ DEVICE_NAME=Renode \
 # add e.g. `tests/keymap.spec.ts` to run a single spec; E2E_DEBUG=1 for logs.
 ```
 
-### `dya2-unlocked` — the real dya2 trackball DUT (experimental)
+### `dya2-unlocked` — the wired-split trackball DUT
 
 The real dya2 keyboard, built from
 [cormoran/zmk-keyboard-dya2](https://github.com/cormoran/zmk-keyboard-dya2)
-(branch `support-new-zmk-modules`). It is a **wired split** whose **central**
+(branch `main`). It is a **wired split** whose **central**
 (`right_trackball_studio_unlocked`) advertises name **"DYA2"**, runs Studio over
 USB CDC, boots **unlocked**, and carries the PMW3610 trackball on its own SPI0.
 Its inter-half link is `zmk,wired-split` on **uart0** (half-duplex, 19200 baud,
@@ -129,7 +129,7 @@ RX/TX both P0.03), so the central needs a **peripheral peer** to boot cleanly �
 the harness boots it as **two machines** (see the recipe below).
 
 ```bash
-git clone -b support-new-zmk-modules https://github.com/cormoran/zmk-keyboard-dya2
+git clone -b main https://github.com/cormoran/zmk-keyboard-dya2
 cd zmk-keyboard-dya2
 west init -l . --mf config/west-workspace.yml   # pins cormoran/zmk main+dya + ~20 feature modules
 west update --narrow
@@ -137,6 +137,8 @@ west zephyr-export
 # central (DUT) + peripheral (wired-split peer) -- BOTH halves are needed
 west zmk-build config -af right_trackball_studio_unlocked -d build
 west zmk-build config -af left -d build
+# Additional central used only in Renode
+west zmk-build config -af right_trackball_studio_unlocked -d build-renode --cmake-args ' -DCONFIG_ZMK_WATCHDOG_FREEZE_DETECT=n'
 # -> build/right_trackball_studio_unlocked/zephyr/zmk.elf   (central, DEVICE_NAME=DYA2)
 # -> build/left/zephyr/zmk.elf                              (wired-split peripheral)
 ```
@@ -157,7 +159,7 @@ for spec in tests/common/connect.spec.ts tests/dya2/*.spec.ts; do
   DEVICE_NAME=DYA2 RENODE_PLATFORM=dya2 \
   DYA2_PERIPHERAL_ELF=/path/to/build/left/zephyr/zmk.elf \
     bash run-local.sh \
-      /path/to/build/right_trackball_studio_unlocked/zephyr/zmk.elf \
+      /path/to/build-renode/right_trackball_studio_unlocked/zephyr/zmk.elf \
       "$spec"
 done
 ```
@@ -169,7 +171,7 @@ per Renode boot**; a second connect desyncs on buffered bytes ("device did not
 respond"). So dya2 specs **must not share a boot**: never combine
 `tests/common/connect.spec.ts` with a `tests/dya2/*.spec.ts`, and never pass
 multiple specs to one `run-local.sh` call. Each spec gets its own fresh boot
-(the loop above; ~2–3 min each since the CDC wires only after ~90–130 s).
+(the loop above).
 
 There is also a **page-load auto-reconnect**: the WebSerial shim always reports
 the paired port, so dya-studio reconnects with no click — the shared
@@ -219,15 +221,13 @@ the monitor on the central machine:
 >    peripheral** keeps USB from wiring. Giving uart0 a real peripheral peer
 >    (the second machine) lets USB enumerate and the Studio CDC wire.
 >
-> With all three addressed, the central **does** complete USB enumeration and
-> dya-studio fully connects (`tests/common/connect.spec.ts` passes). It is still
-> `experimental`/`continue-on-error` because the two-machine boot is heavy and
-> slow: the CDC wires only after **~90–130 s** of wall clock (hence the longer
-> `RENODE_WIRING_TIMEOUT`/readiness waits), and the half-duplex split link floods
-> the central with `Prefix mismatch` RX (Renode doesn't model the half-duplex
-> PSEL TX/RX turnaround), which can starve the central's watchdog and reboot it
-> — so runs are occasionally flaky. Connect is reliable in practice but not yet
-> hardened, so the job stays non-blocking.
+The standard central can hit `watchdog_freeze_channel_fired` after ten
+emulated seconds. A reset then starts at address zero without the UF2 bootloader.
+CI keeps that build and separately runs the two-machine tests with freeze
+detection disabled on the central, as for non-split. Watchdog diagnostics
+remain enabled. These tests do not validate freeze recovery or physical
+half-duplex timing. The harness waits for the central's USB pull-up and pauses
+both machines together while attaching the bridge.
 
 ## Adding a DUT
 
@@ -235,8 +235,8 @@ Append one entry to the `duts` JSON in the `matrix` job of
 `.github/workflows/renode-webserial-e2e.yml`. Each entry carries its own build
 source (`repo`/`ref`/`manifest`/`build`/`elf`), its `device` name, its Renode
 `platform` (`""` harness USB, `dya2` USB+trackball), its `specs` dirs/files (run
-in one boot; `tests/common` for all, plus `tests/official` or `tests/dya2`), and
-an `experimental` flag (allow the e2e job to fail). Optional fields:
+in one boot; `tests/common` for all, plus `tests/official` or `tests/dya2`). Optional fields:
+`emulated_elf` — an additional central image for emulation (empty by default);
 `keymap_overlay` — a keymap vendored in this repo (path from the dya-studio repo
 root) that `build-dut` copies over the `renode_tester` shield keymap before
 building (the official DUT uses this for its 4-layer keymap); `destructive_specs`

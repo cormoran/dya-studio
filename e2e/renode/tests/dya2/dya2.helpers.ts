@@ -33,15 +33,14 @@
 //   DEVICE_NAME=DYA2 RENODE_PLATFORM=dya2 \
 //   DYA2_PERIPHERAL_ELF=/path/to/build/left/zephyr/zmk.elf \
 //     bash run-local.sh \
-//       /path/to/build/right_trackball_studio_unlocked/zephyr/zmk.elf \
+//       /path/to/build-renode/right_trackball_studio_unlocked/zephyr/zmk.elf \
 //       tests/dya2/<your-spec>.spec.ts
 //
 // RENODE_PLATFORM=dya2 makes renode_serve.py boot the combined USB+PMW3610
 // two-machine wired-split platform, so the Trackball tab can exercise real
 // pointer motion (inject via the monitor on the central machine:
-// `sysbus.dya2_right.spi0.trackball QueueMotion <dx> <dy>`). The DUT's CDC only
-// wires after ~90-130s, so run-local waits up to 320s when a peripheral ELF is
-// given — expect each boot to take ~2-3 min.
+// `sysbus.dya2_right.spi0.trackball QueueMotion <dx> <dy>`). See firmware/README.md for the
+// Renode central build with watchdog freeze detection disabled.
 import { Page, expect } from "@playwright/test";
 import { serialShimSource } from "../../serial-shim.mjs";
 

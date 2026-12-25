@@ -22,11 +22,6 @@ name: renode-webserial-e2e
 
 on:
   workflow_dispatch:
-    inputs:
-      include_experimental:
-        description: Also run experimental wired-split E2E (USB may fail on hosted runners)
-        type: boolean
-        default: false
   # GitHub Actions cron uses UTC: 09:00 UTC is 18:00 JST (UTC+09:00).
   schedule:
     - cron: "0 9 * * *"
@@ -119,19 +114,14 @@ jobs:
   #              instead of one boot for the whole `specs` set. dya2 (two-machine
   #              wired split) needs this; official does not. See firmware/README
   #              ("Per-boot execution") and tests/dya2/dya2.helpers.ts.
-  #   experimental - true => the e2e job is allowed to fail (continue-on-error).
-  #              The build still runs+gates; used for a DUT with a known e2e
-  #              blocker so it fans out without turning the whole workflow red.
+  #   emulated_elf - optional Renode-specific central build. Still build
+  #              and upload the unmodified hardware image separately.
   # The three DUTs (all STUDIO_LOCKING=n so they boot UNLOCKED -- the tabs need
   # the keymap/subsystems served and there is no RPC unlock plumbing here):
   #   - official-unlocked (gating): the exact zmkfirmware/zmk studio-rpc-usb-uart
   #     image, renode_tester shield -- proves dya-studio works with upstream ZMK.
-  #   - dya2-unlocked (EXPERIMENTAL, opt-in): the real dya2
-  #     right_trackball_studio_unlocked artifact (the FULL fork feature set), a
-  #     two-machine WIRED SPLIT. Its e2e is opt-in on manual runs because the
-  #     two-machine emulation cannot wire USB CDC on a stock GitHub runner (the
-  #     two CPU threads starve; verified -- never enumerates even with a 10-min
-  #     wiring timeout). Its firmware still builds+gates on every PR.
+  #   - dya2-unlocked (gating): real wired split with a separate Renode
+  #     central build to avoid a watchdog reset under emulation.
   #   - dya2-nonsplit-unlocked (GATING): the SAME dya2 fork feature set built
   #     NON-SPLIT (CONFIG_ZMK_SPLIT=n via a vendored overlay/conf), so it boots as
   #     a SINGLE machine and wires USB CDC reliably like the official DUT. It runs
@@ -148,8 +138,6 @@ jobs:
       nonsplit: ${{ steps.set.outputs.nonsplit }}
     steps:
       - id: set
-        env:
-          INCLUDE_EXPERIMENTAL: ${{ toJSON(github.event_name == 'workflow_dispatch' && inputs.include_experimental == true) }}
         run: |
           cat >duts.json <<'JSON'
           [
@@ -168,7 +156,7 @@ jobs:
               "specs": "tests/common tests/official/keymap-layers.spec.ts tests/official/keymap.spec.ts",
               "destructive_specs": "tests/official/reset.spec.ts",
               "one_connection_per_boot": false,
-              "experimental": false
+              "emulated_elf": ""
             },
             {
               "id": "dya2-unlocked",
@@ -185,7 +173,7 @@ jobs:
               "specs": "tests/common tests/dya2",
               "destructive_specs": "",
               "one_connection_per_boot": true,
-              "experimental": true
+              "emulated_elf": "build-renode/right_trackball_studio_unlocked/zephyr/zmk.elf"
             },
             {
               "id": "dya2-nonsplit-unlocked",
@@ -202,7 +190,7 @@ jobs:
               "specs": "tests/common tests/dya2",
               "destructive_specs": "",
               "one_connection_per_boot": true,
-              "experimental": false
+              "emulated_elf": ""
             }
           ]
           JSON
@@ -210,9 +198,7 @@ jobs:
           # Non-split DYA2 has its own shard matrix and stable aggregate check.
           nonsplit=$(jq -ce '[.[] | select(.id == "dya2-nonsplit-unlocked")] | select(length == 1)' duts.json)
           echo "nonsplit=$nonsplit" >> "$GITHUB_OUTPUT"
-          echo "e2e_duts=$(jq -c --argjson experimental "$INCLUDE_EXPERIMENTAL" '
-            [.[] | select(.id != "dya2-nonsplit-unlocked" and (.experimental == false or $experimental))]
-          ' duts.json)" >> "$GITHUB_OUTPUT"
+          echo "e2e_duts=$(jq -c '[.[] | select(.id != "dya2-nonsplit-unlocked")]' duts.json)" >> "$GITHUB_OUTPUT"
 
   build-dut:
     name: Build DUT (${{ matrix.dut.id }})
@@ -262,6 +248,24 @@ jobs:
           name: dut-elf-${{ matrix.dut.id }}
           path: ${{ matrix.dut.elf }}
           retention-days: 1
+      # Keep the release-like ELF above. Only the emulator build omits the
+      # freeze reset, which otherwise reboots into empty flash after 10s.
+      - name: Build wired-split central for Renode
+        if: matrix.dut.emulated_elf != ''
+        run: |
+          west zmk-build config -af right_trackball_studio_unlocked -d build-renode --cmake-args ' -DCONFIG_ZMK_WATCHDOG_FREEZE_DETECT=n'
+          config="$(dirname "${{ matrix.dut.emulated_elf }}")/.config"
+          grep -qx 'CONFIG_ZMK_SPLIT=y' "$config"
+          grep -qx 'CONFIG_ZMK_WATCHDOG_STUDIO_RPC=y' "$config"
+          grep -qx '# CONFIG_ZMK_WATCHDOG_FREEZE_DETECT is not set' "$config"
+      - name: Upload wired-split central for Renode
+        if: matrix.dut.emulated_elf != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: dut-elf-${{ matrix.dut.id }}-renode
+          path: ${{ matrix.dut.emulated_elf }}
+          if-no-files-found: error
+          retention-days: 1
       # Wired-split DUTs (dya2) also build a PERIPHERAL half; the e2e boots it as
       # the second machine so the central's wired-split link has a peer.
       - name: Build DUT peripheral (wired-split half)
@@ -280,7 +284,6 @@ jobs:
     needs: [matrix, build-dut]
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    continue-on-error: ${{ matrix.dut.experimental }}
     strategy:
       fail-fast: false
       matrix:
@@ -311,7 +314,7 @@ jobs:
       - name: Download DUT ELF
         uses: actions/download-artifact@v4
         with:
-          name: dut-elf-${{ matrix.dut.id }}
+          name: dut-elf-${{ matrix.dut.id }}${{ matrix.dut.emulated_elf != '' && '-renode' || '' }}
           path: fw
       - name: Download DUT peripheral ELF (wired split)
         if: matrix.dut.peripheral_build != ''
@@ -349,8 +352,7 @@ jobs:
       # Per-boot DUTs run EACH spec in its OWN fresh Renode boot (run-local.sh
       # boots one Renode per invocation). Two per-boot DUTs use this:
       #   - dya2-unlocked (two-machine wired split): serves only ONE Studio
-      #     connection per boot, so specs cannot share a boot. (experimental /
-      #     opt-in: its emulation can't wire USB CDC on a stock CI runner.)
+      #     connection per boot, so specs cannot share a boot.
       #   - dya2-nonsplit-unlocked (single machine): CAN serve many connections
       #     per boot, but its specs mutate NVS and a shared boot lets one spec's
       #     residual state fail a later one (macro create/persist/delete), so each

@@ -41,7 +41,7 @@ echo ">>> [1/3] booting Renode with $ELF (real image; Studio over USB CDC)"
 # than a bare UART boot -- and Renode's mono cold-start can take ~20s on a loaded
 # box -- so allow generous time for RENODE_READY. The dya2 two-machine wired
 # split is heavier still (a second machine's BLE stack + half-duplex split
-# traffic slow the shared emulation), so its CDC wires only after ~90s+; wait
+# traffic slow the shared emulation), so wait
 # much longer when a peripheral ELF is provided.
 if [ -n "${DYA2_PERIPHERAL_ELF:-}" ]; then
   default_ready_timeout=320

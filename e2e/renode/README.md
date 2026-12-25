@@ -143,16 +143,15 @@ fork and Dependabot PRs whose tokens cannot write issues. To point at
 a real dya keyboard, build its own `studio-rpc-usb-uart` firmware and set
 `DEVICE_NAME` to its keyboard name.
 
-All three firmware builds are required. The official and non-split DYA2
-E2E checks gate PRs, scheduled runs and default manual runs. Non-split DYA2
-distributes active spec files round-robin across two runners, with a clean
-boot per file. Both shards must pass for the combined DYA2 check to pass.
+All three DUTs gate scoped PRs, scheduled runs and manual runs. Non-split
+DYA2 distributes active spec files round-robin across two runners. Both
+shards must pass for the combined DYA2 check to pass.
 
-Enable `include_experimental` on manual dispatch to also test the wired split.
-On hosted runners its two machines can fail USB enumeration before Playwright
-starts. If startup exhausts the harness retry or readiness timeout (exit 75),
-the experimental job stops and uploads diagnostics instead of repeating the
-same boot for each spec. Browser failures still get the usual per-spec retry.
+Wired split runs the same active files with both halves booted. CI builds
+the standard central and a [Renode central](firmware/README.md#dya2-unlocked--the-wired-split-trackball-dut)
+without freeze-triggered reboots. If startup exhausts the harness retry or
+readiness timeout (exit 75), this job fails and uploads diagnostics.
+Browser failures still get the usual per-spec retry.
 
 App and Playwright dependencies are installed from their lockfiles with `npm ci`.
 `npm-ci.sh` retries once after a transient network error (including a nested
