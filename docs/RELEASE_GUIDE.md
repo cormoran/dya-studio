@@ -27,17 +27,87 @@ manually (`workflow_dispatch`). It:
    verification is enabled, follow the checklist below before merging. Until
    enabled, the preparation workflow opens a draft and a maintainer marks it
    ready for review to start the normal pull request build.
-4. The `pull_request: closed` event starts publication only for a merged
-   same-repository release PR on `main` at the matching merge SHA. It builds
-   and deploys the merged commit to Cloudflare Pages, then tags it
-   `vYYYY.MM.DD.N`.
-5. The workflow creates a GitHub Release whose body links to the matching
-   section of the release notes page (`/release-notes#YYYY.MM.DD.N`).
+4. On merge, `verify-publication` checks the same-repository release PR,
+   merge SHA and applicable hardware gate. `stage-release` builds that commit
+   and sends only `dist/` to the [release Worker](../release-worker/worker.mjs).
+   The Worker creates an **undeployed** static version of `dya-studio`.
+5. Open the Actions summary and test the Version URL in an isolated browser
+   without a Cloudflare session, real device or production credentials.
+   Treat candidate JavaScript and GitHub-supplied labels as untrusted.
+   From a separate owner session, open **Workers & Pages → dya-studio →
+   Deployments → Promote deployment**. Match the exact version UUID, tag,
+   commit and asset digest against the reviewed candidate. Select 100% and
+   confirm. Never promote by recency alone. Cloudflare's
+   [deployment controls](https://developers.cloudflare.com/workers/versions-and-deployments/deployment-management/)
+   also support rollback.
+6. The separate `publish-release` job checks the current deployment every
+   minute for about an hour. Only the matching UUID at 100% proceeds to the
+   merged commit tag, GitHub Release with its `/release-notes#YYYY.MM.DD.N`
+   link, desktop workflow dispatch and release branch cleanup.
 
-The temporary branch is retained until publishing succeeds. Before the pull
-request is merged, rerun the original preparation run rather than starting a
-new dispatch to resume the same version and pull request. If publishing fails,
-rerun its failed job from the merged pull request's workflow run.
+For a rejected candidate, cancel the waiting job and leave production alone.
+A timeout, partial rollout, API failure or different version cannot complete
+the gate. After promotion use **Re-run failed jobs** on the original run to
+resume with the same UUID. Re-running staging creates a new candidate.
+Before merge, rerun the original preparation to reuse the temporary branch.
+Resolve pending releases before preparing another since numbering uses tags.
+For an abandoned merged release, reconcile the promoted notes and version
+before the next dispatch. Rolling back the website does not undo tags or installers.
+
+## Owner setup before the first gated release
+
+GitHub can propose arbitrary web content. Keep control of production, its
+domain and the release Worker outside every GitHub and agent credential.
+[Uploading and deploying both require Editor](https://developers.cloudflare.com/workers/authorization/workers/).
+The Worker enforces the distinction by using only the
+[static upload and version creation APIs](https://developers.cloudflare.com/workers/static-assets/direct-upload/).
+GitHub administrators can still independently publish GitHub releases and
+desktop binaries. This boundary protects the web deployment only.
+
+1. Use an owner-only Cloudflare session with MFA and an isolated workstation.
+   Keep browser sessions and Wrangler credentials out of agent access. Pause
+   releases. Revoke the old production API token at Cloudflare and remove
+   `CLOUDFLARE_API_TOKEN_RELEASE` and the unused `CLOUDFLARE_ACCOUNT_ID_RELEASE`
+   from the GitHub `cloudflare-release` environment. Check other repositories,
+   account-wide tokens, Git integrations, automatic builds, DNS, routes and
+   custom domains for alternate production write paths. Disable those paths.
+2. Replace broad tokens in `preview-auto` and `approval-required`. Limit
+   Workers access to `dya-studio-dev` for previews and additionally
+   `dya-studio-test-dashboard` in `preview-auto`, preserving only the required
+   evidence bucket access there. Neither token may edit production or the
+   release Worker. Use a separate account if isolation cannot be enforced.
+3. Independently review and copy only `release-worker/worker.mjs` and
+   `release-worker/wrangler.toml` to a clean directory outside the checkout.
+   With trusted Wrangler installed, run `wrangler deploy` there to create
+   **dya-studio-release**. Do not connect it to Git or run repository scripts
+   with owner credentials. Review and repeat manually for Worker upgrades.
+4. In that Worker's Dashboard settings add plain variables `ACCOUNT_ID`
+   (production account) and `SUBDOMAIN` (the account's workers.dev label
+   without the suffix). Add two **secrets** and deploy the settings:
+   - `PRODUCTION_TOKEN` — new API token scoped to Editor for the existing
+     `dya-studio` Worker alone. Keep it exclusively at Cloudflare.
+   - `UPLOAD_TOKEN` — independent random value, e.g. `openssl rand -hex 32`.
+     It can submit candidates and read the active UUID. Rotate if leaked.
+5. Enable Version URLs for `dya-studio`. Set GitHub environment
+   `cloudflare-release` variable `RELEASE_URL` to
+   `https://dya-studio-release.<subdomain>.workers.dev` without a trailing slash
+   and secret `RELEASE_TOKEN` to the **upload** value. Preserve Vite settings.
+   Restrict the environment to main. GitHub reviewers, if configured, apply
+   to both jobs and are optional for this Cloudflare gate.
+6. Test first in an isolated account with a disposable `dya-studio` Worker.
+   Confirm unauthorized requests return 403, stage a build, check that the
+   live UUID stays unchanged, verify SPA deep links on the preview, then
+   promote in Dashboard and verify the live UUID changes. Check rollback.
+   For local tests run `npm run build` and
+   `TEST_DIST=1 node --test release-worker/worker.test.mjs` with a mocked API.
+
+The Worker accepts up to 500 files and 12 MiB including multipart overhead.
+A 400 indicates invalid metadata, size or assets. Check allowed extensions
+when adding asset types. A 502 indicates a failed request or upstream error.
+Check Cloudflare settings, CPU limits and token scope before retrying.
+The asset digest is SHA-256 of sorted lines joined with LF, no trailing LF,
+each containing the file's lowercase SHA-256 hex, two spaces and its absolute
+asset path. Compare with an independent build when provenance matters.
 
 The version-resolution and JSON-rewrite logic lives in
 `src/lib/releaseVersioning.ts` and is unit-tested

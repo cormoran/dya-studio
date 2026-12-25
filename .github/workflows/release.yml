@@ -84,7 +84,7 @@ jobs:
               --base main \
               --head "$RELEASE_BRANCH" \
               --title "chore(release): $VERSION" \
-              --body "Automated release notes promotion for $VERSION. Mark this pull request ready for review, wait for the required build, review it, and merge it to publish the release.")
+              --body "Automated release notes promotion for $VERSION. Mark this pull request ready for review, wait for the required build, review it, and merge it to stage the release for Cloudflare approval.")
           fi
 
           echo "Release pull request: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
@@ -185,13 +185,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/hardware/result.mjs publish
 
-  publish-release:
+  stage-release:
     needs: verify-publication
+    outputs:
+      id: ${{ steps.candidate.outputs.id }}
+      version: ${{ steps.release.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      actions: write
-      contents: write
+      contents: read
     environment:
       name: cloudflare-release
     steps:
@@ -199,6 +201,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -242,18 +245,41 @@ jobs:
           # point at the staging deployment.
           VITE_ABYSS_CLIENT_ID: ${{ secrets.VITE_ABYSS_CLIENT_ID }}
 
-      - name: Deploy to Cloudflare Pages
-        id: deploy
-        uses: cloudflare/wrangler-action@v3
+      - name: Upload static candidate for Cloudflare approval
+        id: candidate
+        env:
+          RELEASE_URL: ${{ vars.RELEASE_URL }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: node scripts/release-candidate.mjs stage
+
+  publish-release:
+    needs: stage-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      actions: write
+      contents: write
+    environment: cloudflare-release
+    steps:
+      - uses: actions/checkout@v5
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_RELEASE }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_RELEASE }}
-          environment: release
-          wranglerVersion: "4.58.0"
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Wait for this exact version to serve all production traffic
+        env:
+          RELEASE_URL: ${{ vars.RELEASE_URL }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          CANDIDATE_ID: ${{ needs.stage-release.outputs.id }}
+        run: node scripts/release-candidate.mjs wait
 
       - name: Tag released commit
         env:
-          VERSION: ${{ steps.release.outputs.version }}
+          VERSION: ${{ needs.stage-release.outputs.version }}
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
           if git rev-parse --verify "refs/tags/v$VERSION" >/dev/null 2>&1; then
@@ -270,7 +296,7 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.release.outputs.version }}
+          VERSION: ${{ needs.stage-release.outputs.version }}
         # The release body just deep-links to the matching section of the
         # release notes page deployed above.
         run: |
@@ -283,7 +309,7 @@ jobs:
       - name: Trigger desktop installer build
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.release.outputs.version }}
+          VERSION: ${{ needs.stage-release.outputs.version }}
         run: |
           gh workflow run electron.yml \
             --field release_tag="v$VERSION"

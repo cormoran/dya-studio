@@ -30,6 +30,8 @@ jobs:
         run: npm run spec:check
       - name: Check exploratory coverage acceptance
         run: node --test .agents/skills/exploratory-ui-test/scripts/*.test.mjs
+      - name: Check Cloudflare release approvals
+        run: node --test release-worker/worker.test.mjs
       - name: Check preview approval guards
         run: node --test scripts/preview-workflow.test.mjs
       - name: Check Renode E2E scope
