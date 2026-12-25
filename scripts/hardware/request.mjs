@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requiredDeviceChecks } from "./release-checks.mjs";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { authorize, label, signature } from "./protocol.mjs";
@@ -94,6 +95,17 @@ try {
           },
     ),
   );
+  if (payload.release) {
+    summary(
+      [
+        `Required hardware checks for ${payload.sha} (risk: ${payload.profile})`,
+        ...Object.values(requiredDeviceChecks).map((check) => "- " + check),
+        "- Verify restoration before reporting success",
+        "",
+        "Track additional sensor, HID and endurance testing separately.",
+      ].join("\n"),
+    );
+  }
   summary(
     `Delivered ${request_id}. Receipt alone does not establish a test pass.`,
   );

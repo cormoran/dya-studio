@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { validateSuccess } from "./release-checks.mjs";
 import {
   actionsBot,
   localLogin,
@@ -51,8 +52,7 @@ if (publish) {
   const status = current(pr);
   if (input.result !== "verify") {
     validatePending(status, pr, input.request);
-    if (input.result === "success")
-      assert(input.restored === "true", "Missing restoration confirmation");
+    if (input.result === "success") validateSuccess(input, release);
     const attribution = input.local_user
       ? " local:@" + publicUser(localLogin(input.local_user))
       : "";
