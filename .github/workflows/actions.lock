@@ -4,6 +4,7 @@
 version: 'v0.0.3'
 workflows:
     '.github/workflows/author-config.yml':
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v4.4.0'
         - 'actions/checkout@v5.1.0'
         - 'actions/download-artifact@v4.3.0'

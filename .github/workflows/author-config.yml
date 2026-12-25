@@ -23,8 +23,16 @@ jobs:
   select:
     runs-on: ubuntu-latest
     outputs:
+      image: ${{ steps.image.outputs.image }}
       matrix: ${{ steps.select.outputs.matrix }}
     steps:
+      - id: image
+        shell: bash
+        run: |
+          repo=zmkfirmware/zmk-build-arm
+          digest=$(docker buildx imagetools inspect "$repo:stable" | awk '/^Digest:/ {print $2}')
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "image=$repo@$digest" >> "$GITHUB_OUTPUT"
       - id: select
         shell: bash
         env:
@@ -51,16 +59,46 @@ jobs:
         model: ${{ fromJSON(needs.select.outputs.matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    container: zmkfirmware/zmk-build-arm:stable
+    container: ${{ needs.select.outputs.image }}
     steps:
       - uses: actions/checkout@v4.4.0
         with:
           persist-credentials: false
+      # The author SHA is in build.sh, but imported projects can track branches.
+      # Restore a candidate and check those refs before skipping west entirely.
+      - id: prefix
+        env:
+          IMAGE: ${{ needs.select.outputs.image }}
+          SCRIPTS: ${{ hashFiles('scripts/author-config/build.sh', 'scripts/author-config/check-cache.py') }}
+        run: |
+          test -n "$SCRIPTS"
+          echo "key=author-v1-${{ matrix.model }}-${IMAGE##*@}-$SCRIPTS-" >> "$GITHUB_OUTPUT"
+      - id: candidate
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: author-firmware
+          key: ${{ steps.prefix.outputs.key }}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.prefix.outputs.key }}
+      - name: Check cached author firmware dependencies
+        id: check
+        if: steps.candidate.outputs.cache-matched-key != ''
+        run: |
+          if python3 scripts/author-config/check-cache.py author-firmware; then
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Rebuilding with west to resolve dependencies"
+          fi
       - name: Build from pinned author configuration
+        if: steps.check.outputs.reuse != 'true'
         shell: bash
         env:
           MODEL: ${{ matrix.model }}
         run: bash scripts/author-config/build.sh "$MODEL" author-firmware
+      - uses: actions/cache/save@v6.1.0
+        if: steps.check.outputs.reuse != 'true'
+        with:
+          path: author-firmware
+          key: ${{ steps.candidate.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4.6.2
         with:
           name: author-firmware-${{ matrix.model }}
