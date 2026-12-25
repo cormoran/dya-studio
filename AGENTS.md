@@ -15,3 +15,11 @@ Do not update `src/i18n/releaseNotes.json` in individual feature or fix PRs. Des
 ## Delivery
 
 Create a pull request to origin after finishing when origin is a cormoran repository. Commit lint/format changes as well. Monitor PR CI until it passes; resolve failures and merge conflicts.
+
+## Code Review Rules
+
+Use the [PR security threat model](docs/CODEX_SECURITY_REVIEW.md) when reviewing changes that can affect CI.
+
+- Trace PR-controlled inputs through install hooks, tests, builds and downstream workflows. Flag unexpected code execution, data export or access to credentials, devices or privileged runners. Cite the path and impact without guessing the author's intent.
+- Flag changes that let an unreviewed revision run with more privileges, bypass a required check or present a skipped or failed check as successful. Include edits to review instructions and scripts invoked indirectly by CI.
+- Keep preview, hardware and release approvals independent. A passing build or security review must never confer deployment or device access. Check the source repository and exact reviewed revision before trusting results or artifacts.
