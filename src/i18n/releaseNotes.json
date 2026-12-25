@@ -6,56 +6,206 @@
       "changes": {
         "major": [
           {
-            "en": "Configure runtime combos directly on the keymap with visual previews and floating binding editors.",
-            "ja": "キーマップ上でランタイムコンボをプレビューし、フローティングバインディングエディタから直接編集できるようになりました。",
-            "zh": "现在可在键位图中直接配置运行时组合键，并使用可视化预览和浮动绑定编辑器进行编辑。",
-            "pr": [226, 228]
+            "en": "Macros and combos have moved from the Macro&Combo tab to Keymap, where you can save them together with key assignments.",
+            "ja": "マクロとコンボの編集を「マクロ&コンボ」タブからキーマップに移し、キー割り当てとまとめて保存できるようにしました。",
+            "zh": "宏和组合键已从“宏与组合键”选项卡移至键位图，可与按键绑定一起保存。",
+            "pr": 338
           },
           {
-            "en": "Create and edit runtime macros directly from key bindings.",
-            "ja": "キー割り当てからランタイムマクロを直接作成・編集できるようになりました。",
-            "zh": "现在可直接从按键绑定创建和编辑运行时宏。",
+            "en": "Closing a macro, combo or tap dance editor keeps edits in keyboard memory until you save or discard them in Keymap.",
+            "ja": "マクロ・コンボ・タップダンスの編集画面を閉じても変更はキーボードのメモリに残り、キーマップ画面で保存または破棄できます。",
+            "zh": "关闭宏、组合键或踢踏舞编辑器后，更改会保留在键盘内存中，可在键位图中保存或放弃。",
+            "pr": 338
+          },
+          {
+            "en": "On keyboards with tap dance API v2, create named tap dances with different actions for one, two or three taps.",
+            "ja": "タップダンス API v2 対応キーボードでは、タップダンスに名前を付けて、1〜3 回のタップにそれぞれ別の動作を設定できます。",
+            "zh": "在支持踢踏舞 API v2 的键盘上，可为踢踏舞命名，并分别设置单击、双击和三击的动作。",
+            "pr": [338, 350]
+          },
+          {
+            "en": "Preview combos on the keymap and long-press a two-key combo to drag it onto a different pair of keys.",
+            "ja": "キーマップ上でコンボを確認し、2 キーのコンボを長押しして別のキーの組み合わせへドラッグできます。",
+            "zh": "可在键位图上预览组合键，长按双键组合即可将其拖到另一对按键上。",
+            "pr": [226, 228, 336]
+          },
+          {
+            "en": "Create and edit macros directly while assigning a key.",
+            "ja": "キーの割り当て中に、その場でマクロを作成・編集できます。",
+            "zh": "分配按键时可直接创建和编辑宏。",
             "pr": 227
+          },
+          {
+            "en": "Open Save/share keymap in Keymap to preview Abyss or JSON changes and check whether an Abyss keymap is public or private.",
+            "ja": "キーマップの「キーマップ保存/共有」から Abyss や JSON の変更内容をプレビューし、Abyss の公開範囲を確認できます。",
+            "zh": "在键位图的“保存/分享键位”中可预览 Abyss 或 JSON 的更改，并查看 Abyss 键位图是否公开。",
+            "pr": [291, 299, 351]
+          },
+          {
+            "en": "Check whether your keyboard matches Abyss and preview changes in either sync direction before overwriting anything.",
+            "ja": "キーボードと Abyss の同期状態を確認し、どちらを上書きする場合も事前に差分を確認できます。",
+            "zh": "可查看键盘与 Abyss 的同步状态，并在覆盖任一端之前预览差异。",
+            "pr": 339
+          },
+          {
+            "en": "After applying an Abyss keymap, Studio reads the keyboard back and distinguishes remaining differences from changes it could not verify.",
+            "ja": "Abyss のキーマップを適用した後にキーボードを再読み込みし、残った差分と確認できなかった変更を区別して表示します。",
+            "zh": "应用 Abyss 键位图后，Studio 会回读键盘，区分仍存在的差异和无法验证的更改。",
+            "pr": 337
+          },
+          {
+            "en": "On supported keyboards, adjust trackball inertia and Fast input, compare response curves and try movement in a floating test window.",
+            "ja": "対応キーボードではトラックボールの慣性とFast inputを調整し、応答曲線を比較しながらフローティングウィンドウで動きを試せます。",
+            "zh": "在支持的键盘上，可调整轨迹球惯性和Fast input，对比响应曲线，并在浮动测试窗口中试用。",
+            "pr": 234
+          },
+          {
+            "en": "Use layer edit mode to add, rename, delete or restore layers and reorder them by dragging or using the arrow keys.",
+            "ja": "レイヤーの編集モードで追加・名前変更・削除・復元ができ、ドラッグや矢印キーで並べ替えられます。",
+            "zh": "在层编辑模式中可添加、重命名、删除或恢复层，并通过拖动或方向键排序。",
+            "pr": 304
+          },
+          {
+            "en": "On keyboards with fast-keymap, the unlock guide highlights the unlock key and the layer keys needed to reach it.",
+            "ja": "fast-keymap 対応キーボードでは、ロック解除キーと、そこに至るまでのレイヤー切り替えキーを配置図で確認できます。",
+            "zh": "在支持 fast-keymap 的键盘上，解锁指南会在布局图中标出解锁键及所需的切层键。",
+            "pr": 295
+          },
+          {
+            "en": "The keycode picker now shows the JIS keyboard layout and labels when the OS layout is set to JIS.",
+            "ja": "OS 配列に JIS を選ぶと、キーコード選択画面も JIS のキー配置と表記に切り替わります。",
+            "zh": "将系统布局设为 JIS 后，键码选择器会显示 JIS 键位和标签。",
+            "pr": 236
           }
         ],
         "minor": [
           {
-            "en": "Show encoder brightness bindings correctly and keep consumer keys distinct from keyboard keys throughout binding displays.",
-            "ja": "エンコーダーの明るさ割り当てを正しく表示し、割り当て表示全体でconsumerキーとキーボードキーを区別するようにしました。",
-            "zh": "正确显示编码器的亮度绑定，并在所有绑定显示中区分消费控制键和键盘按键。"
+            "en": "The binding editor explains parameters and offers a bottom sheet on mobile that keeps the selected key in view as you advance.",
+            "ja": "キー割り当てのパラメーター説明を改善し、スマートフォンでは画面下部のエディターで次のキーに進んでも選択位置を確認しやすくしました。",
+            "zh": "改进了按键绑定的参数说明，手机上的底部编辑面板会在自动前进时让选中的按键保持可见。",
+            "pr": [220, 225, 334]
           },
           {
-            "en": "Keep a valid keymap layer selected after discarding changes or reloading layers.",
-            "ja": "変更の破棄やレイヤーの再読み込み後も、有効なキーマップレイヤーの選択を維持するようにしました。",
-            "zh": "丢弃更改或重新加载层后，保持选中有效的键位图层。"
+            "en": "Choose the colorful Pop theme or the white Neutral theme from the theme menu.",
+            "ja": "テーマメニューから、鮮やかな Pop と白を基調にした Neutral を選べます。",
+            "zh": "可从主题菜单中选择色彩鲜明的 Pop 或白色为主的 Neutral 主题。",
+            "pr": [298, 326, 332]
           },
           {
-            "en": "Move the Stream switch beside the save status in the keymap preview with a more compact appearance.",
-            "ja": "ストリーム切替をキーマッププレビュー内の保存状態の横へ移し、控えめな表示にしました。",
-            "zh": "将输入流开关移至键位预览的保存状态旁，并采用更简洁的样式。"
+            "en": "Choose English, Japanese or Chinese directly from the language menu.",
+            "ja": "言語メニューから英語・日本語・中国語を直接選べるようにしました。",
+            "zh": "可从语言菜单直接选择英语、日语或中文。",
+            "pr": 297
           },
           {
-            "en": "Edit key bindings with clearer parameter guidance, refined selectors, and improved floating-editor controls.",
-            "ja": "パラメータ説明を分かりやすくし、セレクターとフローティングエディタの操作性を改善しました。",
-            "zh": "通过更清晰的参数说明、改进的选择器和更易用的浮动编辑器控件，优化按键绑定编辑。",
-            "pr": [220, 225]
+            "en": "Abyss now keeps you signed in when you close and reopen Studio in the same browser.",
+            "ja": "同じブラウザーで Studio を閉じて開き直しても、Abyss のログイン状態が維持されます。",
+            "zh": "在同一浏览器中关闭并重新打开 Studio 后，仍会保持 Abyss 登录状态。",
+            "pr": 248
           },
           {
-            "en": "Clear stale power settings and cancel pending edits when reconnecting, while keeping factory reset available on unsupported keyboards.",
-            "ja": "再接続時に古い電源設定と未送信の編集を消去し、設定非対応のキーボードでも初期化操作を利用できるようにしました。",
-            "zh": "重新连接时清除过期的电源设置并取消待发送的编辑，同时在不支持设置的键盘上保留恢复出厂设置操作。"
+            "en": "On small screens, the sharing menu opens in a scrollable dialog and compact controls leave more room for the keymap.",
+            "ja": "小さな画面では共有メニューをスクロール可能なダイアログで開き、操作欄をコンパクトにしてキーマップの表示領域を広げました。",
+            "zh": "在小屏幕上，分享菜单会以可滚动的对话框打开，紧凑的控件为键位图留出更多空间。",
+            "pr": [327, 325, 333]
           },
           {
-            "en": "Save the latest macro string on the first click immediately after typing.",
-            "ja": "マクロの文字列入力直後でも、最初の保存クリックで最新の入力を保存できるようになりました。",
-            "zh": "输入宏字符串后立即点击保存，现在首次点击即可保存最新输入。"
+            "en": "Find the Stream switch next to the save status and both layout selectors in one menu above the keyboard preview.",
+            "ja": "キーボードプレビュー上部で、保存状態の横にストリーム切り替えを配置し、物理配列と OS 配列の選択を一つのメニューにまとめました。",
+            "zh": "键盘预览上方的输入流开关移至保存状态旁，物理布局与系统布局可在同一菜单中选择。",
+            "pr": [250, 294, 300]
+          },
+          {
+            "en": "Keymap history now shows the keycodes and modifiers that changed.",
+            "ja": "キーマップの変更履歴で、変更前後のキーコードと修飾キーを確認できます。",
+            "zh": "键位图历史记录现可显示更改前后的键码和修饰键。",
+            "pr": 280
+          },
+          {
+            "en": "The connection screen links to the current release notes and beta, and the header shows the connection method above the keyboard name.",
+            "ja": "接続画面から現行版のリリースノートとベータ版を開けるようにし、接続後はキーボード名の上に接続方式を表示します。",
+            "zh": "连接页面提供当前版本说明和测试版链接，连接后会在键盘名称上方显示连接方式。",
+            "pr": [290, 328, 335]
+          },
+          {
+            "en": "Connection errors now suggest what to try next, including how to check USB permissions and close competing connections.",
+            "ja": "接続エラー時に、USB の権限確認や他のアプリの接続解除など、原因に応じた対処方法を表示します。",
+            "zh": "连接失败时会根据原因提示解决方法，例如检查 USB 权限或断开其他应用的连接。",
+            "pr": 293
+          },
+          {
+            "en": "Screen readers can now identify processor switches, timeout settings and priority controls more clearly.",
+            "ja": "スクリーンリーダーで処理の切り替えやタイムアウト、優先度の設定項目を識別しやすくしました。",
+            "zh": "屏幕阅读器现在能更清楚地识别处理器开关、超时和优先级控件。",
+            "pr": [276, 285]
           }
         ],
         "patch": [
           {
-            "en": "In Demo, deleting a reordered keymap layer now removes the selected layer.",
-            "ja": "Demoでは、並べ替えたキーマップレイヤーを選択どおりに削除できます。",
-            "zh": "在 Demo 模式下，删除重新排序后的键位图图层时会正确删除所选图层。"
+            "en": "Idle and sleep settings now show Saved only after both values are confirmed on the central half of the keyboard.",
+            "ja": "アイドルとスリープの設定は、キーボードの親機側で両方の値を読み戻して確認できた場合だけ保存済みと表示します。",
+            "zh": "仅在从键盘主侧回读并确认空闲和休眠两项设置后，才会显示已保存。",
+            "pr": 360
+          },
+          {
+            "en": "Save the latest macro string on the first click immediately after typing.",
+            "ja": "マクロの文字列入力直後でも、最初の保存クリックで最新の入力を保存できるようになりました。",
+            "zh": "输入宏字符串后立即点击保存，现在首次点击即可保存最新输入。",
+            "pr": 270
+          },
+          {
+            "en": "Clear stale power settings and cancel pending edits when reconnecting, while keeping factory reset available on unsupported keyboards.",
+            "ja": "再接続時に古い電源設定と未送信の編集を消去し、設定非対応のキーボードでも初期化操作を利用できるようにしました。",
+            "zh": "重新连接时清除过期的电源设置并取消待发送的编辑，同时在不支持设置的键盘上保留恢复出厂设置操作。",
+            "pr": 271
+          },
+          {
+            "en": "Keep a valid keymap layer selected after discarding changes or reloading layers.",
+            "ja": "変更の破棄やレイヤーの再読み込み後も、有効なキーマップレイヤーの選択を維持するようにしました。",
+            "zh": "丢弃更改或重新加载层后，保持选中有效的键位图层。",
+            "pr": 273
+          },
+          {
+            "en": "Show encoder brightness bindings correctly and keep consumer keys distinct from keyboard keys throughout binding displays.",
+            "ja": "エンコーダーの明るさ割り当てを正しく表示し、割り当て表示全体でconsumerキーとキーボードキーを区別するようにしました。",
+            "zh": "正确显示编码器的亮度绑定，并在所有绑定显示中区分消费控制键和键盘按键。",
+            "pr": 279
+          },
+          {
+            "en": "Incomplete watchdog reports no longer appear as a clean bill of health.",
+            "ja": "ウォッチドッグの診断情報をすべて読み取れなかった場合に、誤って正常と表示しないようにしました。",
+            "zh": "看门狗诊断信息读取不完整时，不会再误报为正常。",
+            "pr": 277
+          },
+          {
+            "en": "Demo now supports renaming layers and deletes the correct layer after reordering.",
+            "ja": "Demo でレイヤー名を変更できるようにし、並べ替え後に選んだレイヤーが正しく削除されるよう修正しました。",
+            "zh": "演示模式现支持重命名层，并修复了排序后删除错误图层的问题。",
+            "pr": [278, 272]
+          },
+          {
+            "en": "Rotated keys now stay aligned when the layout is centered, and labels shrink to fit narrow keys.",
+            "ja": "レイアウトを中央に配置した際の回転キーのずれを直し、幅の狭いキーではラベルを縮小して表示します。",
+            "zh": "修复了布局居中时旋转按键的位置偏差，并缩小了窄键上的标签以适应键宽。",
+            "pr": [266, 343]
+          },
+          {
+            "en": "If copying a support report fails, Studio now shows an error and lets you retry.",
+            "ja": "サポートレポートのコピーに失敗した場合はエラーを表示し、再試行できるようにしました。",
+            "zh": "复制支持报告失败时会显示错误并允许重试。",
+            "pr": 284
+          },
+          {
+            "en": "Release notes now open even when the link contains a malformed section identifier.",
+            "ja": "リンクの末尾に不正な文字列があってもリリースノートを開けるようにしました。",
+            "zh": "即使链接中的章节标识格式有误，也能打开版本说明。",
+            "pr": 292
+          },
+          {
+            "en": "When applying an Abyss keymap, Studio skips unsupported raw or macro bindings and leaves those assignments intact.",
+            "ja": "Abyss のキーマップを適用するとき、書き込めない生の割り当てやマクロはスキップし、既存の割り当てを維持します。",
+            "zh": "应用 Abyss 键位图时，会跳过无法写入的原始绑定或宏绑定，保留原有分配。",
+            "pr": 337
           }
         ]
       }
