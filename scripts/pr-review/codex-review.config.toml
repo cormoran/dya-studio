@@ -1,0 +1,9 @@
+# Inert review-only defaults. Install only inside the dedicated guest.
+# Do not pass --sandbox or set sandbox_mode in any loaded configuration layer.
+approval_policy = "never"
+web_search = "disabled"
+
+[features]
+network_proxy = true
+
+
