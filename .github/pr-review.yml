@@ -1,6 +1,8 @@
 {
   "schema": 1,
   "repository": "cormoran/dya-studio",
+  "review_focus": ["correctness", "regression risk"],
+  "required_observations": ["uncertainty", "verification needs"],
   "limits": {"max_files": 300, "max_patch_bytes": 1000000},
   "routing": {
     "software_prefixes": ["src/", "dashboard/", "dashboard-worker/"],
@@ -12,6 +14,7 @@
   "presets": {
     "vm-typecheck": {"kind": "vm-software", "timeout_seconds": 600},
     "vm-unit": {"kind": "vm-software", "timeout_seconds": 600},
-    "hardware-maintainer": {"kind": "human-hardware", "timeout_seconds": 0}
+    "hardware-maintainer": {"kind": "human-hardware", "timeout_seconds": 0},
+    "vm-inert-fixture": {"kind": "operator-fixture", "timeout_seconds": 5}
   }
 }

@@ -49,9 +49,13 @@ def load_policy(main_sha):
         raise Closed("malformed_policy")
     try:
         policy = json.loads(raw)
-        exact(policy, ["schema", "repository", "limits", "routing", "presets"])
+        exact(policy, ["schema", "repository", "review_focus", "required_observations", "limits", "routing", "presets"])
         exact(policy["limits"], ["max_files", "max_patch_bytes"])
         exact(policy["routing"], ["software_prefixes", "software_presets", "hardware_prefixes", "static_prefixes", "static_files"])
+        for field in ("review_focus", "required_observations"):
+            values = policy[field]
+            if not isinstance(values, list) or not 1 <= len(values) <= 5 or any(not isinstance(item, str) or not 1 <= len(item.encode("utf-8")) <= 80 or any(ord(ch) < 32 or ord(ch) == 127 for ch in item) for item in values):
+                raise ValueError()
         if policy["schema"] != 1 or policy["repository"] != REPO:
             raise ValueError()
         if policy["limits"] != {"max_files": 300, "max_patch_bytes": 1000000}:
@@ -60,6 +64,7 @@ def load_policy(main_sha):
             "vm-typecheck": {"kind": "vm-software", "timeout_seconds": 600},
             "vm-unit": {"kind": "vm-software", "timeout_seconds": 600},
             "hardware-maintainer": {"kind": "human-hardware", "timeout_seconds": 0},
+            "vm-inert-fixture": {"kind": "operator-fixture", "timeout_seconds": 5},
         }:
             raise ValueError()
         routing = policy["routing"]
