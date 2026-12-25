@@ -20,7 +20,7 @@
 //   SCK/MOSI/MISO psels are internal to Renode's register-based SPIM model, so
 //   no pinctrl reconciliation is needed.
 //
-// The three C# models are ad-hoc compiled via `preinit: include` (no Renode
+// The C# models are ad-hoc compiled via `preinit: include` (no Renode
 // rebuild). renode_serve.py rewrites the repo-relative `filename:`/`include`
 // paths to absolute against e2e/renode/platforms before load.
 
@@ -38,6 +38,12 @@ uart0: UART.NRF52840_UART @ sysbus 0x40002000
 uart1: UART.NRF52840_UART @ sysbus 0x40028000
     easyDMA: true
     -> nvic@40
+
+// Complete the battery ADC read so the low-priority queue can feed its watchdog.
+saadc: Analog.DyaBatterySaadc @ sysbus 0x40007000
+    preinit:
+        include @platforms/models/DyaBatterySaadc.cs
+    -> nvic@7
 
 rtc0: Timers.NRF52840_RTC @ sysbus 0x4000B000
     numberOfEvents: 3

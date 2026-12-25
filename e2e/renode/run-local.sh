@@ -41,7 +41,7 @@ echo ">>> [1/3] booting Renode with $ELF (real image; Studio over USB CDC)"
 # than a bare UART boot -- and Renode's mono cold-start can take ~20s on a loaded
 # box -- so allow generous time for RENODE_READY. The dya2 two-machine wired
 # split is heavier still (a second machine's BLE stack + half-duplex split
-# traffic slow the shared emulation), so its CDC wires only after ~90s+; wait
+# traffic slow the shared emulation), so wait
 # much longer when a peripheral ELF is provided.
 if [ -n "${DYA2_PERIPHERAL_ELF:-}" ]; then
   default_ready_timeout=320
@@ -49,6 +49,7 @@ else
   default_ready_timeout=180
 fi
 RPC_PORT=""
+# Exit 75 distinguishes startup exhaustion from a failed browser assertion.
 renode_ready=0
 for attempt in 1 2; do
   python3 renode_serve.py "$ELF" > renode_serve.out 2> renode_serve.err &
@@ -76,14 +77,14 @@ for attempt in 1 2; do
   cat renode_serve.err >&2
   if kill -0 "$renode_pid" 2>/dev/null; then
     echo "!! Renode never reported both RPC_PORT and RENODE_READY" >&2
-    exit 1
+    exit 75
   fi
   wait "$renode_pid" || true
   # The boot helpers stop their Renode session on failure. Retry only an early
   # service exit, before a bridge/browser connection or any device edit exists.
   echo "!! Renode service exited before it became ready (attempt $attempt)" >&2
 done
-[ "$renode_ready" = 1 ] || exit 1
+[ "$renode_ready" = 1 ] || exit 75
 echo ">>> Renode Studio USB CDC relayed on TCP :$RPC_PORT"
 
 echo ">>> [2/3] starting WS bridge on $WS_URL"

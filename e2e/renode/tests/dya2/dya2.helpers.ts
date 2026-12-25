@@ -39,9 +39,7 @@
 // RENODE_PLATFORM=dya2 makes renode_serve.py boot the combined USB+PMW3610
 // two-machine wired-split platform, so the Trackball tab can exercise real
 // pointer motion (inject via the monitor on the central machine:
-// `sysbus.dya2_right.spi0.trackball QueueMotion <dx> <dy>`). The DUT's CDC only
-// wires after ~90-130s, so run-local waits up to 320s when a peripheral ELF is
-// given — expect each boot to take ~2-3 min.
+// `sysbus.dya2_right.spi0.trackball QueueMotion <dx> <dy>`).
 import { Page, expect } from "@playwright/test";
 import { serialShimSource } from "../../serial-shim.mjs";
 

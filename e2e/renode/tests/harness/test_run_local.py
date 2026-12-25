@@ -116,7 +116,7 @@ while True:
 
     def test_repeated_early_exit_fails_without_browser(self):
         result = self.run_harness("fail")
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 75)
         self.assertEqual(
             len(list((self.work / "startup-results").glob("*/renode_serve.err"))), 2
         )
@@ -124,13 +124,13 @@ while True:
 
     def test_port_without_readiness_fails_without_retry_or_browser(self):
         result = self.run_harness("port-only")
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 75)
         self.assertIn("never reported both RPC_PORT and RENODE_READY", result.stderr)
         self.assert_browser_not_started()
 
     def test_silent_service_fails_without_retry_or_browser(self):
         result = self.run_harness("silent")
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 75)
         self.assert_browser_not_started()
 
     def test_browser_failure_is_not_retried(self):
