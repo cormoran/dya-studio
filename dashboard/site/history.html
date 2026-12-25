@@ -10,7 +10,7 @@
       <strong class="brand"
         ><span aria-hidden="true">D</span> DYA Studio</strong
       >
-      <nav aria-label="ページ内">
+      <nav aria-label="最新結果の各項目">
         <a href="./#overview">概要</a><a href="./#demo">Demo</a
         ><a href="./#compatibility">互換性</a><a href="./#coverage">仕様</a>
       </nav>
@@ -24,6 +24,37 @@
         <a href="./history.html" aria-current="page">テスト履歴</a>
       </nav>
       <p id="metadata" role="status">結果を読み込み中…</p>
+      <h2>直近のコミット</h2>
+      <p>
+        main とリリース PR
+        が対象です。同じコミットで複数回実行した場合は、カテゴリごとの最新結果と回数を表示します。<a
+          href="#all-runs"
+          >全実行の履歴へ</a
+        >
+      </p>
+      <div class="tablewrap" id="revisions" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>コミット・日時 (JST)</th>
+              <th>テスト結果</th>
+            </tr>
+          </thead>
+          <tbody id="commits"></tbody>
+        </table>
+      </div>
+      <button
+        type="button"
+        id="expand"
+        aria-expanded="false"
+        aria-controls="commits"
+        hidden
+      >
+        さらに表示
+      </button>
+    </section>
+    <section id="all-runs">
+      <h2>全実行の履歴</h2>
       <div class="row filters">
         <label
           >カテゴリ
@@ -33,10 +64,7 @@
         >
         <span role="status" id="count"></span>
       </div>
-      <p>
-        GitHub Actions
-        に残っている実行を更新順に表示します。実機テスト依頼の「送信完了」は実機での合格を意味しません。
-      </p>
+      <p>GitHub Actions に残っている実行を更新順に表示します。</p>
       <div id="timeline" class="tablewrap">
         <table>
           <thead>

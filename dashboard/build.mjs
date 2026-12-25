@@ -52,7 +52,7 @@ const statuses = [
   "requested",
 ];
 const outcomes = ["passed", "failed", "timedOut", "skipped", "interrupted"];
-export function trusted(run, workflow, seed) {
+export function trusted(run, workflow, release) {
   if (
     run.head_repository?.full_name !== repo ||
     run.path !== ".github/workflows/" + workflow ||
@@ -75,51 +75,134 @@ export function trusted(run, workflow, seed) {
   )
     return true;
   return (
-    !!seed &&
-    run.head_branch === seed.branch &&
-    run.head_sha === seed.sha &&
-    ["pull_request", "workflow_dispatch", "push"].includes(run.event)
+    !!release &&
+    /^release\/run-[1-9]\d*$/.test(release.branch) &&
+    run.head_branch === release.branch &&
+    run.head_sha === release.sha &&
+    run.event === "pull_request"
   );
 }
 
-export function runsFor(key, seed, request = api) {
-  const workflow = workflows[key];
+function* pages(endpoint, request) {
+  for (let page = 1; ; page++) {
+    const batch = request(
+      endpoint +
+        (endpoint.includes("?") ? "&" : "?") +
+        "per_page=100&page=" +
+        page,
+    );
+    yield* batch;
+    if (batch.length < 100) break;
+  }
+}
+
+export function releasePRs(request = api) {
+  const releases = new Map();
+  for (const pr of pages("pulls?state=all&base=main", request)) {
+    if (
+      pr.base.ref !== "main" ||
+      pr.head.repo?.full_name !== repo ||
+      !["dya-studio-release[bot]", "github-actions[bot]"].includes(
+        pr.user.login,
+      ) ||
+      !/^release\/run-[1-9]\d*$/.test(pr.head.ref) ||
+      !sha.test(pr.head.sha) ||
+      !number(pr.number) ||
+      !validTime(pr.created_at)
+    )
+      continue;
+    releases.set(pr.head.ref, {
+      branch: pr.head.ref,
+      sha: pr.head.sha,
+      pr: pr.number,
+      at: pr.created_at,
+      title: "リリース PR #" + pr.number,
+    });
+  }
+  return releases;
+}
+
+export function recentCommits(main, releases, request = api) {
+  const commits = [...releases.values()];
+  let next = main;
+  for (const item of pages("commits?sha=" + main, request)) {
+    if (item.sha !== next) continue;
+    const at = item.commit.committer.date;
+    assert(sha.test(item.sha) && validTime(at));
+    commits.push({
+      branch: "main",
+      sha: item.sha,
+      at,
+      title: item.commit.message.split("\n")[0].slice(0, 160),
+    });
+    next = item.parents[0]?.sha;
+    if (!next || commits.length - releases.size >= 20) break;
+  }
+  return commits
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, 20);
+}
+
+function branchRuns(base, request) {
   const runs = new Map();
-  for (const branch of seed ? ["main", seed.branch] : ["main"]) {
-    const base =
-      "actions/workflows/" +
-      workflow +
-      "/runs?per_page=100&branch=" +
-      encodeURIComponent(branch);
-    let until = "";
-    for (let page = 1; ; page++) {
-      let batch;
-      try {
-        batch = request(base + until + "&page=" + page).workflow_runs;
-      } catch (error) {
-        if (page === 1 && !until && /HTTP 404/.test(String(error.stderr)))
-          break;
-        throw error;
-      }
-      for (const run of batch) {
-        if (trusted(run, workflow, seed)) runs.set(run.id, run);
-      }
-      if (batch.length < 100) break;
-      // Filtered searches stop at 1,000. Include the boundary second and deduplicate IDs.
-      if (page === 10) {
-        const oldest = batch.at(-1).created_at;
-        assert(validTime(oldest));
-        const next = "&created=" + encodeURIComponent("<=" + oldest);
-        assert(next !== until, "Run history pagination stalled");
-        until = next;
-        page = 0;
+  let until = "";
+  for (let page = 1; ; page++) {
+    let batch;
+    try {
+      batch = request(base + until + "&page=" + page).workflow_runs;
+    } catch (error) {
+      if (page === 1 && !until && /HTTP 404/.test(String(error.stderr))) break;
+      throw error;
+    }
+    for (const run of batch) {
+      runs.set(run.id, run);
+    }
+    if (batch.length < 100) break;
+    // Filtered searches stop at 1,000. Include the boundary second and deduplicate IDs.
+    if (page === 10) {
+      const oldest = batch.at(-1).created_at;
+      assert(validTime(oldest));
+      const next = "&created=" + encodeURIComponent("<=" + oldest);
+      assert(next !== until, "Run history pagination stalled");
+      until = next;
+      page = 0;
+    }
+  }
+  return [...runs.values()];
+}
+
+export function runsFor(key, request = api) {
+  const workflow = workflows[key];
+  return branchRuns(
+    "actions/workflows/" + workflow + "/runs?per_page=100&branch=main",
+    request,
+  )
+    .filter((run) => trusted(run, workflow))
+    .sort((a, b) => b.id - a.id);
+}
+
+function releaseRuns(releases) {
+  const runs = [];
+  for (const release of releases.values()) {
+    for (const run of branchRuns(
+      "actions/runs?per_page=100&event=pull_request&branch=" +
+        encodeURIComponent(release.branch),
+      api,
+    )) {
+      if (
+        run.head_branch === release.branch &&
+        Object.values(workflows).some((workflow) =>
+          trusted(run, workflow, release),
+        )
+      ) {
+        runs.push({ ...run, pr: release.pr });
       }
     }
   }
-  return [...runs.values()].sort((a, b) => b.id - a.id);
+  return runs;
 }
 
-export function runHistory(key, runs, seed, request = api) {
+export function runHistory(key, runs, releases = new Map(), request = api) {
   const rows = [];
   for (const run of runs) {
     rows.push({ key, ...publicRun(run) });
@@ -134,9 +217,11 @@ export function runHistory(key, runs, seed, request = api) {
       if (
         previous.id === run.id &&
         previous.run_attempt === attempt &&
-        trusted(previous, workflows[key], seed)
+        previous.head_sha === run.head_sha &&
+        previous.head_branch === run.head_branch &&
+        trusted(previous, workflows[key], releases.get(run.head_branch))
       )
-        rows.push({ key, ...publicRun(previous) });
+        rows.push({ key, ...publicRun({ ...previous, pr: run.pr }) });
     }
   }
   return rows;
@@ -146,6 +231,7 @@ function publicRun(run) {
   if (!run) return null;
   const state = run.conclusion || run.status;
   return {
+    ...(number(run.pr) ? { pr: run.pr } : {}),
     id: run.id,
     attempt: run.run_attempt,
     sha: run.head_sha,
@@ -254,6 +340,33 @@ export function hardwareStatus(receipt, run, statuses) {
     url: row?.target_url ?? null,
   };
 }
+// The dispatch runs on main even for development PRs. Attribute only a
+// verified status on a release head to the actual revision under test.
+export function hardwareTests(attempts, releases, request = api) {
+  const tests = [];
+  for (const release of releases.values()) {
+    const statuses = [
+      ...pages("commits/" + release.sha + "/statuses", request),
+    ];
+    for (const run of attempts) {
+      const status = hardwareStatus(
+        { kind: "test", pr: release.pr, sha: release.sha },
+        { id: run.id, run_attempt: run.attempt },
+        statuses,
+      );
+      if (status.state)
+        tests.push({
+          ...run,
+          pr: release.pr,
+          branch: release.branch,
+          sha: release.sha,
+          state: status.state,
+          url: status.url,
+        });
+    }
+  }
+  return tests.sort((a, b) => b.id - a.id || b.attempt - a.attempt);
+}
 function archive(run, name, temp) {
   const artifact = api(
     "actions/runs/" + run.id + "/artifacts?per_page=100",
@@ -339,17 +452,6 @@ export function renodeResults(jobs) {
 }
 
 export function build(out, env = process.env) {
-  const seed =
-    env.DASHBOARD_SEED_SHA || env.DASHBOARD_SEED_BRANCH
-      ? { sha: env.DASHBOARD_SEED_SHA, branch: env.DASHBOARD_SEED_BRANCH }
-      : null;
-  if (seed)
-    assert(
-      sha.test(seed.sha) &&
-        typeof seed.branch === "string" &&
-        seed.branch !== "main" &&
-        /^[A-Za-z0-9_./-]+$/.test(seed.branch),
-    );
   mkdirSync(out, { recursive: true });
   assert.equal(readdirSync(out).length, 0, "Output directory must be empty");
   const tmp = mkdtempSync(join(tmpdir(), "studio-results-"));
@@ -361,14 +463,29 @@ export function build(out, env = process.env) {
       demo: null,
       history: history({}),
       historyRun: null,
-      hardware: null,
       authorHistory: {},
     };
     assert(sha.test(data.main));
+    const releases = releasePRs();
+    const commits = recentCommits(data.main, releases);
+    const candidates = releaseRuns(releases);
     const timeline = [];
     for (const key of Object.keys(workflows)) {
-      const runs = runsFor(key, key === "hardware" ? null : seed);
-      timeline.push(...runHistory(key, runs, seed));
+      const runs = runsFor(key);
+      runs.push(
+        ...candidates.filter(
+          (run) => run.path === ".github/workflows/" + workflows[key],
+        ),
+      );
+      runs.sort((a, b) => b.id - a.id);
+      const attempts = runHistory(key, runs, releases);
+      if (key === "hardware") {
+        const tests = hardwareTests(attempts, releases);
+        timeline.push(...tests);
+        data.runs.hardware = tests[0] ?? null;
+        continue;
+      }
+      timeline.push(...attempts);
       if (key === "renode" && runs[0]?.status === "completed") {
         const current = runs[0];
         data.renodeResults = renodeResults(
@@ -376,21 +493,6 @@ export function build(out, env = process.env) {
             `actions/runs/${current.id}/attempts/${current.run_attempt}/jobs?per_page=100`,
           ).jobs,
         );
-      }
-      if (key === "hardware" && runs[0]?.conclusion === "success") {
-        const read = archive(
-          runs[0],
-          "hardware-receipt-" + runs[0].run_attempt,
-          tmp,
-        );
-        if (read) {
-          const receipt = JSON.parse(read("hardware-receipt.json", 16384));
-          const statuses =
-            receipt.kind === "test" && sha.test(receipt.sha)
-              ? api("commits/" + receipt.sha + "/statuses?per_page=100")
-              : [];
-          data.hardware = hardwareStatus(receipt, runs[0], statuses);
-        }
       }
       if (key === "author") {
         for (const run of runs
@@ -411,7 +513,7 @@ export function build(out, env = process.env) {
       data.runs[key] = publicRun(runs[0]);
       if (!["demo", "compatibility"].includes(key)) continue;
       for (const run of runs
-        .filter((r) => r.status === "completed")
+        .filter((r) => r.head_branch === "main" && r.status === "completed")
         .slice(0, 40)) {
         // A rerun must not extend the original recording window.
         const expires =
@@ -448,8 +550,12 @@ export function build(out, env = process.env) {
     );
     writeFileSync(
       join(out, "history.json"),
-      JSON.stringify({ updated: data.updated, main: data.main, timeline }) +
-        "\n",
+      JSON.stringify({
+        updated: data.updated,
+        main: data.main,
+        commits,
+        timeline,
+      }) + "\n",
     );
     data.coverage = buildCoverage(data.demo);
     cpSync(join(import.meta.dirname, "site"), out, { recursive: true });

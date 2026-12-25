@@ -14,20 +14,27 @@ const run = {
   updated_at: "2026-12-24T10:00:00Z",
 };
 
-test("only main CI and an explicitly pinned same-repository seed are accepted", () => {
-  const seed = { branch: "reviewed", sha: run.head_sha };
-  const pr = { ...run, head_branch: seed.branch, event: "pull_request" };
+test("only main CI and a verified release PR head are accepted", () => {
+  const release = { branch: "release/run-123", sha: run.head_sha };
+  const pr = { ...run, head_branch: release.branch, event: "pull_request" };
   assert(trusted(run, workflow));
   assert(!trusted(pr, workflow));
-  assert(trusted(pr, workflow, seed));
+  assert(trusted(pr, workflow, release));
+  assert(!trusted({ ...pr, event: "push" }, workflow, release));
+  assert(
+    !trusted({ ...pr, head_branch: "development" }, workflow, {
+      ...release,
+      branch: "development",
+    }),
+  );
   assert(
     !trusted(
       { ...pr, head_repository: { full_name: "other/dya-studio" } },
       workflow,
-      seed,
+      release,
     ),
   );
-  assert(!trusted({ ...pr, head_sha: "b".repeat(40) }, workflow, seed));
+  assert(!trusted({ ...pr, head_sha: "b".repeat(40) }, workflow, release));
   assert(!trusted({ ...run, event: "pull_request_target" }, workflow));
   assert(!trusted({ ...run, path: ".github/workflows/test.yml" }, workflow));
 });
@@ -191,7 +198,7 @@ test("a cancelled split experiment is distinct from passing required jobs", asyn
 test("history pages past 1,000 runs and deduplicates the inclusive boundary", async () => {
   const { runsFor } = await import("./build.mjs");
   const oldest = "2026-12-20T00:00:00Z";
-  const rows = runsFor("demo", null, (endpoint) => {
+  const rows = runsFor("demo", (endpoint) => {
     const query = new URLSearchParams(endpoint.split("?")[1]);
     assert.equal(query.get("branch"), "main");
     if (query.has("created")) {
@@ -228,7 +235,7 @@ test("history publishes only trusted attempts with public fields", async () => {
     conclusion: "success",
     log: "private",
   };
-  const rows = runHistory("demo", [current], null, (path) => {
+  const rows = runHistory("demo", [current], undefined, (path) => {
     if (path.endsWith("/2"))
       throw Object.assign(Error(), { stderr: "HTTP 404" });
     if (path.endsWith("/3"))
@@ -245,9 +252,84 @@ test("history publishes only trusted attempts with public fields", async () => {
   assert(!JSON.stringify(rows).includes("private"));
   assert.throws(
     () =>
-      runHistory("demo", [current], null, () => {
+      runHistory("demo", [current], undefined, () => {
         throw Error("offline");
       }),
     /offline/,
   );
+});
+
+test("only release bot PRs from this repository to main can supply candidate revisions", async () => {
+  const { releasePRs, recentCommits } = await import("./build.mjs");
+  const head = {
+    ref: "release/run-23",
+    sha: run.head_sha,
+    repo: run.head_repository,
+  };
+  const pr = {
+    number: 7,
+    head,
+    base: { ref: "main" },
+    user: { login: "dya-studio-release[bot]" },
+    created_at: run.updated_at,
+  };
+  for (const patch of [
+    { user: { login: "other" } },
+    { base: { ref: "develop" } },
+    { head: { ...head, ref: "dev" } },
+    { head: { ...head, repo: { full_name: "fork" } } },
+  ]) {
+    assert.equal(releasePRs(() => [{ ...pr, ...patch }]).size, 0);
+  }
+  const releases = releasePRs(() => [pr]);
+  assert.equal(releases.get(head.ref).pr, 7);
+  const main = "b".repeat(40);
+  const parent = "c".repeat(40);
+  const commit = {
+    committer: { date: "2026-12-25T01:00:00Z" },
+    message: "Main subject\n\nBody",
+  };
+  const commits = recentCommits(main, releases, () => [
+    { sha: main, commit, parents: [{ sha: parent }, { sha: "d".repeat(40) }] },
+    { sha: "d".repeat(40), commit, parents: [] },
+    { sha: parent, commit, parents: [] },
+  ]);
+  assert.deepEqual(
+    commits.map((c) => c.sha),
+    [main, parent, head.sha],
+  );
+  assert.equal(commits[0].title, "Main subject");
+});
+
+test("main hardware dispatches are attributed only to matching release PR statuses", async () => {
+  const { hardwareTests } = await import("./build.mjs");
+  const release = { branch: "release/run-23", sha: "d".repeat(40), pr: 7 };
+  const attempts = [
+    {
+      id: 100,
+      attempt: 1,
+      branch: "main",
+      sha: run.head_sha,
+      state: "success",
+    },
+    { id: 101, attempt: 1 },
+  ];
+  const status = {
+    context: "dya/hardware",
+    creator: { login: "github-actions[bot]" },
+    state: "failure",
+    description: "PR#7 100-1 focused",
+    target_url: "https://github.com/cormoran/dya-studio/actions/runs/678",
+  };
+  const tests = hardwareTests(
+    attempts,
+    new Map([[release.branch, release]]),
+    (endpoint) => {
+      assert(endpoint.startsWith("commits/" + release.sha + "/statuses"));
+      return [status, { ...status, description: "PR#8 101-1 focused" }];
+    },
+  );
+  assert.deepEqual(tests, [
+    { ...attempts[0], ...release, state: "failure", url: status.target_url },
+  ]);
 });
