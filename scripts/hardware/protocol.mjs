@@ -29,9 +29,14 @@ export function releaseRun(pr) {
 
 export function checkCandidate(pr, run, commit) {
   assert.equal(String(run.id), releaseRun(pr));
-  assert.equal(run.event, "workflow_dispatch");
   assert.equal(run.actor?.id, pr.base.repo.owner.id);
   assert.equal(run.triggering_actor?.id, pr.base.repo.owner.id);
+  checkReleaseSource(pr, run, commit);
+}
+
+export function checkReleaseSource(pr, run, commit) {
+  assert.equal(pr.head.ref, "release/run-" + run.id);
+  assert.equal(run.event, "workflow_dispatch");
   assert.equal(run.path, ".github/workflows/release.yml");
   assert.equal(run.head_branch, "main");
   assert(shaPattern.test(run.head_sha));

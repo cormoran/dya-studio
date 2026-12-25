@@ -61,7 +61,7 @@ export function candidate(pr) {
   const run = api("actions/runs/" + releaseRun(pr));
   const commit = api("commits/" + pr.head.sha);
   checkCandidate(pr, run, commit);
-  return { base: run.head_sha, tree: commit.commit.tree.sha };
+  return { base: run.head_sha };
 }
 export function releaseProfile(base) {
   let last;

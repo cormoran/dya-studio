@@ -32,11 +32,6 @@ if (ping) {
   const release = profile === "release";
   if (release) {
     const { base } = candidate(pr);
-    assert.equal(
-      api("commits/main").sha,
-      base,
-      "Release must be prepared on current main",
-    );
     profile = releaseProfile(base);
   }
   payload = {

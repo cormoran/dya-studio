@@ -22,14 +22,20 @@ manually (`workflow_dispatch`). It:
    `src/i18n/releaseNotes.json`: the `upcoming` section becomes that version
    (dated today) and a fresh empty `upcoming` is prepended.
 2. Pushes the change to a temporary `release/run-<workflow run id>` branch
-   and opens a pull request to `main`.
+   and opens a pull request to `main`. The release source is the main SHA at
+   dispatch plus this single notes promotion. Other PRs can merge into main
+   while checks run. They belong to the next release. Do not update, rebase
+   or add commits to the release branch. If it conflicts, close the PR and
+   start again after reconciling the notes.
 3. Review the promoted notes and wait for the required checks. When hardware
    verification is enabled, follow the checklist below before merging. Until
    enabled, the preparation workflow opens a draft and a maintainer marks it
    ready for review to start the normal pull request build.
 4. On merge, `verify-publication` checks the same-repository release PR,
-   merge SHA and applicable hardware gate. `stage-release` sends static assets,
-   Japanese notes, PR number, version and commit to the independently managed
+   original dispatch, notes-only commit and applicable hardware gate.
+   `stage-release` builds the release PR head, excluding later main changes.
+   It sends static assets, Japanese notes, PR number, version and commit
+   to the independently managed
    Cloudflare release service. It returns an undeployed version and a review
    link. Actions posts the link on the release PR and exits. If the comment
    fails, use the stage summary. The link does not grant access.
@@ -44,8 +50,8 @@ manually (`workflow_dispatch`). It:
    release](../.github/workflows/release-finalize.yml) on main with the
    candidate UUID. This job independently queries the service for the
    approved live version and matches the merged release PR before tagging
-   its merge commit, creating the release with its release-notes link,
-   dispatching desktop builds and cleaning up the release branch.
+   the same PR head used for the web build. It creates the GitHub Release,
+   dispatches desktop builds from that tag and cleans up the release branch.
 
 Before merge, rerun the original preparation to reuse the temporary branch.
 Resolve one release at a time because numbering uses tags. Cancelling Actions
@@ -104,9 +110,8 @@ Wait for the web build, Renode E2E checks, demo verification, and a successful
 hardware result with restoration. The workflow submits an approval for the
 tested PR commit after the required jobs pass. A maintainer reviews and merges
 the PR. Publication independently checks the approval, the latest hardware
-result, CI, and the merged tree. Leave the original base and PR head unchanged.
-If `main` advances before the merge, prepare and test a fresh release candidate
-from the new base.
+result and CI for that exact head. Later main changes do not invalidate
+the result because the merge commit is never built for publication.
 
 ## Prepare release notes once before a release
 

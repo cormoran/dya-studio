@@ -64,7 +64,7 @@ if (publish) {
   }
 }
 
-const { base, tree } = candidate(pr);
+candidate(pr);
 const status = current(pr);
 const { request, profile } = readHardwareStatus(
   status,
@@ -88,19 +88,11 @@ const hasApproval = () =>
         review.body === marker,
     );
 if (publish) {
-  const merged = api("commits/" + pr.merge_commit_sha);
-  assert.equal(
-    merged.commit.tree.sha,
-    tree,
-    "Merged tree differs from tested candidate",
-  );
-  assert.equal(merged.parents[0].sha, base, "Release base changed");
   assert(verificationPassed(pr), "Required verification did not pass");
   assert(hasApproval(), "No matching approval");
   summary(marker);
 } else {
   if (!followUp) assert.equal(input.request, request);
-  assert.equal(api("commits/main").sha, base, "Release base changed");
   if (!verificationPassed(pr)) {
     summary("Waiting for all required checks to pass on this revision.");
     process.exit(0);
