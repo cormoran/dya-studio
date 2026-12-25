@@ -157,9 +157,14 @@ test("the successful preparation must belong to this attempt on first-parent mai
 });
 
 test("release CI checks out the head for Web, Demo, Renode and overlays", () => {
+  const demo = readFileSync(".github/workflows/demo-verification.yml", "utf8");
+  assert.match(
+    demo,
+    /fetch-depth: 2[\s\S]*if: github\.event_name == 'pull_request' && startsWith\(github.head_ref, 'release\/run-'\)[\s\S]*git rev-parse HEAD\^2[\s\S]*git switch --detach HEAD\^2/,
+  );
   for (const [workflow, count] of [
     ["test", 1],
-    ["demo-verification", 1],
+
     ["renode-webserial-e2e", 2],
   ]) {
     const yaml = readFileSync(`.github/workflows/${workflow}.yml`, "utf8");
