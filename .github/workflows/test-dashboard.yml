@@ -56,6 +56,12 @@ jobs:
         run: node dashboard/build.mjs dashboard-worker/dist
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Bind the private test evidence bucket
+        env:
+          BUCKET: ${{ secrets.TEST_EVIDENCE_BUCKET }}
+        run: |
+          [[ "$BUCKET" =~ ^[a-z0-9-]{3,63}$ ]]
+          printf '\n[[r2_buckets]]\nbinding = "EVIDENCE"\nbucket_name = "%s"\n' "$BUCKET" >> dashboard-worker/wrangler.toml
       - name: Publish current results
         id: deploy
         uses: cloudflare/wrangler-action@v3

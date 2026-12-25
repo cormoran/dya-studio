@@ -32,13 +32,13 @@ jobs:
             e2e/renode/playwright.demo.config.ts e2e/renode/timeline.ts
       - working-directory: e2e/renode
         run: npx playwright test --config playwright.demo.config.ts
-        env:
-          RECORD_ALL: ${{ (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dya-studio-release[bot]') && '1' || '0' }}
-      # Only synthetic Demo recordings. Never include hardware traces or logs.
+      # Summary and readable steps only.
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: demo-timeline-${{ github.run_attempt }}
-          path: e2e/renode/playwright-report/timeline
+          path: |
+            e2e/renode/playwright-report/timeline/summary.json
+            e2e/renode/playwright-report/timeline/index.html
           retention-days: 7
           if-no-files-found: error

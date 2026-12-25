@@ -215,6 +215,7 @@ h3 {
   gap: 12px;
 }
 .card,
+#movies,
 .record,
 .empty,
 .tablewrap {
@@ -297,28 +298,55 @@ h3 {
 .record > summary .badge {
   margin-left: 12px;
 }
-.split {
-  padding: 0 18px 18px;
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(230px, 1fr);
-  gap: 16px;
+#movies {
+  padding: clamp(12px, 2vw, 20px);
 }
-.screen {
-  align-self: start;
+#movies select,
+.movie-options button {
+  background: var(--color-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-width: 100%;
+  cursor: pointer;
+}
+#movies select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.movie-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.movie-options button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+  background: var(--hover);
+  font-weight: 700;
+}
+.movie-options button:disabled {
+  cursor: default;
+  color: var(--muted);
+  background: transparent;
+}
+.movie-player video {
+  width: 100%;
+  max-height: 68vh;
   background: #101217;
   border-radius: 8px;
-  overflow: hidden;
-  min-width: 0;
-}
-video {
-  width: 100%;
   display: block;
-  max-height: 60vh;
+  margin-bottom: 9px;
 }
-.screen .unavailable {
-  padding: 24px;
-  margin: 0;
-  color: #e2e8f0;
+.movie-player small {
+  color: var(--muted);
+}
+.record .steps {
+  padding: 0 18px 14px;
 }
 .steps {
   list-style: none;
@@ -328,7 +356,6 @@ video {
 .steps li + li {
   border-top: 1px solid var(--line);
 }
-.steps button,
 .step {
   font: inherit;
   font-size: 13px;
@@ -340,13 +367,6 @@ video {
   display: block;
   width: 100%;
   overflow-wrap: anywhere;
-}
-.steps button {
-  cursor: pointer;
-}
-.steps button:hover,
-.steps button:focus-visible {
-  background: var(--hover);
 }
 .steps time {
   font:
@@ -399,9 +419,6 @@ summary:focus-visible {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .split {
-    grid-template-columns: 1fr;
-  }
 }
 @media (max-width: 580px) {
   .shell {
@@ -433,9 +450,6 @@ summary:focus-visible {
   td code {
     font-size: 10px;
     overflow-wrap: anywhere;
-  }
-  .split {
-    padding: 0 10px 12px;
   }
   .record > summary {
     padding: 12px;

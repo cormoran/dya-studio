@@ -86,6 +86,8 @@ Release publication accepts results for seven days after recording.
 
 ## Repository setup
 
+Follow the [recording and Luna handoff checklist](HARDWARE_EVIDENCE.md) for every hardware scenario.
+
 Restrict the protected `hardware-test` and `release-app` environments to
 `main`. Configure the hardware webhook URL and signing secret in the
 `hardware-test` environment. Dispatch the `ping` profile to verify webhook
