@@ -99,6 +99,7 @@ jobs:
         if: steps.platform.outputs.supported
         with:
           node-version: 24
+          cache: npm
       - if: steps.platform.outputs.supported
         run: bash e2e/renode/npm-ci.sh && npm run build
         env:

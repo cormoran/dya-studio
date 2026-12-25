@@ -116,6 +116,7 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
+          cache: npm
       - run: bash e2e/renode/npm-ci.sh && npm run build
         env:
           VITE_BASE: /

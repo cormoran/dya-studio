@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
+          cache: npm
       - run: node --test scripts/hardware/*.test.mjs dashboard/*.test.mjs dashboard-worker/*.test.mjs
       - run: npm ci && npm run build
         env:

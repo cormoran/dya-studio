@@ -242,7 +242,7 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           west init -l . --mf ${{ matrix.dut.manifest }}
-          west update --narrow
+          west update --narrow --fetch-opt=--depth=1
           west zephyr-export
       # Config and imported west manifests track branches. Resolve them on
       # every run, then reuse only the final images for an exact match.
@@ -253,14 +253,22 @@ jobs:
           IMAGE: ${{ needs.matrix.outputs.image }}
           BUILD: ${{ matrix.dut.build }}
           PERIPHERAL_BUILD: ${{ matrix.dut.peripheral_build }}
-          OVERLAYS: ${{ hashFiles('_overlay-src/e2e/renode/firmware/*.keymap', '_overlay-src/e2e/renode/firmware/*.overlay', '_overlay-src/e2e/renode/firmware/*.conf') }}
+          KEYMAP: ${{ matrix.dut.keymap_overlay }}
         run: |
           {
             git rev-parse HEAD
-            west manifest --freeze
-            printf '%s\n' "$IMAGE" "$BUILD" "$PERIPHERAL_BUILD" "$OVERLAYS"
+            # west update leaves disabled groups (e.g. babblesim) uncloned.
+            west manifest --freeze --active-only
+            printf '%s\n' "$IMAGE" "$BUILD" "$PERIPHERAL_BUILD"
+            if [[ -n "$KEYMAP" ]]; then
+              sha256sum "_overlay-src/$KEYMAP"
+            fi
+            if [[ "$BUILD" == *_overlay-src* ]]; then
+              sha256sum _overlay-src/e2e/renode/firmware/dya2_nonsplit.{overlay,conf}
+            fi
           } > /tmp/dut-inputs
-          echo "digest=$(sha256sum /tmp/dut-inputs | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          digest=$(sha256sum /tmp/dut-inputs)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Cache verified DUT images
         id: firmware
         uses: actions/cache@v6.1.0
@@ -305,6 +313,7 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
+          cache: npm
       - name: Install app dependencies (retry transient network failures once)
         run: bash e2e/renode/npm-ci.sh
       - run: npm run build
