@@ -30,12 +30,15 @@ const names = {
 };
 const kinds = {
   demo: ["Demo", "擬似デバイスの UI 操作"],
-  compatibility: ["機種別互換性", "中央側 firmware の巡回検証"],
+  compatibility: [
+    "ZMK標準設定でのキー編集",
+    "キー配列を読み取り、変更の保存・再読込・復元を確認",
+  ],
   renode: ["Renode E2E", "WebSerial とエミュレーター"],
   ci: ["Web UI CI", "lint・ユニットテスト・ビルド"],
   author: [
-    "作者版 firmware",
-    "固定した作者設定のビルド・対応機種の Renode 検証",
+    "メーカー・作者の公開設定",
+    "公開設定からファームウェアをビルドし、対応機種は動作も確認",
   ],
   hardware: ["実機テスト", "リリース PR の実機判定"],
 };
@@ -88,6 +91,56 @@ function source(run) {
   n.append(link, el("code", stage + " @ " + run.sha.slice(0, 8)));
   return n;
 }
+const modelNames = {
+  corne: "Corne",
+  lily58: "Lily58",
+  sofle: "Sofle",
+  cradio: "Cradio / Sweep",
+  mona2: "moNa2 v2",
+  "dya-dash": "DYA Dash",
+  kyria: "Kyria",
+};
+function execution(key, run) {
+  const target = {
+    demo: "擬似デバイス",
+    ci: "Web UI",
+    renode: "Renode",
+    compatibility: "Renode",
+    hardware: "実機",
+    author:
+      run?.target === "renode"
+        ? "Renode"
+        : run?.target === "build"
+          ? "ビルドのみ"
+          : "判定不明",
+  }[key];
+  let place = "Actions runner";
+  if (key === "hardware") {
+    if (!run) place = "";
+    else if (run.localUser) place = "ローカル · @" + run.localUser;
+    else if (run.state === "pending") place = "実行待ち";
+    else if (run.state === "error") place = "実行場所不明";
+    else place = "ローカル · 実行者不明";
+  }
+  const info = el("span", undefined, "execution");
+  info.append(
+    el(
+      "span",
+      target,
+      "method " +
+        (key === "hardware"
+          ? "device"
+          : target === "Renode"
+            ? "emulator"
+            : "other"),
+    ),
+    el("span", place, "place"),
+  );
+  return info;
+}
+function modelLabel(run) {
+  return run?.models?.map((model) => modelNames[model]).join(" / ");
+}
 function renderCommits(commits, rows) {
   const expand = $("expand");
   $("revisions").hidden = false;
@@ -124,7 +177,9 @@ function renderCommits(commits, rows) {
         result.className,
       );
       test.href = latest.url ?? attemptUrl(latest);
-      tests.append(test);
+      const item = el("div", undefined, "test-item");
+      item.append(test, execution(key, latest));
+      tests.append(item);
     }
     if (!matching.length) tests.append(el("small", "実行記録なし"));
     td.append(tests);
@@ -170,10 +225,16 @@ function renderTimeline(rows) {
         }
         const target = el("td");
         target.append(source(run));
+        const categoryName = el("th", label(run.key));
+        categoryName.scope = "row";
+        if (modelLabel(run)) categoryName.append(el("small", modelLabel(run)));
+        const environment = el("td");
+        environment.append(execution(run.key, run));
         row.append(
           el("td", date(run.at)),
-          el("th", label(run.key)),
+          categoryName,
           result,
+          environment,
           target,
         );
         return row;
@@ -188,8 +249,10 @@ function renderRuns(data) {
   for (const [key, [title, scope]] of Object.entries(kinds)) {
     const run = data.runs[key],
       card = el("article", undefined, "card");
-    card.append(el("h3", title), el("small", scope));
-    card.append(badge(run?.state));
+    const heading = el("div", undefined, "card-heading");
+    heading.append(el("h3", title), badge(run?.state));
+    card.append(heading, execution(key, run), el("small", scope));
+    if (modelLabel(run)) card.append(el("strong", modelLabel(run), "models"));
     if (run?.url) {
       const verdict = el("a", "実機判定を開く");
       verdict.href = run.url;
@@ -208,7 +271,8 @@ function renderRuns(data) {
           );
       }
     }
-    if (run) card.append(el("small", date(run.at) + " JST"), source(run));
+    if (run)
+      card.append(el("small", date(run.at) + " JST", "updated"), source(run));
     $("runs").append(card);
   }
 }
@@ -293,12 +357,8 @@ function renderDemo(demo) {
     );
 }
 function renderHistory(data) {
-  for (const [id, name] of Object.entries({
-    corne: "Corne",
-    lily58: "Lily58",
-    sofle: "Sofle",
-    cradio: "Cradio / Sweep",
-  })) {
+  for (const id of ["corne", "lily58", "sofle", "cradio"]) {
+    const name = modelNames[id];
     const { last, passed } = data.history[id],
       tr = el("tr"),
       th = el("th", name);
@@ -332,13 +392,8 @@ function renderHistory(data) {
     $("models").append(tr);
   }
   const profiles = $("author-models");
-  for (const [model, name] of Object.entries({
-    corne: "Corne",
-    lily58: "Lily58",
-    mona2: "moNa2 v2",
-    "dya-dash": "DYA Dash",
-    kyria: "Kyria",
-  })) {
+  for (const model of ["corne", "lily58", "mona2", "dya-dash", "kyria"]) {
+    const name = modelNames[model];
     const record = data.authorHistory?.[model];
     const row = el("tr"),
       th = el("th", name),

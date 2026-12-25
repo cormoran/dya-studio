@@ -157,6 +157,29 @@ export function latestHardwareStatus(statuses) {
   );
 }
 
+const login = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
+export function localLogin(value) {
+  const user = value.replace(/^@/, "");
+  assert(
+    login.test(user) && !user.includes("--"),
+    "Expected a public GitHub login",
+  );
+  return user;
+}
+
+// Only recorded results may carry attribution. Never strip a suffix from a pending request.
+export function resultLocation(description, state) {
+  if (
+    typeof description === "string" &&
+    ["success", "failure", "error"].includes(state)
+  ) {
+    const [base, user, ...rest] = description.split(" local:@");
+    if (!rest.length && user && login.test(user) && !user.includes("--"))
+      return { description: base, localUser: user };
+  }
+  return { description };
+}
+
 export function readHardwareStatus(
   status,
   pr,
@@ -170,7 +193,7 @@ export function readHardwareStatus(
   );
   assert.equal(status.state, state, "Unexpected hardware status");
   const match = /^PR#([1-9]\d*) (\d+-\d+) (quick|standard|full|focused)$/.exec(
-    status.description,
+    resultLocation(status.description, state).description,
   );
   assert(
     match && match[1] === String(pr.number) && requestPattern.test(match[2]),

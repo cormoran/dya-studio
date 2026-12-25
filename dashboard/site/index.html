@@ -2,23 +2,58 @@
 <html lang="ja">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="light" />
+  <script src="./theme.js"></script>
   <title>テストダッシュボード · DYA Studio</title>
   <link rel="stylesheet" href="./style.css" />
   <header>
     <div class="shell top">
-      <strong class="brand"
-        ><span aria-hidden="true">D</span> DYA Studio</strong
+      <a class="brand" href="./" aria-label="DYA Studio"
+        ><span>DYA</span><small>STUDIO</small></a
       >
       <nav aria-label="ページ内">
         <a href="#overview">概要</a><a href="#demo">Demo</a
         ><a href="#compatibility">互換性</a><a href="#coverage">仕様</a>
       </nav>
+      <label class="palette">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          width="21"
+          height="21"
+        >
+          <path
+            d="M12 3a9 9 0 1 0 0 18c2 0 2.7-1.3 1.6-3.1S14 15 16 15h1a4 4 0 0 0 4-4c0-4.5-4-8-9-8Z"
+          />
+          <circle cx="7.5" cy="13" r=".8" />
+          <circle cx="9" cy="8.5" r=".8" />
+          <circle cx="14" cy="7.5" r=".8" />
+          <circle cx="17" cy="11" r=".8" />
+        </svg>
+        <select id="theme" aria-label="テーマ"></select>
+      </label>
     </div>
   </header>
   <main class="shell">
     <section id="overview">
-      <h1>テストダッシュボード</h1>
+      <h1>
+        <span class="title-icon"
+          ><svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 4h18v16H3zM3 9h18M7 14l2 2 4-4M16 14h2" /></svg></span
+        >テストダッシュボード
+      </h1>
       <nav class="views" aria-label="結果の一覧">
         <a href="./" aria-current="page">カテゴリ別の最新結果</a>
         <a href="./history.html">テスト履歴</a>
@@ -33,9 +68,10 @@
     </section>
     <section id="compatibility">
       <h2>キーボード互換性</h2>
+      <h3>ZMK標準設定でのキー編集</h3>
       <p>
-        Renode 上の nice!nano
-        中央側での検証結果です。実機での動作確認は別途必要です。
+        Actions runner 上の Renode で、ZMK
+        公式の機種別設定を使って左側のキーボードを動かします。キーの変更、保存、再読込、元の設定への復元を確認します。実機での確認は別途必要です。
       </p>
       <div class="tablewrap">
         <table>
@@ -51,8 +87,12 @@
         </table>
       </div>
       <p id="compat-source"></p>
-      <h3>作者設定の firmware</h3>
-      <p>直近10件の完了した実行から、機種と検証範囲ごとの成功を表示します。</p>
+      <h3>メーカー・作者の公開設定</h3>
+      <p>
+        メーカーやキーボード作者が公開した設定を使い、Actions runner
+        上でビルドします。直近10件の完了分から、機種ごとにビルドのみか、Renode
+        でどこまで動作を確認したかを示します。
+      </p>
       <div class="tablewrap">
         <table>
           <thead>

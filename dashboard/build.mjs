@@ -1,3 +1,4 @@
+import { resultLocation } from "../scripts/hardware/protocol.mjs";
 import { buildCoverage } from "./coverage.mjs";
 import { execFileSync } from "node:child_process";
 import {
@@ -5,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -296,6 +298,43 @@ export function entries(data) {
   });
 }
 const authorProfiles = ["corne", "lily58", "mona2", "dya-dash", "kyria"];
+export function keyboardScope(key, jobs) {
+  if (key === "compatibility") {
+    return {
+      models: models.filter((model) =>
+        jobs.some((job) => job.name === "Renode / " + model),
+      ),
+    };
+  }
+  const steps = jobs.flatMap((job) => job.steps ?? []);
+  const ran = (step) =>
+    step.status === "in_progress" ||
+    ["success", "failure", "timed_out"].includes(step.conclusion) ||
+    (step.conclusion === "cancelled" &&
+      Date.parse(step.completed_at) > Date.parse(step.started_at));
+  const renode = steps.filter(
+    (step) => step.name === "Run author firmware in Renode",
+  );
+  const build = steps.some(
+    (step) =>
+      step.name === "Build from pinned author configuration" && ran(step),
+  );
+  const target = renode.some(ran)
+    ? "renode"
+    : build && renode.every((step) => step.conclusion === "skipped")
+      ? "build"
+      : "unknown";
+  return {
+    target,
+    models: authorProfiles.filter((model) =>
+      jobs.some(
+        (job) =>
+          job.name === "firmware (" + model + ")" ||
+          job.name === "renode (" + model + ")",
+      ),
+    ),
+  };
+}
 export function collectAuthorJobs(result, run, jobs) {
   for (const model of authorProfiles) {
     const emulator = ["corne", "lily58", "kyria", "mona2"].includes(model);
@@ -340,7 +379,8 @@ export function hardwareStatus(receipt, run, statuses) {
       s.description.startsWith(prefix) &&
       profiles.some(
         (profile) =>
-          s.description === prefix + profile ||
+          resultLocation(s.description, s.state).description ===
+            prefix + profile ||
           (s.state === "error" &&
             s.description === prefix + profile + " delivery failed"),
       ) &&
@@ -349,8 +389,10 @@ export function hardwareStatus(receipt, run, statuses) {
         s.target_url,
       ),
   );
+  const { localUser } = resultLocation(row?.description, row?.state);
   const at = row?.updated_at ?? row?.created_at;
   return {
+    ...(localUser ? { localUser } : {}),
     ...(validTime(at) ? { at } : {}),
     kind: "test",
     pr: receipt.pr,
@@ -379,6 +421,7 @@ export function hardwareTests(attempts, releases, request = api) {
           pr: release.pr,
           branch: release.branch,
           sha: release.sha,
+          ...(status.localUser ? { localUser: status.localUser } : {}),
           at: status.at ?? run.at,
           state: status.state,
           url: status.url,
@@ -471,6 +514,28 @@ export function renodeResults(jobs) {
   return results;
 }
 
+// Share Studio's palette without pulling the app bundle or remote font imports into the Worker.
+export function buildSite(out) {
+  const src = join(import.meta.dirname, "../src");
+  const site = join(import.meta.dirname, "site");
+  cpSync(site, out, { recursive: true });
+  cpSync(join(src, "assets/dya.svg"), join(out, "dya.svg"));
+  const palettes = ["index.css", "themes/pop.css", "themes/neutral.css"].map(
+    (file) => {
+      const css = readFileSync(join(src, file), "utf8");
+      const blocks = css.match(
+        /:root(?:\.(?:light|pop|neutral))?\s*\{[^{}]*\}/g,
+      );
+      assert(blocks?.length, "Missing Studio theme in " + file);
+      return blocks.join("\n");
+    },
+  );
+  writeFileSync(
+    join(out, "style.css"),
+    [...palettes, readFileSync(join(site, "style.css"), "utf8")].join("\n"),
+  );
+}
+
 export function build(out, env = process.env) {
   mkdirSync(out, { recursive: true });
   assert.equal(readdirSync(out).length, 0, "Output directory must be empty");
@@ -514,23 +579,31 @@ export function build(out, env = process.env) {
           ).jobs,
         );
       }
-      if (key === "author") {
-        for (const run of runs
-          .filter((r) => r.status === "completed")
-          .slice(0, 10)) {
-          const jobs = api(
-            "actions/runs/" +
-              run.id +
-              "/attempts/" +
-              run.run_attempt +
-              "/jobs?per_page=100",
-          ).jobs;
-          collectAuthorJobs(data.authorHistory, run, jobs);
-          if (Object.keys(data.authorHistory).length === authorProfiles.length)
-            break;
-        }
-      }
       data.runs[key] = publicRun(runs[0]);
+      if (key === "author" || key === "compatibility") {
+        const recent = new Map(
+          runs
+            .filter((r) => r.status === "completed")
+            .slice(0, 10)
+            .map((r) => [r.id, r]),
+        );
+        for (const attempt of attempts) {
+          let jobs;
+          try {
+            jobs = api(
+              `actions/runs/${attempt.id}/attempts/${attempt.attempt}/jobs?per_page=100`,
+            ).jobs;
+          } catch (error) {
+            if (!/HTTP 404/.test(String(error.stderr))) throw error;
+            jobs = [];
+          }
+          Object.assign(attempt, keyboardScope(key, jobs));
+          const run = recent.get(attempt.id);
+          if (key === "author" && run?.run_attempt === attempt.attempt)
+            collectAuthorJobs(data.authorHistory, run, jobs);
+        }
+        data.runs[key] = attempts[0] ?? null;
+      }
       if (!["demo", "compatibility"].includes(key)) continue;
       for (const run of runs
         .filter((r) => r.head_branch === "main" && r.status === "completed")
@@ -573,7 +646,7 @@ export function build(out, env = process.env) {
       }) + "\n",
     );
     data.coverage = buildCoverage(data.demo);
-    cpSync(join(import.meta.dirname, "site"), out, { recursive: true });
+    buildSite(out);
     writeFileSync(join(out, "data.json"), JSON.stringify(data) + "\n");
   } finally {
     rmSync(tmp, { recursive: true, force: true });

@@ -68,6 +68,16 @@ Use `failure` for a failed check and `error` when testing could not complete.
 A request can accept a result for eight hours. An hourly job marks overdue requests on current open PR heads as errors. Request a new run for a changed
 revision, missed deadline, or failed delivery.
 
+When a test ran locally, set the optional `local_user` input to the public
+GitHub login of the person whose local environment ran the test, for example
+`-f local_user=octocat`. Obtain their permission to publish this name. Never
+enter hostnames or OS account names. Leave it empty for unknown owners,
+unexecuted checks and `verify`. The workflow validates the public account
+before recording the result. Correct invalid input and retry while the
+request is pending. The commit status includes the optional suffix
+` local:@octocat`. This attribution is operator-reported and appears on the
+dashboard for eligible release PRs. The dispatcher is not used as a fallback.
+
 For a release, automated approval waits for a current success and the
 required web build, Renode, and demo jobs on the same revision. Successful
 CI completion can re-evaluate that gate. The owner can also select `verify`

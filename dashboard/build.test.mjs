@@ -388,3 +388,142 @@ test("an older run with the most recent retry ranks first", async () => {
     retry,
   );
 });
+
+test("keyboard scopes use known models and distinguish actual Renode steps from build-only", async () => {
+  const { keyboardScope } = await import("./build.mjs");
+  const build = {
+    name: "firmware (dya-dash)",
+    steps: [
+      { name: "Build from pinned author configuration", conclusion: "success" },
+    ],
+  };
+  const skipped = {
+    name: "renode (dya-dash)",
+    steps: [{ name: "Run author firmware in Renode", conclusion: "skipped" }],
+  };
+  assert.deepEqual(keyboardScope("author", [build, skipped]), {
+    models: ["dya-dash"],
+    target: "build",
+  });
+  assert.deepEqual(
+    keyboardScope("author", [
+      {
+        name: "renode (corne)",
+        steps: [
+          { name: "Run author firmware in Renode", conclusion: "failure" },
+        ],
+      },
+    ]),
+    { models: ["corne"], target: "renode" },
+  );
+  assert.deepEqual(keyboardScope("author", []), {
+    models: [],
+    target: "unknown",
+  });
+  assert.deepEqual(
+    keyboardScope("compatibility", [
+      { name: "Renode / cradio" },
+      { name: "Renode / private" },
+    ]),
+    { models: ["cradio"] },
+  );
+});
+
+test("local attribution follows the exact recorded hardware result, never its dispatcher", async () => {
+  const { hardwareTests } = await import("./build.mjs");
+  const release = { branch: "release/run-123", pr: 7, sha: run.head_sha };
+  const status = {
+    context: "dya/hardware",
+    creator: { login: "github-actions[bot]" },
+    state: "success",
+    description: "PR#7 100-1 full local:@test-user",
+    target_url: "https://github.com/cormoran/dya-studio/actions/runs/123",
+  };
+  const results = (patch) =>
+    hardwareTests(
+      [{ id: 100, attempt: 1, actor: "other" }],
+      new Map([[release.branch, release]]),
+      () => [{ ...status, ...patch }],
+    );
+  assert.equal(results({})[0].localUser, "test-user");
+  assert.equal(
+    results({ description: "PR#7 100-1 full" })[0].localUser,
+    undefined,
+  );
+  assert.equal(results({ state: "pending" }).length, 0);
+  assert.equal(
+    results({ description: "PR#7 100-1 full local:@not.a.host" }).length,
+    0,
+  );
+});
+
+test("site bundles the four Studio palettes and logo without external styles", async (t) => {
+  const { buildSite } = await import("./build.mjs");
+  const { mkdtempSync, readFileSync, rmSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const out = mkdtempSync(join(tmpdir(), "dashboard-site-"));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  buildSite(out);
+  const read = (name) => readFileSync(join(out, name), "utf8");
+  const css = read("style.css");
+  assert(!css.includes("@import"));
+  for (const selector of [
+    ":root",
+    ":root.light",
+    ":root.pop",
+    ":root.neutral",
+  ]) {
+    const block = css.split(selector + " {")[1].split("}")[0];
+    for (const token of [
+      "--color-bg:",
+      "--color-text:",
+      "--color-electric:",
+      "--glass-bg:",
+    ])
+      assert(block.includes(token));
+  }
+  assert.equal(
+    read("dya.svg"),
+    readFileSync(new URL("../src/assets/dya.svg", import.meta.url), "utf8"),
+  );
+  for (const page of ["index.html", "history.html"]) {
+    assert(read(page).includes('id="theme"'));
+    assert(read(page).includes('src="./theme.js"'));
+  }
+});
+
+test("interrupted Renode work is never reported as build-only", async () => {
+  const { keyboardScope } = await import("./build.mjs");
+  const target = (timing) =>
+    keyboardScope("author", [
+      {
+        name: "firmware (corne)",
+        steps: [
+          {
+            name: "Build from pinned author configuration",
+            conclusion: "success",
+          },
+        ],
+      },
+      {
+        name: "renode (corne)",
+        steps: [
+          {
+            name: "Run author firmware in Renode",
+            status: "completed",
+            conclusion: "cancelled",
+            ...timing,
+          },
+        ],
+      },
+    ]).target;
+  const started_at = "2026-12-25T01:00:00Z";
+  assert.equal(
+    target({ started_at, completed_at: "2026-12-25T01:09:00Z" }),
+    "renode",
+  );
+  assert.equal(target({ started_at, completed_at: started_at }), "unknown");
+  assert.equal(target({}), "unknown");
+  assert.equal(target({ status: "queued", conclusion: null }), "unknown");
+});

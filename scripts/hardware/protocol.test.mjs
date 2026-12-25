@@ -342,3 +342,41 @@ test("release check workflows must run the required jobs on the exact PR revisio
     );
   }
 });
+
+test("optional public login is accepted only for recorded results and preserves the release checks", async () => {
+  const { localLogin } = await import("./protocol.mjs");
+  assert.equal(localLogin("@test-user"), "test-user");
+  for (const value of [
+    "",
+    "a--b",
+    "-user",
+    "host.local",
+    "a/b",
+    "foo bar",
+    "x".repeat(40),
+  ])
+    assert.throws(() => localLogin(value));
+  const now = Date.now();
+  const status = {
+    context,
+    state: "success",
+    creator: { login: actionsBot },
+    description: "PR#20 123-1 standard local:@test-user",
+    created_at: new Date(now).toISOString(),
+  };
+  assert.deepEqual(readHardwareStatus(status, pr, "success", 60000, now), {
+    request: "123-1",
+    profile: "standard",
+  });
+  assert.throws(() =>
+    validatePending({ ...status, state: "pending" }, pr, "123-1", now),
+  );
+  for (const description of [
+    "PR#21 123-1 standard local:@test-user",
+    "PR#20 123-1 standard local:@a local:@b",
+    "PR#20 123-1 standard local:@host.local",
+  ])
+    assert.throws(() =>
+      readHardwareStatus({ ...status, description }, pr, "success", 60000, now),
+    );
+});
