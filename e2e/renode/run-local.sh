@@ -49,6 +49,7 @@ else
   default_ready_timeout=180
 fi
 RPC_PORT=""
+# Exit 75 distinguishes startup exhaustion from a failed browser assertion.
 renode_ready=0
 for attempt in 1 2; do
   python3 renode_serve.py "$ELF" > renode_serve.out 2> renode_serve.err &
@@ -76,14 +77,14 @@ for attempt in 1 2; do
   cat renode_serve.err >&2
   if kill -0 "$renode_pid" 2>/dev/null; then
     echo "!! Renode never reported both RPC_PORT and RENODE_READY" >&2
-    exit 1
+    exit 75
   fi
   wait "$renode_pid" || true
   # The boot helpers stop their Renode session on failure. Retry only an early
   # service exit, before a bridge/browser connection or any device edit exists.
   echo "!! Renode service exited before it became ready (attempt $attempt)" >&2
 done
-[ "$renode_ready" = 1 ] || exit 1
+[ "$renode_ready" = 1 ] || exit 75
 echo ">>> Renode Studio USB CDC relayed on TCP :$RPC_PORT"
 
 echo ">>> [2/3] starting WS bridge on $WS_URL"
