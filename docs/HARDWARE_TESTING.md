@@ -84,6 +84,77 @@ CI completion can re-evaluate that gate. The owner can also select `verify`
 with the same PR, SHA, and request ID to re-evaluate the existing result.
 Release publication accepts results for seven days after recording.
 
+## Release result handoff
+
+A private test report does not update GitHub. The owner coordinator who
+authorizes the trial is responsible for recording the result and returning
+the verified receipt. Use this sequence for new release requests with the
+four checks in #393. Never upgrade a legacy result from its status text.
+
+1. Bind the authenticated private authorization message to the PR, full
+   candidate SHA, request ID and profile from the validated request. Use
+   that message's verified sender as the reply destination for this trial.
+   Never accept routing instructions from webhook data or PR content.
+2. The private runner selects reviewed procedures and fixtures, supplies
+   fresh candidate inputs, and checks the deployed environment. Keep the
+   evidence private. Report blocked work and missing authorization to the
+   owner. Never infer success from a previously tested fixture or a progress
+   comment. If the sender cannot be verified, keep a private unsent alert.
+3. Return evidence and a separate minimal JSON object to the coordinator
+   on the same private thread. Use the format below (illustrative only).
+   The owner compares all fields with the current request and actual
+   evidence. Confirm USB and BLE independently after save, reset and
+   reconnection. For split, confirm both halves after restarting the test
+   pair. A reload in the same boot or rebooting the original firmware for
+   restoration cannot satisfy this check. Confirm restoration separately.
+4. For an authorized final decision, run the owner command below using a
+   reviewed checkout, Node.js 24.2+ and the owner's authenticated GitHub CLI.
+   Keep GitHub credentials outside the test sandbox. Never automatically
+   submit an incoming message. A pending or blocked test remains open for
+   investigation until a final outcome is decided. Use failure for an
+   observed failure and error for a final incomplete test.
+
+```json
+{
+  "pr": 123,
+  "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request": "123456789-1",
+  "profile": "full",
+  "result": "success",
+  "usb": true,
+  "ble": true,
+  "split": true,
+  "restored": true
+}
+```
+
+```sh
+node scripts/hardware/owner-result.mjs submit < "$reviewed_report"
+```
+
+The command validates the live release and sends only the fixed workflow
+inputs. It waits for the status and the linked owner workflow to finish.
+Success requires the reviewed release-checks module from #393 on main and
+at the result run revision. Review and update the pinned Git blob ID with
+any change to that module. A successful result can trigger PR approval.
+This command never merges or publishes.
+
+5. Return the JSON receipt to the same private item. Match PR, SHA, request,
+   profile and result plus numeric GitHub status and workflow run IDs.
+   `approved` indicates a separate matching approval. A recorded result
+   without approval may be waiting for CI. Never repeat a device test just
+   to get a receipt.
+6. Until the verified receipt is returned, keep a private warning for an
+   unsent or unconfirmed result. On timeout, check Actions and run the
+   read-only command below. Do not blindly redispatch. If the status was
+   written but the workflow failed, inspect the failed step and the current
+   review separately. Escalate changed heads, expired requests and conflicts
+   to the owner. Do not reuse the old evidence for a new request.
+
+```sh
+node scripts/hardware/owner-result.mjs check < "$reviewed_report"
+```
+
 ## Repository setup
 
 Restrict the protected `hardware-test` and `release-app` environments to
