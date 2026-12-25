@@ -117,3 +117,21 @@ test("BLE persistence requires both fresh readbacks and independent cleanup", ()
     parseReport(title("all success true")),
   );
 });
+
+test("BLE reports link the exact approved fixture and preserve legacy attribution", () => {
+  const legacy = title("all success true");
+  const current = legacy
+    .replace("BLE.v1", "BLE.v2 read")
+    .replace("b7da330", "56f0f28");
+  const revision = "56f0f28eb6e34415c59df8da82c7146ce5a4bfb0";
+  assert.equal(parseReport(current).firmware, revision);
+  assert(summary(parseReport(current)).includes("/commit/" + revision));
+  assert(!summary(parseReport(current)).includes("b7da330"));
+  assert.equal(parseReport(legacy.replace("b7da330", "56f0f28")), null);
+  assert.equal(parseReport(current.replace("56f0f28", "aaaaaaa")), null);
+  assert.equal(parseReport(current.replace("56f0f28", "constructor")), null);
+  assert.equal(
+    parseReport(legacy).firmware,
+    "b7da33006d193a56893911be66174e9d67848243",
+  );
+});

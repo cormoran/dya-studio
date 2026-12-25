@@ -142,7 +142,7 @@ gh workflow run ble-report.yml --ref main \
 ```
 
 Use the full first-parent main SHA and UTC completion time (YYYY-MM-DDTHH:MM:SSZ).
-Use only the verified [BLE fixture](https://github.com/cormoran/zmk-keyboard-dya2/commit/b7da33006d193a56893911be66174e9d67848243).
+Select the tested firmware revision. Use [56f0f28](https://github.com/cormoran/zmk-keyboard-dya2/commit/56f0f28eb6e34415c59df8da82c7146ce5a4bfb0) for the fixture that retains its test identity across resets. Keep [b7da330](https://github.com/cormoran/zmk-keyboard-dya2/commit/b7da33006d193a56893911be66174e9d67848243) for original fixture results.
 Record the last consecutive checkpoint from [the checklist](../dashboard/ble-report.mjs).
 A mock result cannot advance it. Set outcome to `interrupted` for an incomplete
 run, `failure` for a failed assertion or `success` only after the final checkpoint
