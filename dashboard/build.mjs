@@ -306,18 +306,22 @@ export function keyboardScope(key, jobs) {
       ),
     };
   }
-  const ran = (name) =>
-    jobs.some((job) =>
-      job.steps?.some(
-        (step) =>
-          step.name === name &&
-          (step.status === "in_progress" ||
-            ["success", "failure", "timed_out"].includes(step.conclusion)),
-      ),
-    );
-  const target = ran("Run author firmware in Renode")
+  const steps = jobs.flatMap((job) => job.steps ?? []);
+  const ran = (step) =>
+    step.status === "in_progress" ||
+    ["success", "failure", "timed_out"].includes(step.conclusion) ||
+    (step.conclusion === "cancelled" &&
+      Date.parse(step.completed_at) > Date.parse(step.started_at));
+  const renode = steps.filter(
+    (step) => step.name === "Run author firmware in Renode",
+  );
+  const build = steps.some(
+    (step) =>
+      step.name === "Build from pinned author configuration" && ran(step),
+  );
+  const target = renode.some(ran)
     ? "renode"
-    : ran("Build from pinned author configuration")
+    : build && renode.every((step) => step.conclusion === "skipped")
       ? "build"
       : "unknown";
   return {

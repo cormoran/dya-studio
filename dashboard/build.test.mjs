@@ -492,3 +492,38 @@ test("site bundles the four Studio palettes and logo without external styles", a
     assert(read(page).includes('src="./theme.js"'));
   }
 });
+
+test("interrupted Renode work is never reported as build-only", async () => {
+  const { keyboardScope } = await import("./build.mjs");
+  const target = (timing) =>
+    keyboardScope("author", [
+      {
+        name: "firmware (corne)",
+        steps: [
+          {
+            name: "Build from pinned author configuration",
+            conclusion: "success",
+          },
+        ],
+      },
+      {
+        name: "renode (corne)",
+        steps: [
+          {
+            name: "Run author firmware in Renode",
+            status: "completed",
+            conclusion: "cancelled",
+            ...timing,
+          },
+        ],
+      },
+    ]).target;
+  const started_at = "2026-12-25T01:00:00Z";
+  assert.equal(
+    target({ started_at, completed_at: "2026-12-25T01:09:00Z" }),
+    "renode",
+  );
+  assert.equal(target({ started_at, completed_at: started_at }), "unknown");
+  assert.equal(target({}), "unknown");
+  assert.equal(target({ status: "queued", conclusion: null }), "unknown");
+});
