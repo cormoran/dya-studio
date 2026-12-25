@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 45
     container: zmkfirmware/zmk-build-arm:stable
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         with:
           persist-credentials: false
       - name: Build from pinned author configuration
@@ -61,7 +61,7 @@ jobs:
         env:
           MODEL: ${{ matrix.model }}
         run: bash scripts/author-config/build.sh "$MODEL" author-firmware
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: author-firmware-${{ matrix.model }}
           path: author-firmware/
@@ -91,11 +91,11 @@ jobs:
             corne|lily58|kyria|mona2) echo "supported=true" >> "$GITHUB_OUTPUT" ;;
             *) echo 'Renode not run. This profile still needs platform validation.' >> "$GITHUB_STEP_SUMMARY" ;;
           esac
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         if: steps.platform.outputs.supported
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         if: steps.platform.outputs.supported
         with:
           node-version: 24
@@ -103,7 +103,7 @@ jobs:
         run: bash e2e/renode/npm-ci.sh && npm run build
         env:
           VITE_BASE: /
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         if: steps.platform.outputs.supported
         with:
           repository: cormoran/zmk-west-commands
@@ -112,7 +112,7 @@ jobs:
           persist-credentials: false
       - if: steps.platform.outputs.supported
         run: bash harness/scripts/lib/renode/install_renode.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         if: steps.platform.outputs.supported
         with:
           name: author-firmware-${{ matrix.model }}
@@ -145,7 +145,7 @@ jobs:
           else
             bash ../../scripts/hardware/run-nice-nano.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         if: failure() && steps.platform.outputs.supported
         with:
           name: author-firmware-failure-${{ matrix.model }}-${{ github.run_attempt }}

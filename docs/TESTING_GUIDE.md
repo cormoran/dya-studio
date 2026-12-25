@@ -10,6 +10,12 @@ npm run test:watch        # Watch mode
 npm run test:coverage     # Coverage
 ```
 
+## GitHub Actions maintenance
+
+After adding a workflow or changing `uses:`, run `gh actions-lock` (install once with `gh extension install github/gh-actions-lock`). Review and commit the workflow changes and `.github/workflows/actions.lock` together. Run `gh actions-lock --verify` to reproduce the CI check.
+
+Set `retention-days: 1` for job handoffs and large artifacts. Keep reports and rolling history for at most seven days. The daily compatibility job starts a fresh rotation if its previous snapshot expires.
+
 ## Basic Pattern
 
 ```tsx

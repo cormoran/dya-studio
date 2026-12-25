@@ -44,11 +44,11 @@ jobs:
       name: preview-auto
       url: ${{ steps.deploy.outputs.deployment-url }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           ref: refs/heads/main
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - run: node --test dashboard/*.test.mjs dashboard-worker/*.test.mjs
@@ -58,7 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Publish current results
         id: deploy
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -82,11 +82,11 @@ jobs:
       DEMO_RUN: ${{ github.event.workflow_run.id }}
       DEMO_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           ref: refs/heads/main
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - name: Collect one completed Demo run

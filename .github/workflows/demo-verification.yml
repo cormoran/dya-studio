@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - run: node --test scripts/hardware/*.test.mjs dashboard/*.test.mjs dashboard-worker/*.test.mjs
@@ -35,7 +35,7 @@ jobs:
         env:
           RECORD_ALL: ${{ (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dya-studio-release[bot]') && '1' || '0' }}
       # Only synthetic Demo recordings. Never include hardware traces or logs.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: demo-timeline-${{ github.run_attempt }}

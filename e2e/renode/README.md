@@ -131,10 +131,17 @@ before a new dya2 connection. Stop `run-exploratory.sh` after closing that
 browser session. See the repository `renode-exploratory-test` skill for target
 selection, evidence, restoration, and reporting rules.
 
+CI builds the web app once and shares its dist across all Renode jobs.
+Each DUT still runs `west update` to resolve moving branches. An exact match
+on config commit, frozen manifest, toolchain digest, build commands and
+vendored firmware inputs skips compilation of both halves. Bump the `dut-v1`
+cache prefix when changing build steps outside these inputs. The daily
+default-branch run seeds caches that PRs can read.
+
 CI wiring lives in `.github/workflows/renode-webserial-e2e.yml` (builds the real
 DUT from zmk-west-commands' fixtures, then runs this). It runs on all Dependabot
 PRs, other PRs that change app source (`src/`), public assets, protobuf inputs,
-app dependency/build configuration, Renode files or the workflow (excluding
+app dependency/build configuration, Renode files, the Actions lockfile or the workflow (excluding
 demo-only developer-guide captures), manual dispatch, and every day at 18:00 JST. PR scope
 is checked before building firmware; the PR author determines Dependabot status,
 including when another user reruns the workflow. A failure creates or updates one
