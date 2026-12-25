@@ -115,3 +115,17 @@ test("history page and data are separate no-store assets", async () => {
     assert.equal(result.headers.get("Cache-Control"), "private, no-store");
   }
 });
+
+test("theme script and local logo use same-origin asset routes", async () => {
+  for (const path of ["/theme.js", "/dya.svg"]) {
+    const response = await dispatch(path, {}, (req) => {
+      assert.equal(new URL(req.url).pathname, path);
+      return new Response("ok");
+    });
+    assert.equal(response.status, 200);
+    assert.match(
+      response.headers.get("Content-Security-Policy"),
+      /img-src 'self';/,
+    );
+  }
+});

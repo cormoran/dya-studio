@@ -6,6 +6,8 @@ const pages = new Set([
   "/history.json",
   "/style.css",
   "/app.js",
+  "/theme.js",
+  "/dya.svg",
   "/coverage.js",
 ]);
 const media = /^\/media\/(\d{10})\/[1-9]\d*-[1-9]\d*-clip-\d+\.webm$/;
@@ -56,7 +58,7 @@ export default {
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "Content-Security-Policy":
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     };
     if (!["GET", "HEAD"].includes(request.method))
       return new Response(null, {

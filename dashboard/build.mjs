@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -509,6 +510,28 @@ export function renodeResults(jobs) {
   return results;
 }
 
+// Share Studio's palette without pulling the app bundle or remote font imports into the Worker.
+export function buildSite(out) {
+  const src = join(import.meta.dirname, "../src");
+  const site = join(import.meta.dirname, "site");
+  cpSync(site, out, { recursive: true });
+  cpSync(join(src, "assets/dya.svg"), join(out, "dya.svg"));
+  const palettes = ["index.css", "themes/pop.css", "themes/neutral.css"].map(
+    (file) => {
+      const css = readFileSync(join(src, file), "utf8");
+      const blocks = css.match(
+        /:root(?:\.(?:light|pop|neutral))?\s*\{[^{}]*\}/g,
+      );
+      assert(blocks?.length, "Missing Studio theme in " + file);
+      return blocks.join("\n");
+    },
+  );
+  writeFileSync(
+    join(out, "style.css"),
+    [...palettes, readFileSync(join(site, "style.css"), "utf8")].join("\n"),
+  );
+}
+
 export function build(out, env = process.env) {
   mkdirSync(out, { recursive: true });
   assert.equal(readdirSync(out).length, 0, "Output directory must be empty");
@@ -619,7 +642,7 @@ export function build(out, env = process.env) {
       }) + "\n",
     );
     data.coverage = buildCoverage(data.demo);
-    cpSync(join(import.meta.dirname, "site"), out, { recursive: true });
+    buildSite(out);
     writeFileSync(join(out, "data.json"), JSON.stringify(data) + "\n");
   } finally {
     rmSync(tmp, { recursive: true, force: true });

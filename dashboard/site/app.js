@@ -249,9 +249,10 @@ function renderRuns(data) {
   for (const [key, [title, scope]] of Object.entries(kinds)) {
     const run = data.runs[key],
       card = el("article", undefined, "card");
-    card.append(el("h3", title), execution(key, run), el("small", scope));
+    const heading = el("div", undefined, "card-heading");
+    heading.append(el("h3", title), badge(run?.state));
+    card.append(heading, execution(key, run), el("small", scope));
     if (modelLabel(run)) card.append(el("strong", modelLabel(run), "models"));
-    card.append(badge(run?.state));
     if (run?.url) {
       const verdict = el("a", "実機判定を開く");
       verdict.href = run.url;
@@ -270,7 +271,8 @@ function renderRuns(data) {
           );
       }
     }
-    if (run) card.append(el("small", date(run.at) + " JST"), source(run));
+    if (run)
+      card.append(el("small", date(run.at) + " JST", "updated"), source(run));
     $("runs").append(card);
   }
 }

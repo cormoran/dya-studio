@@ -456,3 +456,39 @@ test("local attribution follows the exact recorded hardware result, never its di
     0,
   );
 });
+
+test("site bundles the four Studio palettes and logo without external styles", async (t) => {
+  const { buildSite } = await import("./build.mjs");
+  const { mkdtempSync, readFileSync, rmSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const out = mkdtempSync(join(tmpdir(), "dashboard-site-"));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  buildSite(out);
+  const read = (name) => readFileSync(join(out, name), "utf8");
+  const css = read("style.css");
+  assert(!css.includes("@import"));
+  for (const selector of [
+    ":root",
+    ":root.light",
+    ":root.pop",
+    ":root.neutral",
+  ]) {
+    const block = css.split(selector + " {")[1].split("}")[0];
+    for (const token of [
+      "--color-bg:",
+      "--color-text:",
+      "--color-electric:",
+      "--glass-bg:",
+    ])
+      assert(block.includes(token));
+  }
+  assert.equal(
+    read("dya.svg"),
+    readFileSync(new URL("../src/assets/dya.svg", import.meta.url), "utf8"),
+  );
+  for (const page of ["index.html", "history.html"]) {
+    assert(read(page).includes('id="theme"'));
+    assert(read(page).includes('src="./theme.js"'));
+  }
+});
