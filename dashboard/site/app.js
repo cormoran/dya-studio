@@ -84,9 +84,48 @@ function source(run) {
   n.append(link, el("code", run.branch + " @ " + run.sha.slice(0, 8)));
   return n;
 }
+function renderTimeline(rows) {
+  const category = $("category");
+  const label = (key) =>
+    key === "hardware" ? "実機テスト依頼" : kinds[key][0];
+  for (const key of Object.keys(kinds))
+    category.add(new Option(label(key), key));
+  function show() {
+    const visible = rows.filter(
+      (run) => !category.value || category.value === run.key,
+    );
+    $("count").textContent = visible.length
+      ? visible.length + " 件"
+      : "該当する記録はありません。";
+    $("timeline").hidden = !visible.length;
+    $("attempts").replaceChildren(
+      ...visible.map((run) => {
+        const row = el("tr");
+        const result = el("td");
+        result.append(
+          badge(
+            run.key === "hardware" && run.state === "success"
+              ? "delivered"
+              : run.state,
+          ),
+        );
+        const target = el("td");
+        target.append(source(run));
+        row.append(
+          el("td", date(run.at)),
+          el("th", label(run.key)),
+          result,
+          target,
+        );
+        return row;
+      }),
+    );
+  }
+  category.disabled = false;
+  category.addEventListener("change", show);
+  show();
+}
 function renderRuns(data) {
-  $("metadata").textContent =
-    "更新 " + date(data.updated) + " JST　·　main @ " + data.main.slice(0, 8);
   for (const [key, [title, scope]] of Object.entries(kinds)) {
     const run = data.runs[key],
       card = el("article", undefined, "card");
@@ -285,13 +324,21 @@ function renderHistory(data) {
   else $("compat-source").textContent = "公開された巡回履歴がありません。";
 }
 try {
-  const response = await fetch("./data.json", { cache: "no-store" });
+  const timeline = $("timeline");
+  const response = await fetch(timeline ? "./history.json" : "./data.json", {
+    cache: "no-store",
+  });
   if (!response.ok) throw Error();
   const data = await response.json();
-  renderRuns(data);
-  renderDemo(data.demo);
-  renderHistory(data);
-  renderCoverage($("coverage"), data.coverage);
+  $("metadata").textContent =
+    "更新 " + date(data.updated) + " JST　·　main @ " + data.main.slice(0, 8);
+  if (timeline) renderTimeline(data.timeline);
+  else {
+    renderRuns(data);
+    renderDemo(data.demo);
+    renderHistory(data);
+    renderCoverage($("coverage"), data.coverage);
+  }
 } catch {
   $("metadata").textContent = "テスト結果を取得できませんでした。";
   const retry = el("button", "再読み込み");

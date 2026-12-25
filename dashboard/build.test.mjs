@@ -187,3 +187,67 @@ test("a cancelled split experiment is distinct from passing required jobs", asyn
     "dya2-unlocked": "cancelled",
   });
 });
+
+test("history pages past 1,000 runs and deduplicates the inclusive boundary", async () => {
+  const { runsFor } = await import("./build.mjs");
+  const oldest = "2026-12-20T00:00:00Z";
+  const rows = runsFor("demo", null, (endpoint) => {
+    const query = new URLSearchParams(endpoint.split("?")[1]);
+    assert.equal(query.get("branch"), "main");
+    if (query.has("created")) {
+      assert.equal(query.get("created"), "<=" + oldest);
+      assert.equal(query.get("page"), "1");
+      return {
+        workflow_runs: [
+          { ...run, id: 2 },
+          { ...run, id: 1 },
+          { ...run, id: 0, event: "pull_request" },
+        ],
+      };
+    }
+    const page = Number(query.get("page"));
+    assert(page <= 10);
+    return {
+      workflow_runs: Array.from({ length: 100 }, (_, i) => ({
+        ...run,
+        id: 1001 - (page - 1) * 100 - i,
+        created_at: oldest,
+      })),
+    };
+  });
+  assert.equal(rows.length, 1001);
+  assert.equal(rows[0].id, 1001);
+  assert.equal(rows.at(-1).id, 1);
+});
+
+test("history publishes only trusted attempts with public fields", async () => {
+  const { runHistory } = await import("./build.mjs");
+  const current = {
+    ...run,
+    run_attempt: 4,
+    conclusion: "success",
+    log: "private",
+  };
+  const rows = runHistory("demo", [current], null, (path) => {
+    if (path.endsWith("/2"))
+      throw Object.assign(Error(), { stderr: "HTTP 404" });
+    if (path.endsWith("/3"))
+      return { ...run, run_attempt: 3, event: "pull_request" };
+    return { ...run, conclusion: "failure", log: "private" };
+  });
+  assert.deepEqual(
+    rows.map((r) => [r.key, r.attempt, r.state]),
+    [
+      ["demo", 4, "success"],
+      ["demo", 1, "failure"],
+    ],
+  );
+  assert(!JSON.stringify(rows).includes("private"));
+  assert.throws(
+    () =>
+      runHistory("demo", [current], null, () => {
+        throw Error("offline");
+      }),
+    /offline/,
+  );
+});

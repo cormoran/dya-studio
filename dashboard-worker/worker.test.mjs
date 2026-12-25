@@ -104,3 +104,14 @@ test("full asset responses support browser seeks, suffixes and EOF", async () =>
     assert.equal((await dispatch(path, init, full)).status, 200);
   }
 });
+
+test("history page and data are separate no-store assets", async () => {
+  for (const path of ["/history.html", "/history.json"]) {
+    const result = await dispatch(path + "?refresh=1", {}, (req) => {
+      assert.equal(new URL(req.url).pathname, path);
+      return new Response("history");
+    });
+    assert.equal(await result.text(), "history");
+    assert.equal(result.headers.get("Cache-Control"), "private, no-store");
+  }
+});

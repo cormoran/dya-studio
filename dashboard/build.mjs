@@ -82,26 +82,66 @@ export function trusted(run, workflow, seed) {
   );
 }
 
-function runsFor(key, seed) {
+export function runsFor(key, seed, request = api) {
   const workflow = workflows[key];
-  const list = (branch) => {
-    try {
-      const { workflow_runs } = api(
-        "actions/workflows/" +
-          workflow +
-          "/runs?per_page=40&branch=" +
-          encodeURIComponent(branch),
-      );
-      return workflow_runs.filter((run) => trusted(run, workflow, seed));
-    } catch (error) {
-      if (/HTTP 404/.test(String(error.stderr))) return [];
-      throw error;
+  const runs = new Map();
+  for (const branch of seed ? ["main", seed.branch] : ["main"]) {
+    const base =
+      "actions/workflows/" +
+      workflow +
+      "/runs?per_page=100&branch=" +
+      encodeURIComponent(branch);
+    let until = "";
+    for (let page = 1; ; page++) {
+      let batch;
+      try {
+        batch = request(base + until + "&page=" + page).workflow_runs;
+      } catch (error) {
+        if (page === 1 && !until && /HTTP 404/.test(String(error.stderr)))
+          break;
+        throw error;
+      }
+      for (const run of batch) {
+        if (trusted(run, workflow, seed)) runs.set(run.id, run);
+      }
+      if (batch.length < 100) break;
+      // Filtered searches stop at 1,000. Include the boundary second and deduplicate IDs.
+      if (page === 10) {
+        const oldest = batch.at(-1).created_at;
+        assert(validTime(oldest));
+        const next = "&created=" + encodeURIComponent("<=" + oldest);
+        assert(next !== until, "Run history pagination stalled");
+        until = next;
+        page = 0;
+      }
     }
-  };
-  const runs = list("main");
-  if (seed) runs.push(...list(seed.branch));
-  return runs.sort((a, b) => b.id - a.id);
+  }
+  return [...runs.values()].sort((a, b) => b.id - a.id);
 }
+
+export function runHistory(key, runs, seed, request = api) {
+  const rows = [];
+  for (const run of runs) {
+    rows.push({ key, ...publicRun(run) });
+    for (let attempt = 1; attempt < run.run_attempt; attempt++) {
+      let previous;
+      try {
+        previous = request(`actions/runs/${run.id}/attempts/${attempt}`);
+      } catch (error) {
+        if (/HTTP 404/.test(String(error.stderr))) continue;
+        throw error;
+      }
+      if (
+        previous.id === run.id &&
+        previous.run_attempt === attempt &&
+        trusted(previous, workflows[key], seed)
+      )
+        rows.push({ key, ...publicRun(previous) });
+    }
+  }
+  return rows;
+}
+
 function publicRun(run) {
   if (!run) return null;
   const state = run.conclusion || run.status;
@@ -325,8 +365,10 @@ export function build(out, env = process.env) {
       authorHistory: {},
     };
     assert(sha.test(data.main));
+    const timeline = [];
     for (const key of Object.keys(workflows)) {
       const runs = runsFor(key, key === "hardware" ? null : seed);
+      timeline.push(...runHistory(key, runs, seed));
       if (key === "renode" && runs[0]?.status === "completed") {
         const current = runs[0];
         data.renodeResults = renodeResults(
@@ -368,7 +410,9 @@ export function build(out, env = process.env) {
       }
       data.runs[key] = publicRun(runs[0]);
       if (!["demo", "compatibility"].includes(key)) continue;
-      for (const run of runs.filter((r) => r.status === "completed")) {
+      for (const run of runs
+        .filter((r) => r.status === "completed")
+        .slice(0, 40)) {
         // A rerun must not extend the original recording window.
         const expires =
           Math.min(
@@ -396,6 +440,17 @@ export function build(out, env = process.env) {
         break;
       }
     }
+    timeline.sort(
+      (a, b) =>
+        Date.parse(b.at) - Date.parse(a.at) ||
+        b.id - a.id ||
+        b.attempt - a.attempt,
+    );
+    writeFileSync(
+      join(out, "history.json"),
+      JSON.stringify({ updated: data.updated, main: data.main, timeline }) +
+        "\n",
+    );
     data.coverage = buildCoverage(data.demo);
     cpSync(join(import.meta.dirname, "site"), out, { recursive: true });
     writeFileSync(join(out, "data.json"), JSON.stringify(data) + "\n");
