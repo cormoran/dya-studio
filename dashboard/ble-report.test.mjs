@@ -68,3 +68,21 @@ test("a skipped rerun preserves only a verified original publication", () => {
   assert.deepEqual(read({ ...run, conclusion: "failure" }), []);
   assert.deepEqual(read({ ...run, id: 2 }), []);
 });
+test("public checklist mirrors Actions even when readback stopped before restoration", () => {
+  for (const [fields, total] of [
+    ["none interrupted false", 0],
+    ["notify interrupted true", 4],
+    ["all success true", 8],
+  ]) {
+    const report = parseReport(title(fields));
+    assert.equal(report.steps.length, 8);
+    assert.equal(report.steps.filter((step) => step.verified).length, total);
+    assert.match(report.firmware, /^b7da330[a-f0-9]{33}$/);
+    for (const step of report.steps)
+      assert(
+        summary(report).includes(
+          step.label + " | " + (step.verified ? "確認済み" : "未確認"),
+        ),
+      );
+  }
+});

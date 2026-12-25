@@ -716,3 +716,43 @@ summary:focus-visible {
     padding: 16px;
   }
 }
+
+#ble-report {
+  margin: 20px 0 32px;
+  padding: clamp(14px, 3vw, 28px);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  border-radius: 12px;
+  scroll-margin-top: 90px;
+}
+#ble-report h2 {
+  margin: 0;
+}
+#ble-report ol {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+}
+.ble-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 14px;
+}
+#ble-report li,
+.ble-cleanup {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+#ble-report .badge {
+  flex-shrink: 0;
+}
+
+#ble-report p {
+  text-wrap: balance;
+}
