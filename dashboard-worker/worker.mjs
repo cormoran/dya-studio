@@ -2,6 +2,8 @@ const pages = new Set([
   "/",
   "/index.html",
   "/data.json",
+  "/history.html",
+  "/history.json",
   "/style.css",
   "/app.js",
   "/coverage.js",

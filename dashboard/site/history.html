@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>テスト履歴 · テストダッシュボード · DYA Studio</title>
+  <link rel="stylesheet" href="./style.css" />
+  <header>
+    <div class="shell top">
+      <strong class="brand"
+        ><span aria-hidden="true">D</span> DYA Studio</strong
+      >
+      <nav aria-label="最新結果の各項目">
+        <a href="./#overview">概要</a><a href="./#demo">Demo</a
+        ><a href="./#compatibility">互換性</a><a href="./#coverage">仕様</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section id="overview">
+      <h1>テストダッシュボード</h1>
+      <nav class="views" aria-label="結果の一覧">
+        <a href="./">カテゴリ別の最新結果</a>
+        <a href="./history.html" aria-current="page">テスト履歴</a>
+      </nav>
+      <p id="metadata" role="status">結果を読み込み中…</p>
+      <h2>直近のコミット</h2>
+      <p>
+        main とリリース PR
+        が対象です。同じコミットで複数回実行した場合は、カテゴリごとの最新結果と回数を表示します。<a
+          href="#all-runs"
+          >全実行の履歴へ</a
+        >
+      </p>
+      <div class="tablewrap" id="revisions" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>コミット・日時 (JST)</th>
+              <th>テスト結果</th>
+            </tr>
+          </thead>
+          <tbody id="commits"></tbody>
+        </table>
+      </div>
+      <button
+        type="button"
+        id="expand"
+        aria-expanded="false"
+        aria-controls="commits"
+        hidden
+      >
+        さらに表示
+      </button>
+    </section>
+    <section id="all-runs">
+      <h2>全実行の履歴</h2>
+      <div class="row filters">
+        <label
+          >カテゴリ
+          <select id="category" disabled>
+            <option value="">すべて</option>
+          </select></label
+        >
+        <span role="status" id="count"></span>
+      </div>
+      <p>GitHub Actions に残っている実行を更新順に表示します。</p>
+      <div id="timeline" class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>更新日時 (JST)</th>
+              <th>カテゴリ</th>
+              <th>結果</th>
+              <th>実行番号・対象</th>
+            </tr>
+          </thead>
+          <tbody id="attempts"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./app.js"></script>
+</html>

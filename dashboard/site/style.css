@@ -329,3 +329,128 @@ summary:focus-visible {
     padding: 8px 0;
   }
 }
+.views {
+  gap: 4px;
+  margin: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.views a {
+  padding: 8px 12px;
+  color: #51665f;
+  font-weight: 600;
+}
+.views a[aria-current],
+.views a:hover {
+  color: var(--teal);
+  box-shadow: inset 0 -3px var(--teal);
+}
+.filters {
+  font-size: 14px;
+  font-weight: 600;
+}
+.filters select {
+  font: inherit;
+  color: inherit;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: white;
+}
+#timeline tbody tr:hover {
+  background: #f3faf6;
+}
+@media (max-width: 680px) {
+  #timeline thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #timeline tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 12px;
+    gap: 5px;
+    border-bottom: 1px solid var(--line);
+  }
+  #timeline tbody tr:last-child {
+    border: 0;
+  }
+  #timeline tbody tr > * {
+    width: auto;
+    border: none;
+    padding: 0;
+  }
+  #timeline tbody th {
+    grid-area: 1 / 1;
+    font-size: 15px;
+  }
+  #timeline td:first-child {
+    grid-column: 1 / -1;
+  }
+  #timeline td:first-child::after {
+    content: " JST";
+  }
+  #timeline td:nth-child(3) {
+    grid-area: 1 / 2;
+  }
+  #timeline td:last-child {
+    grid-column: 1 / -1;
+  }
+  #timeline table,
+  #timeline tbody {
+    display: block;
+  }
+}
+#revisions th {
+  width: 45%;
+  overflow-wrap: anywhere;
+}
+#revisions th small {
+  margin-left: 10px;
+  color: #51665f;
+  font-weight: 400;
+}
+.tests {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tests a {
+  text-decoration: none;
+}
+.tests a:hover {
+  text-decoration: underline;
+}
+#expand {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 8px 14px;
+  color: var(--teal);
+  margin-top: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#all-runs h2 {
+  margin-bottom: 14px;
+}
+@media (max-width: 680px) {
+  #revisions thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #revisions table,
+  #revisions tbody,
+  #revisions tr:not([hidden]) {
+    display: block;
+  }
+  #revisions tbody th,
+  #revisions tbody td:last-child {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+  }
+  #revisions tbody th {
+    border: none;
+    padding-bottom: 0;
+  }
+}

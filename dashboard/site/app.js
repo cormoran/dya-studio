@@ -10,7 +10,6 @@ const names = {
   success: "成功",
   passed: "成功",
   error: "環境エラー",
-  delivered: "送信完了",
   failure: "失敗",
   failed: "失敗",
   blocked: "環境待ち",
@@ -38,7 +37,7 @@ const kinds = {
     "作者版 firmware",
     "固定した作者設定のビルド・対応機種の Renode 検証",
   ],
-  hardware: ["実機テスト", "手動・ラベル・リリースからの依頼"],
+  hardware: ["実機テスト", "リリース PR の実機判定"],
 };
 const badge = (status) =>
   el(
@@ -73,43 +72,129 @@ const clock = (ms) => {
   const s = Math.floor(ms / 1000);
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 };
-function source(run) {
-  const n = el("span", undefined, "source");
-  const link = el("a", "#" + run.id + "." + run.attempt);
-  link.href =
+function attemptUrl(run) {
+  return (
     "https://github.com/cormoran/dya-studio/actions/runs/" +
     run.id +
     "/attempts/" +
-    run.attempt;
-  n.append(link, el("code", run.branch + " @ " + run.sha.slice(0, 8)));
+    run.attempt
+  );
+}
+function source(run) {
+  const n = el("span", undefined, "source");
+  const link = el("a", "#" + run.id + "." + run.attempt);
+  link.href = attemptUrl(run);
+  const stage = run.pr ? "リリース PR #" + run.pr : run.branch;
+  n.append(link, el("code", stage + " @ " + run.sha.slice(0, 8)));
   return n;
 }
+function renderCommits(commits, rows) {
+  const expand = $("expand");
+  $("revisions").hidden = false;
+  const elements = commits.map((commit) => {
+    const tr = el("tr");
+    const th = el("th");
+    th.scope = "row";
+    const link = el("a", commit.sha.slice(0, 8));
+    link.href = "https://github.com/cormoran/dya-studio/commit/" + commit.sha;
+    th.append(
+      link,
+      el(
+        "small",
+        (commit.pr ? "リリース PR" : "main") + " · " + date(commit.at),
+      ),
+      el("div", commit.title),
+    );
+    const td = el("td");
+    const tests = el("div", undefined, "tests");
+    const matching = rows.filter(
+      (row) => row.sha === commit.sha && row.branch === commit.branch,
+    );
+    for (const [key, [name]] of Object.entries(kinds)) {
+      const group = matching.filter((run) => run.key === key);
+      if (!group.length) continue;
+      const latest = group[0];
+      const result = badge(latest.state);
+      const test = el(
+        "a",
+        name +
+          " · " +
+          result.textContent +
+          (group.length > 1 ? "（全" + group.length + "回）" : ""),
+        result.className,
+      );
+      test.href = latest.url ?? attemptUrl(latest);
+      tests.append(test);
+    }
+    if (!matching.length) tests.append(el("small", "実行記録なし"));
+    td.append(tests);
+    tr.append(th, td);
+    return tr;
+  });
+  $("commits").replaceChildren(...elements);
+  function show(all) {
+    for (const tr of elements.slice(5)) tr.hidden = !all;
+    expand.hidden = elements.length <= 5;
+    expand.setAttribute("aria-expanded", String(all));
+    expand.textContent = all
+      ? "5件に戻す"
+      : "全" + elements.length + "件を表示";
+  }
+  show(false);
+  expand.addEventListener("click", () =>
+    show(expand.getAttribute("aria-expanded") !== "true"),
+  );
+}
+function renderTimeline(rows) {
+  const category = $("category");
+  const label = (key) => kinds[key][0];
+  for (const key of Object.keys(kinds))
+    category.add(new Option(label(key), key));
+  function show() {
+    const visible = rows.filter(
+      (run) => !category.value || category.value === run.key,
+    );
+    $("count").textContent = visible.length
+      ? visible.length + " 件"
+      : "該当する記録はありません。";
+    $("timeline").hidden = !visible.length;
+    $("attempts").replaceChildren(
+      ...visible.map((run) => {
+        const row = el("tr");
+        const result = el("td");
+        result.append(badge(run.state));
+        if (run.url) {
+          const verdict = el("a", "実機判定");
+          verdict.href = run.url;
+          result.append(" ", verdict);
+        }
+        const target = el("td");
+        target.append(source(run));
+        row.append(
+          el("td", date(run.at)),
+          el("th", label(run.key)),
+          result,
+          target,
+        );
+        return row;
+      }),
+    );
+  }
+  category.disabled = false;
+  category.addEventListener("change", show);
+  show();
+}
 function renderRuns(data) {
-  $("metadata").textContent =
-    "更新 " + date(data.updated) + " JST　·　main @ " + data.main.slice(0, 8);
   for (const [key, [title, scope]] of Object.entries(kinds)) {
     const run = data.runs[key],
       card = el("article", undefined, "card");
     card.append(el("h3", title), el("small", scope));
-    if (key === "hardware") {
-      const receipt = data.hardware;
-      card.append(badge(run?.state === "success" ? "delivered" : run?.state));
-      if (receipt?.kind === "ping")
-        card.append(el("small", "署名付き ping を受領 · 実機検証は対象外"));
-      else if (receipt?.kind === "test") {
-        card.append(
-          el("small", "PR #" + receipt.pr + " @ " + receipt.sha.slice(0, 8)),
-        );
-        if (receipt.url) {
-          const link = el(
-            "a",
-            "実機判定 · " + (names[receipt.state] || "判定不明"),
-          );
-          link.href = receipt.url;
-          card.append(link);
-        } else card.append(el("small", "実機判定の記録なし"));
-      } else card.append(el("small", "実機判定の記録なし"));
-    } else card.append(badge(run?.state));
+    card.append(badge(run?.state));
+    if (run?.url) {
+      const verdict = el("a", "実機判定を開く");
+      verdict.href = run.url;
+      card.append(verdict);
+    }
     if (key === "renode") {
       for (const [id, label] of Object.entries({
         "official-unlocked": "公式 ZMK",
@@ -285,13 +370,23 @@ function renderHistory(data) {
   else $("compat-source").textContent = "公開された巡回履歴がありません。";
 }
 try {
-  const response = await fetch("./data.json", { cache: "no-store" });
+  const timeline = $("timeline");
+  const response = await fetch(timeline ? "./history.json" : "./data.json", {
+    cache: "no-store",
+  });
   if (!response.ok) throw Error();
   const data = await response.json();
-  renderRuns(data);
-  renderDemo(data.demo);
-  renderHistory(data);
-  renderCoverage($("coverage"), data.coverage);
+  $("metadata").textContent =
+    "更新 " + date(data.updated) + " JST　·　main @ " + data.main.slice(0, 8);
+  if (timeline) {
+    renderCommits(data.commits, data.timeline);
+    renderTimeline(data.timeline);
+  } else {
+    renderRuns(data);
+    renderDemo(data.demo);
+    renderHistory(data);
+    renderCoverage($("coverage"), data.coverage);
+  }
 } catch {
   $("metadata").textContent = "テスト結果を取得できませんでした。";
   const retry = el("button", "再読み込み");
