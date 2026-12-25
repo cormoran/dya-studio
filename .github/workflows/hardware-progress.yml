@@ -1,0 +1,69 @@
+name: Release hardware progress
+on:
+  workflow_run:
+    workflows: [Request hardware test, Record hardware test result]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        type: string
+        required: true
+      expected_sha:
+        type: string
+        required: true
+      request:
+        description: Request run ID and attempt
+        type: string
+        required: true
+      milestone:
+        type: choice
+        required: true
+        options:
+          - accepted
+          - preparing
+          - usb
+          - usb_done
+          - ble
+          - ble_done
+          - split
+          - split_done
+          - restoring
+          - restored
+          - blocked
+          - retrying
+          - reporting
+permissions: {}
+jobs:
+  comment:
+    if: >-
+      github.repository == 'cormoran/dya-studio' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      ((github.event_name == 'workflow_dispatch' &&
+        github.actor == github.repository_owner &&
+        github.triggering_actor == github.repository_owner) ||
+       (github.event_name == 'workflow_run' &&
+        (github.event.workflow_run.event == 'workflow_dispatch' ||
+         github.event.workflow_run.event == 'schedule')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only this job writes the progress comment. Never queue behind a device gate.
+    concurrency:
+      group: release-hardware-progress
+      queue: max
+    permissions:
+      contents: read
+      statuses: read
+      pull-requests: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+      - run: node scripts/hardware/report-progress.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
