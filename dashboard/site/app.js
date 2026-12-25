@@ -40,6 +40,7 @@ const kinds = {
     "メーカー・作者の公開設定",
     "公開設定からファームウェアをビルドし、対応機種は動作も確認",
   ],
+  ble: ["BLE 実機レポート", "main · DYA2 BLE Test の読み取り"],
   hardware: ["実機テスト", "リリース PR の実機判定"],
 };
 const badge = (status) =>
@@ -85,7 +86,10 @@ function attemptUrl(run) {
 }
 function source(run) {
   const n = el("span", undefined, "source");
-  const link = el("a", "#" + run.id + "." + run.attempt);
+  const link = el(
+    "a",
+    run.key === "ble" ? "レポートを開く" : "#" + run.id + "." + run.attempt,
+  );
   link.href = attemptUrl(run);
   const stage = run.pr ? "リリース PR #" + run.pr : run.branch;
   n.append(link, el("code", stage + " @ " + run.sha.slice(0, 8)));
@@ -107,6 +111,7 @@ function execution(key, run) {
     renode: "Renode",
     compatibility: "Renode",
     hardware: "実機",
+    ble: "実機",
     author:
       run?.target === "renode"
         ? "Renode"
@@ -115,8 +120,9 @@ function execution(key, run) {
           : "判定不明",
   }[key];
   let place = "Actions runner";
-  if (key === "hardware") {
+  if (key === "hardware" || key === "ble") {
     if (!run) place = "";
+    else if (key === "ble") place = "ローカル · オーナー申告";
     else if (run.localUser) place = "ローカル · @" + run.localUser;
     else if (run.state === "pending") place = "実行待ち";
     else if (run.state === "error") place = "実行場所不明";
@@ -128,7 +134,7 @@ function execution(key, run) {
       "span",
       target,
       "method " +
-        (key === "hardware"
+        (key === "hardware" || key === "ble"
           ? "device"
           : target === "Renode"
             ? "emulator"
@@ -257,6 +263,12 @@ function renderRuns(data) {
       const verdict = el("a", "実機判定を開く");
       verdict.href = run.url;
       card.append(verdict);
+    }
+    if (key === "ble" && run) {
+      card.append(
+        el("strong", "最終確認 · " + run.checkpoint, "models"),
+        el("small", run.restored ? "復元確認済み" : "復元未確認"),
+      );
     }
     if (key === "renode") {
       for (const [id, label] of Object.entries({

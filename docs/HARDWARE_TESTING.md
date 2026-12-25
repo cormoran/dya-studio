@@ -128,3 +128,27 @@ The adapter opens the real browser chooser, verifies that the intended fixture i
 - `persistence` changes only position zero from A to F, checks its neighbours, saves, reads back, waits twelve seconds, reboots and reads again after USB re-enumeration. The inverse change must survive the same cycle. The budget is two saves and two reboots. This is one scenario in a full profile.
 
 Enforce bounded operations and a hard deadline in the private supervisor. Stop edits on any unexpected response. Verify the original fixture state independently, including after a failed test. Always close the browser, verify the original image and settings, and release the lease in that order. The scenario's return value describes only its checks. Report hardware success after all required scenarios and outer cleanup have succeeded. Keep failure traces and device identifiers private.
+
+## Publish an independent BLE report for main
+
+After reviewing a physical DYA2 BLE Test run, the owner can use **Record BLE
+bench report** on main. This publishes a public, manually attested summary.
+It does not request a new run, set a commit status or approve a release.
+
+```sh
+gh workflow run ble-report.yml --ref main \
+  -f studio="$TESTED_MAIN_SHA" -f finished="$FINISHED_UTC" -f firmware=b7da330 \
+  -f through="$LAST_VERIFIED" -f outcome="$OUTCOME" -f restored="$RESTORED"
+```
+
+Use the full first-parent main SHA and UTC completion time (YYYY-MM-DDTHH:MM:SSZ).
+Use only the verified [BLE fixture](https://github.com/cormoran/zmk-keyboard-dya2/commit/b7da33006d193a56893911be66174e9d67848243).
+Record the last consecutive checkpoint from [the checklist](../dashboard/ble-report.mjs).
+A mock result cannot advance it. Set outcome to `interrupted` for an incomplete
+run, `failure` for a failed assertion or `success` only for `all` with confirmed
+restoration. Report `restored=true` only after both boards and host settings
+match their baselines, the temporary pairing is gone and locks are released.
+
+The dashboard reads versioned run titles and links to the Actions summary.
+Only the original successful publication is listed. Do not rerun or submit a
+duplicate. Keep logs, hostnames, pairing data and device identifiers private.

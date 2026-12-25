@@ -1,3 +1,4 @@
+import { parseReport } from "./ble-report.mjs";
 import { resultLocation } from "../scripts/hardware/protocol.mjs";
 import { buildCoverage } from "./coverage.mjs";
 import { execFileSync } from "node:child_process";
@@ -25,6 +26,7 @@ const workflows = {
   ci: "test.yml",
   author: "author-config.yml",
   hardware: "hardware-test.yml",
+  ble: "ble-report.yml",
 };
 const models = ["corne", "lily58", "sofle", "cradio"];
 const gh = (endpoint, limit = 8 * 1024 * 1024) =>
@@ -64,6 +66,14 @@ export function trusted(run, workflow, release) {
     !validTime(run.updated_at)
   )
     return false;
+  if (workflow === workflows.ble)
+    return (
+      run.head_branch === "main" &&
+      run.event === "workflow_dispatch" &&
+      run.actor?.login === "cormoran" &&
+      run.run_attempt === 1 &&
+      run.conclusion === "success"
+    );
   if (workflow === workflows.hardware) {
     return (
       run.head_branch === "main" &&
@@ -192,6 +202,20 @@ export function runsFor(key, request = api) {
     "actions/workflows/" + workflow + "/runs?per_page=100&branch=main",
     request,
   )
+    .flatMap((run) => {
+      if (key !== "ble" || run.run_attempt === 1) return [run];
+      // A rerun cannot publish but must not hide a previous report.
+      if (!number(run.id) || run.actor?.login !== "cormoran") return [];
+      try {
+        const original = request(`actions/runs/${run.id}/attempts/1`);
+        return original.id === run.id && original.head_sha === run.head_sha
+          ? [original]
+          : [];
+      } catch (error) {
+        if (/HTTP 404/.test(String(error.stderr))) return [];
+        throw error;
+      }
+    })
     .filter((run) => trusted(run, workflow))
     .sort(newestRun);
 }
@@ -215,6 +239,19 @@ function releaseRuns(releases) {
     }
   }
   return runs;
+}
+
+// The publisher's SHA, timestamp and success describe delivery only.
+export function bleReports(runs) {
+  return runs
+    .filter((run) => trusted(run, workflows.ble))
+    .flatMap((run) => {
+      const report = parseReport(run.display_title);
+      if (!report || Date.parse(report.at) > Date.parse(run.updated_at))
+        return [];
+      return [{ key: "ble", ...publicRun(run), ...report }];
+    })
+    .sort(newestResult);
 }
 
 export function runHistory(key, runs, releases = new Map(), request = api) {
@@ -563,6 +600,12 @@ export function build(out, env = process.env) {
         ),
       );
       runs.sort(newestRun);
+      if (key === "ble") {
+        const reports = bleReports(runs);
+        timeline.push(...reports);
+        data.runs.ble = reports[0] ?? null;
+        continue;
+      }
       const attempts = runHistory(key, runs, releases);
       if (key === "hardware") {
         const tests = hardwareTests(attempts, releases);
