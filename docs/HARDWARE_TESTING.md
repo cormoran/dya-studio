@@ -5,6 +5,7 @@ Report the GitHub result after collecting physical-device evidence and
 confirming the device has been restored to its starting configuration. Keep
 device identifiers, connection details, credentials, and raw hardware traces
 in the private test environment.
+See [リリース実機試験の事前準備](HARDWARE_PREFLIGHT.md) for optional staging before acquiring a device.
 
 ## Request a test
 
