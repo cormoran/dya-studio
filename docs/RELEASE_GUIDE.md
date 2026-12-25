@@ -27,17 +27,62 @@ manually (`workflow_dispatch`). It:
    verification is enabled, follow the checklist below before merging. Until
    enabled, the preparation workflow opens a draft and a maintainer marks it
    ready for review to start the normal pull request build.
-4. The `pull_request: closed` event starts publication only for a merged
-   same-repository release PR on `main` at the matching merge SHA. It builds
-   and deploys the merged commit to Cloudflare Pages, then tags it
-   `vYYYY.MM.DD.N`.
-5. The workflow creates a GitHub Release whose body links to the matching
-   section of the release notes page (`/release-notes#YYYY.MM.DD.N`).
+4. On merge, `verify-publication` checks the same-repository release PR,
+   merge SHA and applicable hardware gate. `stage-release` sends static assets,
+   Japanese notes, PR number, version and commit to the independently managed
+   Cloudflare release service. It returns an undeployed version and a review
+   link. Actions posts the link on the release PR and exits. If the comment
+   fails, use the stage summary. The link does not grant access.
+5. The owner opens the expected review origin with Cloudflare Access and
+   a passkey. Check the version ID, commit, asset digest and changes against
+   the reviewed build. Treat GitHub-supplied notes and preview content as
+   untrusted. Open previews in an isolated browser without credentials or
+   real devices. Select **却下** to reject or tick the confirmation box and
+   choose **本番に公開する** to publish that version to all traffic.
+6. Cloudflare Workflows waits up to 72 hours. After owner approval and
+   confirmation of 100% traffic it dispatches [Finalize approved DYA Studio
+   release](../.github/workflows/release-finalize.yml) on main with the
+   candidate UUID. This job independently queries the service for the
+   approved live version and matches the merged release PR before tagging
+   its merge commit, creating the release with its release-notes link,
+   dispatching desktop builds and cleaning up the release branch.
 
-The temporary branch is retained until publishing succeeds. Before the pull
-request is merged, rerun the original preparation run rather than starting a
-new dispatch to resume the same version and pull request. If publishing fails,
-rerun its failed job from the merged pull request's workflow run.
+Before merge, rerun the original preparation to reuse the temporary branch.
+Resolve one release at a time because numbering uses tags. Cancelling Actions
+after staging does **not** revoke the candidate. Reject it on the review page.
+After rejection or expiry, rerun staging for a new candidate or reconcile
+the promoted notes before starting a different release. For an uncertain
+deployment, check the actual production version before retrying. If only the
+GitHub callback failed, dispatch the finalization workflow manually with the
+same live UUID. A different or partially deployed UUID fails verification.
+Rolling back the site does not retract tags or desktop binaries.
+
+## Owner setup before the first gated release
+
+The Cloudflare Worker, approval UI, Access policies, Workflow and deployment
+instructions live in a separate private repository. Only the owner deploys
+that service. Keep production credentials and Access sessions out of GitHub
+and AI-controlled workstations. GitHub administrators can still distribute
+desktop binaries independently.
+
+1. Revoke legacy production tokens at Cloudflare. Remove obsolete release
+   credentials from GitHub. Ensure `preview-auto` and `approval-required`
+   have only their required dev, dashboard and evidence permissions. Check
+   all account-wide permissions, service bindings, DNS, routes, automatic
+   builds and other repositories for alternate write paths. Isolate production
+   in a separate account if needed.
+2. Configure the service for `dya-studio`, `cormoran/dya-studio`, branch
+   `main` and `release-finalize.yml`. Protect its review origin with an
+   owner-only [Access passkey policy](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/passkeys/).
+   Enable Version URLs and test first with an isolated disposable target.
+3. Set GitHub environment `cloudflare-release` variable `RELEASE_URL` to
+   the upload service HTTPS origin without a trailing slash, and secret
+   `RELEASE_TOKEN` to its upload-only credential. Preserve Vite settings.
+   Restrict the environment to main. Remove redundant GitHub reviewer gates
+   only after production access has been isolated.
+4. Verify rejected and expired candidates leave the site unchanged. Confirm
+   an approved UUID triggers finalization only while live. Check rollback.
+   Test the integration locally with `node --test scripts/release-candidate.test.mjs`.
 
 The version-resolution and JSON-rewrite logic lives in
 `src/lib/releaseVersioning.ts` and is unit-tested

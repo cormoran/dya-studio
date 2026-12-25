@@ -1,0 +1,85 @@
+name: Finalize approved DYA Studio release
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_id:
+        description: Published Cloudflare version UUID
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish-release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'cormoran/dya-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    environment: cloudflare-release
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify owner-approved live version and merged release PR
+        id: check
+        env:
+          RELEASE_URL: ${{ vars.RELEASE_URL }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          CANDIDATE_ID: ${{ inputs.candidate_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-candidate.mjs verify
+
+      - name: Tag released commit
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          MERGE_SHA: ${{ steps.check.outputs.sha }}
+        run: |
+          if git rev-parse --verify "refs/tags/v$VERSION" >/dev/null 2>&1; then
+            TAG_SHA=$(git rev-list -n 1 "v$VERSION")
+            if [ "$TAG_SHA" != "$MERGE_SHA" ]; then
+              echo "v$VERSION already points to $TAG_SHA, expected $MERGE_SHA" >&2
+              exit 1
+            fi
+          else
+            git tag "v$VERSION" "$MERGE_SHA"
+            git push origin "v$VERSION"
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        # The release body just deep-links to the matching section of the
+        # release notes page deployed above.
+        run: |
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" \
+              --title "$VERSION" \
+              --notes "Release notes: https://studio.dya.cormoran.works/release-notes#$VERSION"
+          fi
+
+      - name: Trigger desktop installer build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          gh workflow run electron.yml \
+            --field release_tag="v$VERSION"
+
+      - name: Delete release branch
+        env:
+          RELEASE_BRANCH: ${{ steps.check.outputs.branch }}
+        run: |
+          if git ls-remote --exit-code --heads origin "refs/heads/$RELEASE_BRANCH" >/dev/null 2>&1; then
+            git push origin --delete "$RELEASE_BRANCH"
+          fi

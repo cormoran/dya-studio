@@ -84,7 +84,7 @@ jobs:
               --base main \
               --head "$RELEASE_BRANCH" \
               --title "chore(release): $VERSION" \
-              --body "Automated release notes promotion for $VERSION. Mark this pull request ready for review, wait for the required build, review it, and merge it to publish the release.")
+              --body "Automated release notes promotion for $VERSION. Mark this pull request ready for review, wait for the required build, review it, and merge it to stage the release for Cloudflare approval.")
           fi
 
           echo "Release pull request: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
@@ -185,13 +185,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/hardware/result.mjs publish
 
-  publish-release:
+  stage-release:
     needs: verify-publication
+    outputs:
+      review: ${{ steps.candidate.outputs.review }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      actions: write
-      contents: write
+      contents: read
     environment:
       name: cloudflare-release
     steps:
@@ -199,6 +200,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -242,56 +244,27 @@ jobs:
           # point at the staging deployment.
           VITE_ABYSS_CLIENT_ID: ${{ secrets.VITE_ABYSS_CLIENT_ID }}
 
-      - name: Deploy to Cloudflare Pages
-        id: deploy
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_RELEASE }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_RELEASE }}
-          environment: release
-          wranglerVersion: "4.58.0"
-
-      - name: Tag released commit
+      - name: Upload static candidate for Cloudflare approval
+        id: candidate
         env:
-          VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_URL: ${{ vars.RELEASE_URL }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-        run: |
-          if git rev-parse --verify "refs/tags/v$VERSION" >/dev/null 2>&1; then
-            TAG_SHA=$(git rev-list -n 1 "v$VERSION")
-            if [ "$TAG_SHA" != "$MERGE_SHA" ]; then
-              echo "v$VERSION already points to $TAG_SHA, expected $MERGE_SHA" >&2
-              exit 1
-            fi
-          else
-            git tag "v$VERSION" "$MERGE_SHA"
-            git push origin "v$VERSION"
-          fi
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: node scripts/release-candidate.mjs stage
 
-      - name: Create GitHub Release
+  notify-owner:
+    needs: stage-release
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Link to the Access-protected review on the release PR
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.release.outputs.version }}
-        # The release body just deep-links to the matching section of the
-        # release notes page deployed above.
+          REVIEW: ${{ needs.stage-release.outputs.review }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release create "v$VERSION" \
-              --title "$VERSION" \
-              --notes "Release notes: https://studio.dya.cormoran.works/release-notes#$VERSION"
-          fi
-
-      - name: Trigger desktop installer build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.release.outputs.version }}
-        run: |
-          gh workflow run electron.yml \
-            --field release_tag="v$VERSION"
-
-      - name: Delete release branch
-        env:
-          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          if git ls-remote --exit-code --heads origin "refs/heads/$RELEASE_BRANCH" >/dev/null 2>&1; then
-            git push origin --delete "$RELEASE_BRANCH"
-          fi
+          [[ "$REVIEW" =~ ^https://[a-z0-9.-]+/review/[a-f0-9-]{36}$ ]]
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Cloudflare での公開承認待ちです。[候補を確認する]($REVIEW)（有効期限 72 時間）"
