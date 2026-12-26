@@ -232,10 +232,15 @@ describe("SensorRotationConfig", () => {
           </div>,
         );
       const preview = screen.getByTestId("preview");
-      if (scale < 1)
-        await user.click(
-          within(preview).getByRole("button", { name: "Rotary Encoder 2" }),
-        );
+      if (scale < 1) {
+        const trigger = within(preview).getByRole("button", {
+          name: "Rotary Encoder 2",
+        });
+        await within(trigger).findByText("Encoder 2");
+        expect(trigger).toHaveTextContent(/^Encoder 2$/);
+        expect(trigger.querySelectorAll("svg")).toHaveLength(2);
+        await user.click(trigger);
+      }
       const controls = within(
         scale < 1 ? await screen.findByRole("dialog") : preview,
       );

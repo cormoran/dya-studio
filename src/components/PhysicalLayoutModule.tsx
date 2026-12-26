@@ -19,7 +19,6 @@ import {
   IconCircleDot,
   IconDeviceDesktop,
   IconRectangle,
-  IconPencil,
   IconHelp,
 } from "@tabler/icons-react";
 import type { Layer } from "../hooks/useKeymap";
@@ -140,7 +139,8 @@ export function PhysicalLayoutModule({
           type="button"
           className={
             frame +
-            " overflow-hidden cursor-pointer hover:border-[var(--color-electric)]"
+            " cursor-pointer hover:border-[var(--color-electric)]" +
+            (binding ? " overflow-visible" : " overflow-hidden")
           }
           style={style}
           aria-label={title}
@@ -158,7 +158,21 @@ export function PhysicalLayoutModule({
           }}
         >
           {binding ? (
-            <IconPencil size={16} className="text-[var(--color-electric)]" />
+            <>
+              <span
+                aria-hidden="true"
+                className="absolute -inset-[0.5px] grid grid-cols-2"
+              >
+                <RotationArrow clockwise={false} inline />
+                <RotationArrow clockwise inline />
+              </span>
+              <span
+                className="w-[84%] text-center font-medium leading-[1.1] break-words line-clamp-2"
+                style={{ fontSize: Math.max(6, Math.min(11, diameter * 0.18)) }}
+              >
+                {binding.name}
+              </span>
+            </>
           ) : (
             <Icon size={Math.max(14, Math.min(20, 16 * scale))} />
           )}
