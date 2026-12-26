@@ -109,8 +109,8 @@ const ja: Record<string, string> = {
   "No compatible public settings": "対応する公開設定がありません",
   "Build compatible firmware": "対応ファームウェアを作る",
   "Create AI firmware prompt": "AI 用ファームウェア作成プロンプト",
-  "Paste this prompt into Codex Work or Claude Cowork to build UF2 firmware for your keyboard.":
-    "Codex Work や Claude Cowork にこのプロンプトを貼り付けると、キーボードに書き込む UF2 ファイルの作成を依頼できます。",
+  "Paste this prompt into Codex Work, Claude Cowork, or Muse to build UF2 firmware for your keyboard.":
+    "Codex Work、Claude Cowork、Muse にこのプロンプトを貼り付けると、キーボードに書き込む UF2 ファイルの作成を依頼できます。",
   "Flash AI-generated firmware at your own risk.":
     "AI が生成したファームウェアの書き込みは自己責任です。",
   "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
@@ -2083,8 +2083,8 @@ const zh: Record<string, string> = {
   "No compatible public settings": "没有兼容的公开设置",
   "Build compatible firmware": "构建兼容固件",
   "Create AI firmware prompt": "生成 AI 固件构建提示词",
-  "Paste this prompt into Codex Work or Claude Cowork to build UF2 firmware for your keyboard.":
-    "将此提示词粘贴到 Codex Work 或 Claude Cowork，为键盘构建可刷写的 UF2 固件。",
+  "Paste this prompt into Codex Work, Claude Cowork, or Muse to build UF2 firmware for your keyboard.":
+    "将此提示词粘贴到 Codex Work、Claude Cowork 或 Muse，为键盘构建可刷写的 UF2 固件。",
   "Flash AI-generated firmware at your own risk.":
     "刷写 AI 生成的固件风险自负。",
   "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":

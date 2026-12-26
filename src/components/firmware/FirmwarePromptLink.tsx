@@ -75,7 +75,7 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
           </Dialog.Title>
           <Dialog.Description className="text-sm text-[var(--color-text-muted)]">
             {t(
-              "Paste this prompt into Codex Work or Claude Cowork to build UF2 firmware for your keyboard.",
+              "Paste this prompt into Codex Work, Claude Cowork, or Muse to build UF2 firmware for your keyboard.",
             )}
           </Dialog.Description>
         </div>

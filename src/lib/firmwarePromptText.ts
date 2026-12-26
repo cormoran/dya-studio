@@ -11,7 +11,7 @@ export const firmwarePromptText: Record<Language, PromptTemplate> = {
     repository,
     deviceName,
     features,
-  ) => `Build and return flashable ZMK firmware with support for the selected DYA Studio features. Run the work in this Codex Work / Claude Cowork cloud workspace and attach the resulting files.
+  ) => `Build and return flashable ZMK firmware with support for the selected DYA Studio features. Run the work in this cloud workspace (Codex Work, Claude Cowork, or Muse) and attach the resulting files.
 
 Input repository: ${repository || "<your GitHub zmk-config repository URL>"}
 Keyboard name reported by Studio (a hint only): ${deviceName || "unknown"}
@@ -32,7 +32,7 @@ ${features || "- Select at least one feature."}
     repository,
     deviceName,
     features,
-  ) => `選択した DYA Studio の機能に対応する、書き込み可能な ZMK ファームウェアを作ってください。Codex Work または Claude Cowork のこのクラウドワークスペースで作業し、成果物を添付してください。
+  ) => `選択した DYA Studio の機能に対応する、書き込み可能な ZMK ファームウェアを作ってください。Codex Work、Claude Cowork、Muse のいずれかのクラウドワークスペースで作業し、成果物を添付してください。
 
 入力リポジトリ: ${repository || "<GitHub 上の zmk-config リポジトリ URL>"}
 Studio が取得したキーボード名（参考情報）: ${deviceName || "不明"}
@@ -53,7 +53,7 @@ ${features || "- 対応させる機能を1つ以上選択してください。"}
     repository,
     deviceName,
     features,
-  ) => `请在当前 Codex Work 或 Claude Cowork 云端工作区中，构建支持所选 DYA Studio 功能的可刷写 ZMK 固件，并附上构建产物。
+  ) => `请在当前 Codex Work、Claude Cowork 或 Muse 云端工作区中，构建支持所选 DYA Studio 功能的可刷写 ZMK 固件，并附上构建产物。
 
 输入仓库: ${repository || "<GitHub 上的 zmk-config 仓库地址>"}
 Studio 读到的键盘名称（仅供参考）: ${deviceName || "未知"}
