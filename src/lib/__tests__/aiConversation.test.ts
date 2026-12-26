@@ -147,7 +147,7 @@ test("the destination request retains continuation without replaying a navigatio
   const chat = new AiConversation();
   chat.user("subsystems", {}, "swap");
   chat.assistant({ message: "switching" });
-  chat.user("keymap", { keys: ["A", "S"] }, "swap", true);
+  chat.user("keymap", { keys: ["A", "S"] }, "swap", { continuation: true });
   expect(JSON.parse(chat.messages[2].content).continuation).toBe(true);
   expect(chat.compactPending()).toBe(true);
   expect(JSON.parse(chat.messages[0].content).continuation).toBe(true);

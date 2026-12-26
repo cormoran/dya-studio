@@ -103,6 +103,7 @@ async function requestPlan(
   rejected?: boolean;
   tab?: AiTab;
   continue?: boolean;
+  refresh?: true;
 }> {
   const response = await fetch("/api/settings-ai", {
     method: "POST",
@@ -328,9 +329,10 @@ export function SettingsAi({
     let destination: AiTab | undefined;
     let operations: unknown;
     let historyReply: string | undefined;
+    let refresh: "available" | "pending" | "used" = "available";
     const notApplied = new Set<string>();
     try {
-      for (let pass = 0; pass < 2; pass++) {
+      while (true) {
         const current = currentTab.current;
         if (!isAiTab(current))
           throw new ChatError(t("Settings changed. Try again."));
@@ -353,7 +355,7 @@ export function SettingsAi({
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
         const local =
-          tab === "keymap" && keyboard.current
+          refresh !== "pending" && tab === "keymap" && keyboard.current
             ? localSwap(request, keyboard.current.selectedLayerIndex)
             : undefined;
         const custom = tab === "trackball" || tab === "settings";
@@ -386,7 +388,10 @@ export function SettingsAi({
           ),
         ].map((index) => ({ index, name: names[index] }));
         const state = tabState(tab, layout, settings, pages, dirtySections);
-        const expected = conversation.user(tab, state, request, pass > 0);
+        const expected = conversation.user(tab, state, request, {
+          continuation: destination !== undefined,
+          refreshed: refresh === "pending",
+        });
         const plan: Awaited<ReturnType<typeof requestPlan>> =
           local ??
           (await requestPlan(
@@ -412,6 +417,28 @@ export function SettingsAi({
               setChat(updated);
             },
           ));
+        signal.throwIfAborted();
+        if (refresh === "pending") {
+          updated = { ...updated, history: [...updated.history, "refresh"] };
+          setChat(updated);
+          refresh = "used";
+        }
+        if (plan.refresh) {
+          if (currentTab.current !== tab)
+            throw new ChatError(t("Settings changed. Try again."));
+          operations = { refresh: true };
+          historyReply = "";
+          if (refresh === "used")
+            throw new ChatError(
+              t(
+                "The AI still could not verify the latest page data. Clarify your request and try again.",
+              ),
+            );
+          refresh = "pending";
+          conversation.assistant({ operations });
+          operations = undefined;
+          continue;
+        }
         historyReply = plan.rejected ? "" : plan.message;
         operations = plan.rejected
           ? null
@@ -434,7 +461,7 @@ export function SettingsAi({
         checkScope(tab, plan.edits, plan.changes, plan.tab);
         if (plan.tab !== undefined) {
           if (
-            pass ||
+            destination ||
             plan.tab === tab ||
             (typeof plan.continue !== "boolean" && plan.continue !== undefined)
           )
@@ -831,7 +858,7 @@ export function SettingsAi({
               </div>
             )}
             {history.map((entry, i) => {
-              if (entry === "compaction")
+              if (typeof entry === "string")
                 return (
                   <div
                     key={i}
@@ -841,7 +868,9 @@ export function SettingsAi({
                       aria-hidden="true"
                       className="h-px flex-1 bg-[var(--color-border)]"
                     />
-                    {t("Conversation context compacted")}
+                    {entry === "compaction"
+                      ? t("Conversation context compacted")
+                      : t("Latest page data sent at AI request")}
                     <span
                       aria-hidden="true"
                       className="h-px flex-1 bg-[var(--color-border)]"

@@ -109,6 +109,7 @@ function responseFormat<T extends z.ZodType, U extends z.ZodType>(
         changes: z.array(change).max(8),
         edits: z.array(item).max(32),
       }),
+      z.strictObject({ refresh: z.literal(true) }),
     ]),
   });
 }
@@ -123,6 +124,7 @@ const userTurn = z.strictObject({
   tab: historyTab,
   request: z.string().trim().min(1).max(1000),
   continuation: z.literal(true).optional(),
+  refreshed: z.literal(true).optional(),
   summary: z.array(z.string().max(actionLimit)).max(summaryLimit).optional(),
   full: z.record(z.string(), z.unknown()).optional(),
   patch: z.array(z.array(z.unknown())).optional(),
@@ -146,6 +148,7 @@ export function parseConversation(body: string) {
     if (message.role === "user") {
       current = userTurn.parse(JSON.parse(message.content));
       if (current.full && current.patch) throw Error();
+      if (current.refreshed && !current.full) throw Error();
       if (current.summary && (i !== 0 || !current.full)) throw Error();
       // Derive references from the replayed history, never from the latest
       // tab alone. Older messages must keep their bytes as the chat grows.

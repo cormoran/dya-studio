@@ -139,12 +139,18 @@ export class AiConversation {
     return chat;
   }
 
-  user<T>(tab: AiTab, state: T, request: string, continuation = false): T {
+  user<T>(
+    tab: AiTab,
+    state: T,
+    request: string,
+    { continuation = false, refreshed = false } = {},
+  ): T {
     // Detach the diff baseline from the live editor and normalize as sent.
     const current = JSON.parse(JSON.stringify(state));
-    const data = this.snapshots.has(tab)
-      ? { patch: diffState(this.snapshots.get(tab), current) }
-      : { full: current };
+    const data =
+      !refreshed && this.snapshots.has(tab)
+        ? { patch: diffState(this.snapshots.get(tab), current) }
+        : { full: current };
     this.snapshots.set(tab, current);
     this.messages.push({
       role: "user",
@@ -156,6 +162,7 @@ export class AiConversation {
             : undefined,
         ...data,
         continuation: continuation || undefined,
+        refreshed: refreshed || undefined,
         request,
       }),
     });
@@ -191,11 +198,11 @@ export class AiConversation {
   compactPending() {
     const last = this.messages.at(-1);
     if (this.messages.length < 3 || last?.role !== "user") return false;
-    const { tab, request, continuation } = JSON.parse(last.content);
+    const { tab, request, continuation, refreshed } = JSON.parse(last.content);
     if (!this.snapshots.has(tab)) return false;
     const state = this.snapshots.get(tab);
     this.compact();
-    this.user(tab, state, request, continuation);
+    this.user(tab, state, request, { continuation, refreshed });
     // Keep the original reference held by the in-flight write plan.
     this.snapshots.set(tab, state);
     return true;
