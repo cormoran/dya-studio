@@ -34,7 +34,7 @@ import {
   type AiKeyboard,
   type Write,
 } from "../lib/aiKeyboard";
-import { aiErrorMessage, settingsAiErrors } from "../lib/settingsAiErrors";
+import { aiErrorMessage } from "../lib/settingsAiErrors";
 import { reportKey, reportingHeaders, shareErrors } from "../lib/aiReporting";
 import { AI_SITE_KEY, BUILD_LABEL, SETTINGS_AI_CODEX } from "../lib/viteEnv";
 import {
@@ -142,13 +142,7 @@ async function requestPlan(
       );
     }
     throw new ChatError(
-      aiErrorMessage(
-        reason,
-        response.status,
-        response.headers.get("Retry-After"),
-        t,
-        BUILD_LABEL ? settingsAiErrors : undefined,
-      ),
+      aiErrorMessage(reason, response.headers.get("Retry-After"), t),
     );
   }
   const { reply, operations, usage }: SettingsAiResponse & { usage?: AiUsage } =

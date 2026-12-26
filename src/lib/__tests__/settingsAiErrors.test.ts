@@ -1,9 +1,5 @@
 import { translate } from "../../i18n/translations";
-import {
-  aiErrorMessage,
-  codexFailure,
-  settingsAiErrors,
-} from "../settingsAiErrors";
+import { aiErrorMessage, codexFailure } from "../settingsAiErrors";
 
 test.each([
   ["ENOENT", "", "missing"],
@@ -38,21 +34,13 @@ test("public chat only shows safe guidance even for legacy or unknown server err
     "secret from upstream",
     null,
   ]) {
-    expect(aiErrorMessage(reason, 502, null, ja)).toBe(
+    expect(aiErrorMessage(reason, null, ja)).toBe(
       "現在 AI を利用できません。しばらくしてからもう一度お試しください。",
     );
   }
-  expect(aiErrorMessage("quota", 429, "20", ja)).toContain("20 秒後");
-  expect(aiErrorMessage("quota", 429, "private data", ja)).not.toContain(
+  expect(aiErrorMessage("quota", "20", ja)).toContain("20 秒後");
+  expect(aiErrorMessage("quota", "private data", ja)).not.toContain(
     "private data",
   );
-  expect(aiErrorMessage("size", 413, null, ja)).toContain("送信データ");
-  expect(ja(settingsAiErrors.openrouter)).toBe(settingsAiErrors.openrouter);
-});
-test("dev diagnostics identify provider failures for both new and old APIs", () => {
-  for (const reason of ["service", "openrouter"]) {
-    expect(
-      aiErrorMessage(reason, 502, null, (key) => key, settingsAiErrors),
-    ).toBe(settingsAiErrors.openrouter + " (HTTP 502)");
-  }
+  expect(aiErrorMessage("size", null, ja)).toContain("送信データ");
 });

@@ -17,13 +17,13 @@ import { loadEnv, type Plugin } from "vite";
 
 import {
   codexFailure,
-  type settingsAiErrors,
+  type SettingsAiError,
 } from "../src/lib/settingsAiErrors";
 
 class CodexError extends Error {
-  readonly reason: keyof typeof settingsAiErrors;
+  readonly reason: SettingsAiError;
   readonly exit?: string | number;
-  constructor(reason: keyof typeof settingsAiErrors, exit?: string | number) {
+  constructor(reason: SettingsAiError, exit?: string | number) {
     super(reason);
     this.reason = reason;
     this.exit = exit;
@@ -115,7 +115,7 @@ export function settingsAiPlugin(mode: string): Plugin {
         const metrics: RequestMetrics = {};
         const fail = (
           code: number,
-          reason: keyof typeof settingsAiErrors,
+          reason: SettingsAiError,
           exit?: number | string,
         ) => {
           server.config.logger.warn(

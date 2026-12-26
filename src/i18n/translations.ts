@@ -1,5 +1,3 @@
-import { BUILD_LABEL } from "../lib/viteEnv";
-
 import type { Language } from "./languages";
 export type { Language };
 
@@ -22,35 +20,6 @@ const ja: Record<string, string> = {
     "現在 AI を利用できません。しばらくしてからもう一度お試しください。",
   "Could not load keyboard settings. Please try again.":
     "キーボードの設定を読み込めませんでした。もう一度お試しください。",
-  ...(BUILD_LABEL
-    ? {
-        "Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_GATEWAY_ID and either CLOUDFLARE_AI_GATEWAY_TOKEN or OPENROUTER_API_KEY in .env.local and restart Vite.":
-          "CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_AI_GATEWAY_ID と、CLOUDFLARE_AI_GATEWAY_TOKEN または OPENROUTER_API_KEY を .env.local に設定し、Vite を再起動してください。",
-        "OpenRouter request failed. Check the model, API key and Cloudflare AI Gateway settings.":
-          "OpenRouter への送信に失敗しました。モデル、API キー、Cloudflare AI Gateway の設定を確認してください。",
-        "Request blocked. Open the local Vite URL directly.":
-          "送信が拒否されました。Vite のローカル URL を直接開いてください。",
-        "Codex CLI not found on the Vite server PATH.":
-          "Vite サーバーの PATH に Codex CLI がありません。",
-        "The Vite server cannot execute Codex.":
-          "Vite サーバーに Codex の実行権限がありません。",
-        "Codex authentication failed. Run codex login.":
-          "Codex の認証に失敗しました。codex login を実行してください。",
-        "Codex usage limit reached. Try again later.":
-          "Codex の利用上限に達しました。時間をおいて再送してください。",
-        "Codex timed out after 60 seconds. Try again.":
-          "Codex が60秒でタイムアウトしました。再送してください。",
-        "Codex could not reach OpenAI. Check your connection.":
-          "Codex から OpenAI に接続できません。通信環境を確認してください。",
-        "Codex returned invalid JSON. Try again.":
-          "Codex の応答が JSON ではありません。再送してください。",
-        "Codex exited with an error. Check the Vite terminal.":
-          "Codex が異常終了しました。Vite のターミナルを確認してください。",
-        "Workers AI request failed": "Workers AI へのリクエストに失敗しました",
-        "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in .env.local and restart Vite.":
-          ".env.local に CLOUDFLARE_ACCOUNT_ID と CLOUDFLARE_API_TOKEN を設定し、Vite を再起動してください。",
-      }
-    : {}),
   "Verifying…": "認証中…",
   "Verification failed. Retry": "認証に失敗しました。再試行",
   "Verification required. Verify and send again.":
@@ -2027,34 +1996,6 @@ const zh: Record<string, string> = {
     "AI 暂时不可用，请稍后重试。",
   "Could not load keyboard settings. Please try again.":
     "无法读取键盘设置，请重试。",
-  ...(BUILD_LABEL
-    ? {
-        "Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_GATEWAY_ID and either CLOUDFLARE_AI_GATEWAY_TOKEN or OPENROUTER_API_KEY in .env.local and restart Vite.":
-          "请在 .env.local 设置 CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_AI_GATEWAY_ID 和 CLOUDFLARE_AI_GATEWAY_TOKEN 或 OPENROUTER_API_KEY 并重启 Vite。",
-        "OpenRouter request failed. Check the model, API key and Cloudflare AI Gateway settings.":
-          "OpenRouter 请求失败，请检查模型、API 密钥及 Cloudflare AI Gateway 设置。",
-        "Request blocked. Open the local Vite URL directly.":
-          "请求被拒绝。请直接打开本地 Vite 地址。",
-        "Codex CLI not found on the Vite server PATH.":
-          "Vite 服务器的 PATH 中找不到 Codex CLI。",
-        "The Vite server cannot execute Codex.": "Vite 服务器无权执行 Codex。",
-        "Codex authentication failed. Run codex login.":
-          "Codex 验证失败，请运行 codex login。",
-        "Codex usage limit reached. Try again later.":
-          "Codex 已达使用上限，请稍后重试。",
-        "Codex timed out after 60 seconds. Try again.":
-          "Codex 在 60 秒后超时，请重试。",
-        "Codex could not reach OpenAI. Check your connection.":
-          "Codex 无法连接 OpenAI，请检查网络。",
-        "Codex returned invalid JSON. Try again.":
-          "Codex 未返回有效 JSON，请重试。",
-        "Codex exited with an error. Check the Vite terminal.":
-          "Codex 异常退出，请查看 Vite 终端。",
-        "Workers AI request failed": "Workers AI 请求失败",
-        "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in .env.local and restart Vite.":
-          "请在 .env.local 设置 CLOUDFLARE_ACCOUNT_ID 和 CLOUDFLARE_API_TOKEN 并重启 Vite。",
-      }
-    : {}),
   "Verifying…": "正在验证…",
   "Verification failed. Retry": "验证失败。重试",
   "Verification required. Verify and send again.": "请验证后重新发送。",
