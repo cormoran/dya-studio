@@ -1,6 +1,7 @@
 import { system } from "../../../scripts/settingsAiPrompt";
 import {
   parseConversation,
+  parseResponse,
   responseSchema,
 } from "../../../scripts/settingsAiPolicy";
 import { prepareInput } from "../../../scripts/settingsAiBackend";
@@ -23,7 +24,7 @@ test("guide contents are fixed across devices and append only as tabs are visite
     original[0].content.split('"full"')[0],
   );
   chat.assistant({ operations: { tab: "trackball", continue: true } });
-  chat.user("trackball", {}, "rotate", true);
+  chat.user("trackball", {}, "rotate", { continuation: true });
   const next = read(chat);
   expect(next.slice(0, 1)).toEqual(original);
   expect(JSON.parse(next[2].content).reference).toContain('"processor"');
@@ -59,6 +60,41 @@ test("device data cannot replace a reference and skipped calls do not consume it
       JSON.stringify([{ role: "user", content: JSON.stringify(row) }]),
     ),
   ).toThrow();
+});
+test("a refresh resends the latest full state and subsequent requests diff from it", () => {
+  const chat = new AiConversation();
+  const initial = { layers: ["Base", "Lower", "Raise"] };
+  const reordered = { layers: ["Base", "Raise", "Lower"] };
+  const request = "Which layer follows Base?";
+  chat.user("keymap", initial, request);
+  const operation = { reply: "", operations: { refresh: true } };
+  expect(parseResponse(operation, "keymap")).toEqual(operation);
+  expect(() =>
+    parseResponse(
+      { ...operation, operations: { refresh: true, edits: [] } },
+      "keymap",
+    ),
+  ).toThrow();
+  chat.assistant({ operations: operation.operations });
+  chat.user("keymap", reordered, request, { refreshed: true });
+  const [, assistant, refreshed] = read(chat);
+  expect(JSON.parse(assistant.content)).toEqual(operation);
+  const row = JSON.parse(refreshed.content);
+  expect(row).toEqual({
+    tab: "keymap",
+    request,
+    full: reordered,
+    refreshed: true,
+  });
+  expect(chat.compactPending()).toBe(true);
+  expect(JSON.parse(read(chat)[0].content)).toMatchObject(row);
+  chat.assistant({ message: "Raise" });
+  chat.user("keymap", reordered, "What about Lower?");
+  expect(JSON.parse(read(chat).at(-1)!.content)).toEqual({
+    tab: "keymap",
+    request: "What about Lower?",
+    patchAfterAppliedOperations: [],
+  });
 });
 test("every validated operation has a guide and the envelope stays compact", async () => {
   const chat = new AiConversation();

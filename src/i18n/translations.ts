@@ -83,6 +83,10 @@ const ja: Record<string, string> = {
   "Listening…": "音声入力中…",
   "Waiting for AI response…": "AI の応答を待っています…",
   "Conversation context compacted": "会話のコンテキストを圧縮しました",
+  "Latest page data sent at AI request":
+    "AI の要求で最新のページ情報を送信しました",
+  "The AI still could not verify the latest page data. Clarify your request and try again.":
+    "AI が最新のページ情報を確認できませんでした。対象や依頼内容を具体的にして、もう一度お試しください。",
   "Resize chat": "チャットのサイズを変更",
   "Voice input failed. Try again or type your request.":
     "音声を認識できませんでした。もう一度話すか、文字で入力してください。",
@@ -2060,6 +2064,9 @@ const zh: Record<string, string> = {
   "Listening…": "正在听取…",
   "Waiting for AI response…": "正在等待 AI 回复…",
   "Conversation context compacted": "已压缩对话上下文",
+  "Latest page data sent at AI request": "已按 AI 请求发送最新页面数据",
+  "The AI still could not verify the latest page data. Clarify your request and try again.":
+    "AI 仍无法确认最新页面数据。请明确您的请求后重试。",
   "Resize chat": "调整聊天窗口大小",
   "Voice input failed. Try again or type your request.":
     "语音识别失败。请重试或手动输入。",

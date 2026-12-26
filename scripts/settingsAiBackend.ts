@@ -227,7 +227,7 @@ export async function generatePlan(
       ...JSON.parse(last.content),
       formatReminder:
         first.problem +
-        ' No operation was applied. Regenerate the same request. Return only a JSON object with reply (string, max 1000 characters) and operations. Use {"changes":[],"edits":[]} for questions, both arrays for edits, {"tab":"keymap","continue":true} for navigation (choose the correct tab and continue flag), or null for rejection. Respect the current tab. No Markdown or extra fields.',
+        ' No operation was applied. Regenerate the same request. Return only a JSON object with reply (string, max 1000 characters) and operations. Use {"changes":[],"edits":[]} for questions, both arrays for edits, {"tab":"keymap","continue":true} for navigation (choose the correct tab and continue flag), {"refresh":true} to request the full current page once, or null for rejection. Respect the current tab. No Markdown or extra fields.',
     }),
   };
   return attempt([...messages.slice(0, -1), corrected]);

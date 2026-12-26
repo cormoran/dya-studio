@@ -59,13 +59,13 @@ test("separate keyboard and Demo sessions resume confirmed history, affinity, us
   expect(restoreChat(first)).toBeUndefined();
   expect(restoreChat(second)?.session).toBe(other.session);
 });
-test("restores compaction summary and visual divider but no stale snapshots", () => {
+test("restores visual dividers and the compaction summary but no stale snapshots", () => {
   const chat = example();
   chat.conversation.compact();
-  chat.history.push("compaction");
+  chat.history.push("refresh", "compaction");
   saveChat(first, chat);
   const restored = restoreChat(first)!;
-  expect(restored.history.at(-1)).toBe("compaction");
+  expect(restored.history.slice(-2)).toEqual(["refresh", "compaction"]);
   restored.conversation.user("keymap", { keys: ["A", "S"] }, "check");
   expect(JSON.parse(restored.conversation.messages[0].content)).toMatchObject({
     summary: ["A ↔ S"],
