@@ -1,9 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync, readdirSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  symlinkSync,
+  utimesSync,
+  rmSync,
+  writeFileSync,
+  readdirSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { collect, source } from "./collect.mjs";
+import { collect } from "./collect.mjs";
 import { pathFor } from "./movie.mjs";
 
 test("collect isolates mismatched folders, defers retries and skips uploaded scenarios", async (t) => {
@@ -15,15 +23,13 @@ test("collect isolates mismatched folders, defers retries and skips uploaded sce
     request: "456-1",
     scenario: "ble",
   };
-  let copies = 0,
-    uploads = 0;
-  const remote = {
-    list: () => ["456-1-usb", "456-1-ble"],
-    pull(name, tmp) {
-      copies++;
-      writeFileSync(join(tmp, "manifest.json"), JSON.stringify(manifest));
-    },
-  };
+  let uploads = 0;
+  const remote = join(dir, "outbox");
+  for (const name of ["456-1-ble", "456-1-usb"]) {
+    const tmp = join(remote, name);
+    mkdirSync(tmp, { recursive: true });
+    writeFileSync(join(tmp, "manifest.json"), JSON.stringify(manifest));
+  }
   const encode = () => ({ path: pathFor(manifest), digest: "b".repeat(64) });
   const send = async (dir, hash) => {
     uploads++;
@@ -34,13 +40,20 @@ test("collect isolates mismatched folders, defers retries and skips uploaded sce
   assert.deepEqual(readdirSync(dir).sort(), [
     "456-1-ble.json",
     "456-1-usb.retry",
+    "outbox",
   ]);
   assert.equal(await collect(remote, dir, send, encode), 0);
-  assert.equal(copies, 2);
+
   assert.equal(uploads, 1);
 });
-test("source only accepts a host alias, relative folder and request-scoped name", () => {
-  assert.throws(() => source("-V", "videos"));
-  assert.throws(() => source("bench", "../private"));
-  assert.throws(() => source("bench", "videos").pull("../other", "."));
+test("unfinished, expired and symlinked scenarios do not queue", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "recording-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const expired = join(dir, "456-1-usb");
+  mkdirSync(expired);
+  utimesSync(expired, 0, 0);
+  mkdirSync(join(dir, ".partial"));
+  symlinkSync(expired, join(dir, "456-1-ble"), "dir");
+  assert.equal(await collect(dir, join(dir, "state")), 0);
+  assert.deepEqual(readdirSync(join(dir, "state")), []);
 });
