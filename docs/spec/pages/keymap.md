@@ -50,7 +50,7 @@ KM-R07: 2キーの combo を preview 上で長押ししてドラッグし、重�
 
 ## 現行の機能仕様
 
-KM-034（ユーザー要求）: preview の [物理モジュール](../../../src/components/PhysicalLayoutModule.tsx) から選択 layer の [エンコーダー編集](keymap-sensors.md)（ROT-006）と [Trackball](trackball.md)（TRACK-019）へ移動できる。小さいエンコーダーとトラックボールの詳細は hover またはタップで開き、内容へポインターを移して操作できる。外側のクリックまたは Escape で閉じる。配置情報の取得失敗時は既存の警告を表示し、位置を推測しない。
+KM-034（ユーザー要求）: preview の [物理モジュール](../../../src/components/PhysicalLayoutModule.tsx) から選択 layer の [エンコーダー編集](keymap-sensors.md)（ROT-006）と [Trackball](trackball.md)（TRACK-019）へ移動できる。トラックボールの詳細では選択中の layer で有効な processor を識別できる。小さいエンコーダーとトラックボールの詳細は hover またはタップで開き、内容へポインターを移して操作できる。外側のクリックまたは Escape で閉じる。配置情報の取得失敗時は既存の警告を表示し、位置を推測しない。
 
 ロータリーエンコーダー、コンボ、マクロ、タップダンスの未対応カードから [AI 用ファームウェア作成プロンプト](../modules/firmware-prompt.md) を開ける（FWPR-001）。
 

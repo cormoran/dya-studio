@@ -199,7 +199,7 @@ describe("SensorRotationConfig", () => {
     const { user } = await setupSensors(
       2,
       <div data-testid="preview">
-        <PhysicalLayoutModule module={module} />
+        <PhysicalLayoutModule layer={mockLayers[0]} module={module} />
       </div>,
     );
     const preview = within(screen.getByTestId("preview"));
@@ -224,7 +224,11 @@ describe("SensorRotationConfig", () => {
         await setupSensors(
           2,
           <div data-testid="preview">
-            <PhysicalLayoutModule module={module} scale={scale} />
+            <PhysicalLayoutModule
+              layer={mockLayers[0]}
+              module={module}
+              scale={scale}
+            />
           </div>,
         );
       const preview = screen.getByTestId("preview");

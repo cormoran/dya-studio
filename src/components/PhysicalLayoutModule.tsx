@@ -16,12 +16,15 @@ import {
   RUNTIME_INPUT_PROCESSOR_SUBSYSTEM_IDENTIFIER,
 } from "../hooks/useRuntimeInputProcessor";
 import {
+  IconCheck,
   IconCircleDot,
   IconDeviceDesktop,
   IconRectangle,
   IconPencil,
   IconHelp,
 } from "@tabler/icons-react";
+import type { Layer } from "../hooks/useKeymap";
+import { hasLayer } from "./macroCombo/comboUtils";
 import type { PhysicalLayoutModulePresentation } from "../hooks/usePhysicalLayoutModules";
 import { RotationArrow } from "./RotationArrow";
 import { useLanguage } from "../hooks/useLanguage";
@@ -31,6 +34,7 @@ const INLINE_ENCODER_SIZE = 80;
 
 interface PhysicalLayoutModuleProps {
   module: PhysicalLayoutModulePresentation;
+  layer: Pick<Layer, "id" | "name">;
   scale?: number;
 }
 
@@ -43,6 +47,7 @@ const moduleIcon = {
 
 export function PhysicalLayoutModule({
   module,
+  layer,
   scale = 1.0,
 }: PhysicalLayoutModuleProps) {
   const { t } = useLanguage();
@@ -215,6 +220,7 @@ export function PhysicalLayoutModule({
                 module.enabled &&
                 (links.length && openProcessor ? (
                   <ProcessorLinks
+                    layer={layer}
                     names={links.map((link) => link.deviceIdentifier)}
                     select={(target) => {
                       setOpen(false);
@@ -298,9 +304,11 @@ function Directions({
 }
 
 function ProcessorLinks({
+  layer,
   names,
   select,
 }: {
+  layer: PhysicalLayoutModuleProps["layer"];
   names: string[];
   select: (target: ProcessorTarget) => void;
 }) {
@@ -320,18 +328,35 @@ function ProcessorLinks({
         {isLoading ? t("Loading...") : t("No matching trackball processor.")}
       </p>
     );
+  const layerName = layer.name || t("Layer {{id}}", { id: layer.id });
   return (
-    <div className="flex flex-wrap gap-2">
-      {matches.map(({ id, name }) => (
-        <button
-          key={id}
-          type="button"
-          className="cursor-pointer rounded-md bg-[var(--color-electric)]/10 hover:bg-[var(--color-electric)]/20 px-3 py-2 font-medium"
-          onClick={() => select({ id, name })}
-        >
-          {t("Trackball")} → {name}
-        </button>
-      ))}
+    <div className="space-y-1">
+      {matches.map(({ id, name, activeLayers }) => {
+        const active = activeLayers === 0 || hasLayer(activeLayers, layer.id);
+        const status = t(
+          active ? "{{layer}} — active" : "{{layer}} — inactive",
+          { layer: layerName },
+        );
+        return (
+          <div key={id} className="flex items-center gap-2">
+            <button
+              type="button"
+              className={`min-w-0 cursor-pointer rounded-md border px-2 py-1 text-[11px] leading-4 font-medium hover:border-[var(--color-electric)] ${active ? "border-[var(--color-electric)]/40 bg-[var(--color-electric)]/10" : "border-[var(--color-border)] bg-[var(--color-surface)]"}`}
+              aria-label={`${t("Trackball")} → ${name} · ${status}`}
+              onClick={() => select({ id, name })}
+            >
+              {t("Trackball")} → {name}
+            </button>
+            <span
+              aria-hidden="true"
+              className={`flex min-w-0 items-center gap-1 text-[11px] ${active ? "font-medium text-[var(--color-electric)]" : "text-[var(--color-text-muted)]"}`}
+            >
+              {active && <IconCheck size={14} className="shrink-0" />}
+              {status}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }

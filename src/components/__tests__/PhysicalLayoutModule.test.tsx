@@ -14,14 +14,15 @@ test("offers only unique, explicitly linked processors and passes the chosen ID"
     isAvailable: true,
     loadProcessors,
     processors: ["mouse", "scroll", "other", "duplicate", "duplicate"].map(
-      (name, id) => ({ name, id }),
+      (name, id) => ({ name, id, activeLayers: id === 0 ? 0 : 1 << 3 }),
     ),
   } as unknown as ReturnType<typeof useRuntimeInputProcessor>);
-  render(
+  const preview = (layer: { id: number; name: string }) => (
     <ModulePreviewContext.Provider
       value={{ encoder: () => undefined, openProcessor }}
     >
       <PhysicalLayoutModule
+        layer={layer}
         module={{
           kind: "trackball",
           enabled: true,
@@ -38,13 +39,26 @@ test("offers only unique, explicitly linked processors and passes the chosen ID"
           ),
         }}
       />
-    </ModulePreviewContext.Provider>,
+    </ModulePreviewContext.Provider>
   );
+  const { rerender } = render(preview({ id: 3, name: "Lower" }));
   expect(loadProcessors).not.toHaveBeenCalled();
   await user.hover(screen.getByRole("button", { name: "Ball" }));
   const tip = within(await screen.findByRole("dialog"));
   expect(tip.getAllByRole("button")).toHaveLength(2);
-  await user.click(tip.getByRole("button", { name: /scroll/ }));
+  expect(
+    tip.getByRole("button", { name: /mouse · Lower — active/ }),
+  ).toBeVisible();
+  expect(
+    tip.getByRole("button", { name: /scroll · Lower — active/ }),
+  ).toBeVisible();
+  rerender(preview({ id: 7, name: "Raise" }));
+  expect(
+    tip.getByRole("button", { name: /mouse · Raise — active/ }),
+  ).toBeVisible();
+  await user.click(
+    tip.getByRole("button", { name: /scroll · Raise — inactive/ }),
+  );
   expect(openProcessor).toHaveBeenCalledWith({ id: 1, name: "scroll" });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

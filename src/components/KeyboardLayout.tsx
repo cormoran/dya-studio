@@ -445,6 +445,7 @@ export function KeyboardLayout({
             <PhysicalLayoutModule
               key={module.identifier}
               module={adjustedModule}
+              layer={layer}
               scale={scale}
             />
           );
