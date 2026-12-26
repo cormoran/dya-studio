@@ -749,7 +749,7 @@ export function SettingsAi({
         type="button"
         aria-expanded={open}
         onClick={() => changeWindowOpen(!open)}
-        className="fixed right-5 bottom-15 z-40 flex h-8 items-center gap-1.5 rounded-full border border-[var(--color-electric)] bg-[var(--color-surface-elevated)] px-4 text-xs font-semibold text-[var(--color-electric)] hover:shadow-glow-electric-sm"
+        className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--color-electric)] bg-[var(--color-surface-elevated)] px-4 text-xs font-semibold text-[var(--color-electric)] hover:shadow-glow-electric-sm"
       >
         <IconSparkles size={15} />
         AI
@@ -757,15 +757,22 @@ export function SettingsAi({
       {open && (
         <div
           ref={floating.ref}
-          style={{
-            ...floating.style,
-            ...(position && size),
-            maxWidth: position ? "calc(100vw - 12px)" : undefined,
-            maxHeight: position ? "calc(100dvh - 12px)" : undefined,
-          }}
+          style={
+            {
+              // Match the centered page card, leaving a 1rem gap beside it.
+              "--card-width":
+                activeTab === "keymap" || activeTab === "trackball"
+                  ? "var(--container-6xl)"
+                  : "var(--container-4xl)",
+              ...floating.style,
+              ...(position && size),
+              maxWidth: position ? "calc(100vw - 12px)" : undefined,
+              maxHeight: position ? "calc(100dvh - 12px)" : undefined,
+            } as React.CSSProperties
+          }
           role="dialog"
           aria-label={t("AI settings")}
-          className="fixed bottom-0 right-0 sm:bottom-26 sm:right-5 z-[41] flex flex-col w-full h-[50dvh] max-h-dvh sm:w-96 sm:h-[min(29rem,calc(100dvh-7rem))] sm:max-h-[calc(100dvh-7rem)] rounded-t-2xl sm:rounded-b-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl text-[var(--color-text)] text-sm overflow-hidden"
+          className="fixed bottom-0 right-0 sm:bottom-16 sm:right-[max(1.25rem,calc((100%_-_var(--card-width))_/_2_-_25rem))] z-[41] flex flex-col w-full h-[50dvh] max-h-dvh sm:w-96 sm:h-[min(29rem,calc(100dvh-7rem))] sm:max-h-[calc(100dvh-7rem)] rounded-t-2xl sm:rounded-b-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl text-[var(--color-text)] text-sm overflow-hidden"
         >
           <header
             {...floating.handleProps}
@@ -843,7 +850,7 @@ export function SettingsAi({
               <div className="space-y-1">
                 <p>
                   {t(
-                    "Try swapping A and S, remapping a key, or adjusting combo timing.",
+                    "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”",
                   )}
                 </p>
                 <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">

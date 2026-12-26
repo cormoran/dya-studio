@@ -66,8 +66,8 @@ const ja: Record<string, string> = {
     "キーボードの設定に関するご依頼のみお手伝いできます。",
   "Key not found or ambiguous. Specify the layer and key position.":
     "キーが見つからないか、複数あります。レイヤーとキー位置を指定してください。",
-  "Try swapping A and S, remapping a key, or adjusting combo timing.":
-    "A と S を入れ替えたり、キーの割り当てやコンボの判定時間を変えたりできます。",
+  "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
+    "どんな設定にしますか？\n「A と S を入れ替えて」\n「ESCと１のコンボでバッククォートを入力」\n「トラックボールの速さを２倍に」",
   "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.":
     "入力内容とキーボードの設定は、処理のためサーバーに送信されます。どちらもAIの学習には使用されません。",
   "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.":
@@ -2058,8 +2058,8 @@ const zh: Record<string, string> = {
   "I can only help with keyboard settings.": "我只能协助设置键盘。",
   "Key not found or ambiguous. Specify the layer and key position.":
     "找不到按键或匹配多个按键。请指定层和按键位置。",
-  "Try swapping A and S, remapping a key, or adjusting combo timing.":
-    "试试交换 A 和 S、重新映射按键或调整组合键时间。",
+  "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
+    "想调整什么设置？比如：\n“交换 A 和 S”\n“同时按 Esc 和 1 输入反引号”\n“把轨迹球速度调到原来的两倍”",
   "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.":
     "输入内容和键盘设置会发送到服务器进行处理，不会用于训练 AI 模型。",
   "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.":

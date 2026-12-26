@@ -323,29 +323,30 @@ function AppContent() {
         </motion.div>
       )}
 
-      {(IS_LOCAL_DEVELOPMENT || AI_SITE_KEY) && connection.isConnected && (
-        <SettingsAi
-          key={chatKey}
-          storageKey={chatKey}
-          activeTab={activeTab}
-          navigate={setActiveTabWithTracking}
-          keyboard={aiRef}
-          pages={{ trackball, connection: aiConnection }}
-          onOpen={() => setPrepareAi(true)}
-        />
-      )}
+      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
+        {(IS_LOCAL_DEVELOPMENT || AI_SITE_KEY) && connection.isConnected && (
+          <SettingsAi
+            key={chatKey}
+            storageKey={chatKey}
+            activeTab={activeTab}
+            navigate={setActiveTabWithTracking}
+            keyboard={aiRef}
+            pages={{ trackball, connection: aiConnection }}
+            onOpen={() => setPrepareAi(true)}
+          />
+        )}
 
-      {connection.isConnected && isDevtoolAvailable && (
-        <button
-          className="fixed bottom-5 right-5 z-40 h-8 px-3 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:border-[var(--color-electric)] hover:shadow-glow-electric-sm transition-all duration-200 flex items-center justify-center text-[10px] font-sans font-medium tracking-wide"
-          onClick={() => setDevtoolOpen((v) => !v)}
-          title={t("Debug Tool")}
-          aria-label={t("Debug Tool")}
-        >
-          {t("Debug Tool")}
-        </button>
-      )}
-
+        {connection.isConnected && isDevtoolAvailable && (
+          <button
+            className="h-8 px-3 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:border-[var(--color-electric)] hover:shadow-glow-electric-sm transition-all duration-200 flex items-center justify-center text-[10px] font-sans font-medium tracking-wide"
+            onClick={() => setDevtoolOpen((v) => !v)}
+            title={t("Debug Tool")}
+            aria-label={t("Debug Tool")}
+          >
+            {t("Debug Tool")}
+          </button>
+        )}
+      </div>
       {connection.isConnected && isDevtoolAvailable && devtoolOpen && (
         <DevtoolWindow onClose={() => setDevtoolOpen(false)} />
       )}
