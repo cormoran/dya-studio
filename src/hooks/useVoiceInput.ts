@@ -5,6 +5,7 @@ interface Recognition {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  onstart: () => void;
   onresult: (event: { results: SpeechRecognitionResultList }) => void;
   onerror: (event: { error: string }) => void;
   onend: () => void;
@@ -15,6 +16,8 @@ interface Recognition {
 
 type RecognitionConstructor = new () => Recognition;
 const idleMs = 2000;
+const silenceMs = 30000;
+const endGraceMs = 3000;
 
 export function useVoiceInput(enabled: boolean, connection: unknown) {
   const { language, t } = useLanguage();
@@ -53,6 +56,7 @@ export function useVoiceInput(enabled: boolean, connection: unknown) {
     const failed = t("Voice input failed. Try again or type your request.");
     let current: Recognition | undefined;
     let timer: number | undefined;
+    let watchdog: number | undefined;
     let restart: number | undefined;
     let pending = "";
     let completed = "";
@@ -62,6 +66,7 @@ export function useVoiceInput(enabled: boolean, connection: unknown) {
       active.current = null;
       window.clearTimeout(timer);
       window.clearTimeout(restart);
+      window.clearTimeout(watchdog);
       setListening(false);
       setTranscript("");
       current?.abort();
@@ -87,9 +92,26 @@ export function useVoiceInput(enabled: boolean, connection: unknown) {
         recognition.continuous = true;
         recognition.interimResults = true;
         const live = () => active.current === finish && current === recognition;
+        // Some engines stop delivering events without ending the session.
+        // Invalidate it before aborting so late results cannot edit the keyboard.
+        let stopping = false;
+        function watch() {
+          if (!live()) return;
+          window.clearTimeout(watchdog);
+          watchdog = window.setTimeout(
+            () => {
+              if (!live()) return;
+              endSession();
+              recognition.abort();
+            },
+            stopping ? endGraceMs : silenceMs,
+          );
+        }
+        recognition.onstart = watch;
         recognition.onresult = ({ results }) => {
           if (!live()) return;
           window.clearTimeout(timer);
+          if (!stopping) watch();
           const segments = Array.from(results).slice(consumed);
           final = segments.every((r) => r.isFinal);
           pending = [
@@ -116,14 +138,23 @@ export function useVoiceInput(enabled: boolean, connection: unknown) {
           else
             timer = window.setTimeout(() => {
               if (final) send();
-              else if (live()) {
+              else if (live() && !stopping) {
+                stopping = true;
+                watch();
                 waitingForFinal = true;
                 recognition.stop();
               }
             }, idleMs);
         };
         recognition.onerror = ({ error }) => {
-          if (!live() || error === "no-speech") return;
+          if (!live()) return;
+          if (error === "no-speech") {
+            if (!stopping) {
+              stopping = true;
+              watch();
+            }
+            return;
+          }
           finish();
           setError(
             error === "not-allowed" || error === "service-not-allowed"
@@ -131,8 +162,9 @@ export function useVoiceInput(enabled: boolean, connection: unknown) {
               : failed,
           );
         };
-        recognition.onend = () => {
+        function endSession() {
           if (!live()) return;
+          window.clearTimeout(watchdog);
           current = undefined;
           if (!final || waitingForFinal) {
             // Never send an unconfirmed hypothesis.
@@ -142,7 +174,11 @@ export function useVoiceInput(enabled: boolean, connection: unknown) {
             waitingForFinal = false;
           } else completed = pending;
           restart = window.setTimeout(listen, 300);
-        };
+        }
+        recognition.onend = endSession;
+        // The first start may still be waiting for microphone permission.
+        // Automatic restarts can stall even before the start event.
+        if (restart !== undefined) watch();
         recognition.start();
       } catch {
         finish();

@@ -6,9 +6,11 @@ class MockRecognition {
   lang = "";
   start = () => {
     MockRecognition.last = this;
+    this.onstart();
   };
   stop = jest.fn();
   abort = jest.fn();
+  onstart!: () => void;
   onresult!: (event: unknown) => void;
   onend!: () => void;
   onerror!: (event: { error: string }) => void;
@@ -130,4 +132,58 @@ test("backgrounding stops recognition and drops unsent speech", () => {
   } finally {
     hidden.mockRestore();
   }
+});
+
+test.each(["interim", "final", "no-speech", "silence"])(
+  "recovers from a missing end event after %s without replaying speech",
+  (scenario) => {
+    const { mic, submit, result } = setup();
+    if (scenario === "no-speech")
+      act(() => mic.onerror({ error: "no-speech" }));
+    if (scenario === "interim" || scenario === "final") {
+      mic.say("draft", false);
+      wait(2000);
+      if (scenario === "final") mic.say("confirmed");
+    }
+    wait(scenario === "silence" ? 30000 : 3000);
+    expect(mic.abort).toHaveBeenCalledTimes(1);
+    wait(300);
+    const next = MockRecognition.last;
+    expect(next).not.toBe(mic);
+    expect(result.current.transcript).toBe("");
+    mic.say("stale");
+    act(() => mic.onend());
+    next.say("new");
+    wait(2000);
+    expect(submit.mock.calls).toEqual(
+      scenario === "final" ? [["confirmed"], ["new"]] : [["new"]],
+    );
+  },
+);
+
+test("cancelling during recovery prevents restart", () => {
+  const { mic, result } = setup();
+  wait(30000);
+  act(() => result.current.cancel());
+  wait(31000);
+  expect(MockRecognition.last).toBe(mic);
+  expect(result.current.listening).toBe(false);
+});
+
+test("recovers if a restarted recognizer never reports startup", () => {
+  const { mic, submit } = setup();
+  act(() => mic.onend());
+  class SilentRecognition extends MockRecognition {
+    override start = () => {
+      MockRecognition.last = this;
+    };
+  }
+  browser.webkitSpeechRecognition = SilentRecognition;
+  wait(300);
+  const stalled = MockRecognition.last;
+  wait(30300);
+  expect(stalled.abort).toHaveBeenCalled();
+  MockRecognition.last.say("back");
+  wait(2000);
+  expect(submit.mock.calls).toEqual([["back"]]);
 });
