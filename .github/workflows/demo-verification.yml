@@ -15,7 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          fetch-depth: 2
           persist-credentials: false
+      # Keep scheduled and manual runs on the event revision. A release PR's
+      # head is the second parent of GitHub's synthetic test merge.
+      - name: Select the release candidate
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/run-')
+        env:
+          RELEASE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD^2)" = "$RELEASE_SHA"
+          git switch --detach HEAD^2
       - uses: actions/setup-node@v6
         with:
           node-version: 24

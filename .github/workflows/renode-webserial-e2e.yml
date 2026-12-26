@@ -220,6 +220,7 @@ jobs:
         if: matrix.dut.keymap_overlay != '' || contains(matrix.dut.build, '_overlay-src')
         uses: actions/checkout@v5
         with:
+          ref: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/run-') && github.event.pull_request.head.sha || github.sha }}
           path: _overlay-src
       - name: Overlay multi-layer keymap onto renode_tester shield
         if: matrix.dut.keymap_overlay != ''
@@ -270,6 +271,9 @@ jobs:
     steps: &e2e-steps
       - name: Checkout dya-studio
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/run-') && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Build dya-studio dist
         uses: actions/setup-node@v6

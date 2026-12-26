@@ -57,6 +57,7 @@ jobs:
         with:
           # Resolve the trusted main revision from this event, even on a delayed run.
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:

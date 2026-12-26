@@ -42,16 +42,18 @@ jobs:
       - name: Tag released commit
         env:
           VERSION: ${{ steps.check.outputs.version }}
-          MERGE_SHA: ${{ steps.check.outputs.sha }}
+          RELEASE_SHA: ${{ steps.check.outputs.sha }}
         run: |
           if git rev-parse --verify "refs/tags/v$VERSION" >/dev/null 2>&1; then
             TAG_SHA=$(git rev-list -n 1 "v$VERSION")
-            if [ "$TAG_SHA" != "$MERGE_SHA" ]; then
-              echo "v$VERSION already points to $TAG_SHA, expected $MERGE_SHA" >&2
+            if [ "$TAG_SHA" != "$RELEASE_SHA" ]; then
+              echo "v$VERSION already points to $TAG_SHA, expected $RELEASE_SHA" >&2
               exit 1
             fi
           else
-            git tag "v$VERSION" "$MERGE_SHA"
+            # Squash merges can leave the prepared SHA outside main's history.
+            git fetch --no-tags origin "$RELEASE_SHA"
+            git tag "v$VERSION" "$RELEASE_SHA"
             git push origin "v$VERSION"
           fi
 
@@ -72,9 +74,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.check.outputs.version }}
+          RELEASE_SHA: ${{ steps.check.outputs.sha }}
         run: |
-          gh workflow run electron.yml \
-            --field release_tag="v$VERSION"
+          gh workflow run electron.yml --ref main \
+            --field release_tag="v$VERSION" --field expected_sha="$RELEASE_SHA"
 
       - name: Delete release branch
         env:
