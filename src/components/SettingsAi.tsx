@@ -304,7 +304,11 @@ export function SettingsAi({
     connection,
   );
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (log.current)
+      log.current.scrollTop =
+        history.length || pending.length || voice.listening || voice.transcript
+          ? log.current.scrollHeight
+          : 0;
   }, [history, pending, open, voice.transcript, voice.listening]);
 
   function clearChat() {
@@ -856,66 +860,79 @@ export function SettingsAi({
             className="flex-1 overflow-y-auto p-4 space-y-3 break-words whitespace-pre-wrap"
           >
             {!history.length && !pending.length && (
-              <div className="space-y-1">
+              <div className="flex min-h-full flex-col gap-4">
                 <p>
                   {t(
                     "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”",
                   )}
                 </p>
-                <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-                  {SETTINGS_AI_CODEX
-                    ? t(
-                        "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.",
-                      )
-                    : t(
-                        "Your input and keyboard settings are sent to a server. AI providers do not use inputs or outputs for training.",
-                      )}
-                </p>
-                {AI_SITE_KEY && (
-                  <div className="space-y-2 pt-1 text-xs leading-relaxed">
-                    <p className="text-[var(--color-text-muted)]">
-                      {t(
-                        "DYA Studio uses usage and error counts by browser and keyboard name for development. Data is kept for 30 days.",
-                      )}
-                    </p>
-                    <label className="flex cursor-pointer items-start gap-2">
-                      <input
-                        type="checkbox"
-                        role="switch"
-                        className="peer sr-only"
-                        checked={details}
-                        onChange={(e) => {
-                          const next = e.currentTarget.checked;
-                          try {
-                            localStorage.setItem(
-                              reportKey,
-                              next ? "ON" : "OFF",
-                            );
-                            setDetails(next);
-                            setStorageError(false);
-                          } catch {
-                            setDetails(false);
-                            setStorageError(true);
-                          }
-                        }}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="mt-0.5 h-4 w-8 shrink-0 rounded-full bg-[var(--color-text-muted)] p-0.5 after:block after:size-3 after:rounded-full after:bg-white peer-checked:bg-[var(--color-electric)] peer-checked:after:translate-x-4 peer-focus-visible:outline-2"
-                      />
-                      {t(
-                        "Also share my last request and the AI response when an AI request fails.",
-                      )}
-                    </label>
-                    {storageError && (
-                      <p role="alert">
+                <div className="mt-auto space-y-3 text-xs leading-relaxed">
+                  <ul className="list-disc space-y-1 pl-4 text-[var(--color-text-muted)]">
+                    <li>
+                      {SETTINGS_AI_CODEX
+                        ? t(
+                            "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.",
+                          )
+                        : t(
+                            "Your input and keyboard settings are sent to a server. AI providers do not use inputs or outputs for training.",
+                          )}
+                    </li>
+                    {AI_SITE_KEY && (
+                      <li>
                         {t(
-                          "Sharing is off for now. Could not save this preference.",
+                          "Anonymous statistics such as usage and error counts help improve DYA Studio.",
+                        )}
+                      </li>
+                    )}
+                  </ul>
+                  {AI_SITE_KEY && (
+                    <div className="space-y-1">
+                      <label className="flex cursor-pointer items-start gap-2">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          aria-describedby="ai-error-sharing-description"
+                          className="peer sr-only"
+                          checked={details}
+                          onChange={(e) => {
+                            const next = e.currentTarget.checked;
+                            try {
+                              localStorage.setItem(
+                                reportKey,
+                                next ? "ON" : "OFF",
+                              );
+                              setDetails(next);
+                              setStorageError(false);
+                            } catch {
+                              setDetails(false);
+                              setStorageError(true);
+                            }
+                          }}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 h-4 w-8 shrink-0 rounded-full bg-[var(--color-text-muted)] p-0.5 after:block after:size-3 after:rounded-full after:bg-white peer-checked:bg-[var(--color-electric)] peer-checked:after:translate-x-4 peer-focus-visible:outline-2"
+                        />
+                        {t("Share error details")}
+                      </label>
+                      <p
+                        id="ai-error-sharing-description"
+                        className="text-[var(--color-text-muted)]"
+                      >
+                        {t(
+                          "When enabled, if the AI fails to respond correctly, your last request and the AI response are used to improve DYA Studio.",
                         )}
                       </p>
-                    )}
-                  </div>
-                )}
+                      {storageError && (
+                        <p role="alert">
+                          {t(
+                            "Sharing is off for now. Could not save this preference.",
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
             {history.map((entry, i) => {

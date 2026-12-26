@@ -68,10 +68,11 @@ const ja: Record<string, string> = {
     "キーが見つからないか、複数あります。レイヤーとキー位置を指定してください。",
   "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
     "どんな設定にしますか？\n「A と S を入れ替えて」\n「ESCと１のコンボでバッククォートを入力」\n「トラックボールの速さを２倍に」",
-  "DYA Studio uses usage and error counts by browser and keyboard name for development. Data is kept for 30 days.":
-    "DYA Studio の開発に、ブラウザー別・キーボード名別の使用量とエラー件数を利用します。データの保存期間は30日間です。",
-  "Also share my last request and the AI response when an AI request fails.":
-    "AI のエラー時に、直前の依頼文と AI の回答も開発のために共有する",
+  "Anonymous statistics such as usage and error counts help improve DYA Studio.":
+    "使用量やエラー件数などの匿名統計情報は DYA Studio の開発のために利用されます",
+  "Share error details": "エラー内容を共有する",
+  "When enabled, if the AI fails to respond correctly, your last request and the AI response are used to improve DYA Studio.":
+    "ON にすると AI がうまく応答できなかった場合に直前の依頼文と AI の回答が開発のために利用されます",
   "Sharing is off for now. Could not save this preference.":
     "設定を保存できなかったため、一時的に共有をオフにしました。",
   "Your input and keyboard settings are sent to a server. AI providers do not use inputs or outputs for training.":
@@ -2066,10 +2067,11 @@ const zh: Record<string, string> = {
     "找不到按键或匹配多个按键。请指定层和按键位置。",
   "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
     "想调整什么设置？比如：\n“交换 A 和 S”\n“同时按 Esc 和 1 输入反引号”\n“把轨迹球速度调到原来的两倍”",
-  "DYA Studio uses usage and error counts by browser and keyboard name for development. Data is kept for 30 days.":
-    "DYA Studio 会按浏览器和键盘名称统计用量和错误次数，用于产品开发。数据保留 30 天。",
-  "Also share my last request and the AI response when an AI request fails.":
-    "AI 请求失败时，也分享最后一次请求和 AI 回复，用于产品开发。",
+  "Anonymous statistics such as usage and error counts help improve DYA Studio.":
+    "使用量、错误次数等匿名统计信息会用于 DYA Studio 的开发。",
+  "Share error details": "分享错误详情",
+  "When enabled, if the AI fails to respond correctly, your last request and the AI response are used to improve DYA Studio.":
+    "开启后，如果 AI 未能正常回复，最后一次请求和 AI 的回答将用于改进 DYA Studio。",
   "Sharing is off for now. Could not save this preference.":
     "无法保存偏好设置，已暂时关闭分享。",
   "Your input and keyboard settings are sent to a server. AI providers do not use inputs or outputs for training.":
