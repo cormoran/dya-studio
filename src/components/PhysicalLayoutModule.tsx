@@ -99,7 +99,7 @@ export function PhysicalLayoutModule({
       INLINE_ENCODER_SIZE;
   const frame = `physical-layout-module absolute border pointer-events-auto flex flex-col items-center justify-center gap-1
     ${module.enabled ? "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text)]" : "bg-[var(--color-surface)]/70 border-dashed border-[var(--color-text-muted)]/40 text-[var(--color-text-muted)] opacity-70"}
-    ${inline ? "rounded-t-[50%] rounded-b-lg" : isRound ? "rounded-full" : "rounded-lg"}`;
+    ${isRound ? "rounded-full" : "rounded-lg"}`;
 
   if (inline)
     return (
@@ -269,7 +269,7 @@ function Directions({
               </span>
             )}
             <span
-              className={`encoder-binding-trigger font-medium rounded-md border border-[var(--color-border)] group-hover:border-[var(--color-electric)] bg-[var(--color-surface-elevated)] group-hover:text-[var(--color-electric)] ${inline ? "w-[calc(100%-6px)] truncate text-xs leading-7 px-0.5 shadow-sm" : "w-full break-words p-2"}`}
+              className={`encoder-binding-trigger font-medium rounded-md border border-[var(--color-border)] group-hover:border-[var(--color-electric)] bg-[var(--color-surface-elevated)] group-hover:text-[var(--color-electric)] ${inline ? `w-full truncate text-xs leading-7 px-0.5 shadow-sm ${clockwise ? "translate-x-[3px]" : "-translate-x-[3px]"}` : "w-full break-words p-2"}`}
             >
               {value}
             </span>
