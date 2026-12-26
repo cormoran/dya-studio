@@ -5,14 +5,38 @@ import {
   loadImage,
   type Image,
 } from "@napi-rs/canvas";
-import { getReleases, isUpcoming } from "../src/i18n/releaseNotes";
+import {
+  CHANGE_CATEGORIES,
+  getReleases,
+  isUpcoming,
+  localizeText,
+  type Release,
+} from "../src/i18n/releaseNotes";
 import { releaseCard } from "../src/lib/releaseShare";
 import { languages, type Language } from "../src/i18n/languages";
 import type { Plugin } from "vite";
 
 type Card = ReturnType<typeof releaseCard>;
 
-function draw(card: Card, language: Language, logo: Image, version: string) {
+// Prefer curated highlights, then cover different categories before repeating one.
+export function cardHighlights(release: Release, language: Language) {
+  const groups = CHANGE_CATEGORIES.map((c) => release.changes[c] ?? []);
+  const candidates = [
+    ...(release.summary?.highlights ?? []),
+    ...groups.map((group) => group[0]),
+    ...groups.flatMap((group) => group.slice(1)),
+  ];
+  const texts = new Set<string>();
+  for (const item of candidates) {
+    if (item) texts.add(localizeText(item, language));
+    if (texts.size === 3) break;
+  }
+  if (!texts.size && release.summary?.lead)
+    texts.add(localizeText(release.summary.lead, language));
+  return [...texts];
+}
+
+function draw(card: Card, language: Language, logo: Image, release: Release) {
   const canvas = createCanvas(1200, 600);
   const ctx = canvas.getContext("2d");
   const bg = ctx.createLinearGradient(0, 600, 1200, 0);
@@ -22,7 +46,8 @@ function draw(card: Card, language: Language, logo: Image, version: string) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1200, 600);
   ctx.save();
-  ctx.translate(803, -84);
+  ctx.translate(914, -65);
+  ctx.scale(0.65, 0.65);
   ctx.rotate(0.22);
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 5; col++) {
@@ -44,37 +69,87 @@ function draw(card: Card, language: Language, logo: Image, version: string) {
   }
   ctx.restore();
   const font = language === "zh" ? "SC" : "JP";
+  ctx.fillStyle = "#fff";
+  ctx.font = `bold 48px ${font}`;
+  ctx.fillText("DYA Studio", 62, 83);
   ctx.fillStyle = "#65f7dc";
-  ctx.font = `bold 36px ${font}`;
-  ctx.fillText("DYA Studio", 70, 95);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `bold 78px ${font}`;
-  ctx.fillText(card.label, 66, 209);
-  ctx.font = `bold 46px ${font}`;
+  ctx.font = `bold 34px ${font}`;
+  ctx.fillText(card.label, 355, 81);
   ctx.fillStyle = "#a3caff";
-  ctx.fillText(version, 70, 286);
-  ctx.fillStyle = "#ffffff38";
-  ctx.fillRect(70, 330, 1060, 2);
-  ctx.fillStyle = "#f4f7ff";
-  ctx.font = `bold 35px ${font}`;
-  const lines = [""];
-  for (const { segment } of new Intl.Segmenter(language, {
-    granularity: "word",
-  }).segment(card.description)) {
-    const i = lines.length - 1;
-    if (ctx.measureText(lines[i] + segment).width <= 1060) lines[i] += segment;
-    else lines.push(segment.trimStart());
-    if (lines.length > 3) {
-      lines[2] = lines[2].trimEnd();
-      while (ctx.measureText(lines[2] + "…").width > 1060)
-        lines[2] = lines[2].slice(0, -1);
-      lines[2] += "…";
-      break;
-    }
+  ctx.font = `bold 44px ${font}`;
+  ctx.fillText(release.version, 63, 151);
+  const count = CHANGE_CATEGORIES.reduce(
+    (sum, c) => sum + (release.changes[c]?.length ?? 0),
+    0,
+  );
+  if (count) {
+    const afterVersion = ctx.measureText(release.version).width + 95;
+    ctx.font = `bold 27px ${font}`;
+    ctx.fillText(
+      {
+        en: `${count} ${count === 1 ? "change" : "changes"}`,
+        ja: `${count} 件の変更`,
+        zh: `${count} 项更新`,
+      }[language],
+      afterVersion,
+      149,
+    );
   }
-  lines
-    .slice(0, 3)
-    .forEach((line, i) => ctx.fillText(line, 70, 408 + 54 * i, 1060));
+  ctx.fillStyle = "#ffffff38";
+  ctx.fillRect(64, 198, 1072, 2);
+  const highlights = cardHighlights(release, language);
+  if (!highlights.length)
+    highlights.push(
+      {
+        en: "No changes recorded for this release.",
+        ja: "このリリースに記録された変更はありません。",
+        zh: "此版本没有记录更改。",
+      }[language],
+    );
+  const segmenter = new Intl.Segmenter(language, { granularity: "word" });
+  const limit = highlights.length === 1 ? 5 : highlights.length === 2 ? 3 : 2;
+  const wrap = (text: string) => {
+    const lines = [""];
+    for (const { segment } of segmenter.segment(text)) {
+      const i = lines.length - 1;
+      // Keep closing punctuation on the preceding line. fillText fits the extra glyph.
+      if (
+        lines[i] &&
+        !/^[。、，！？：；）」』】.,!?:;)]/u.test(segment) &&
+        ctx.measureText(lines[i] + segment).width > 1030
+      )
+        lines.push(segment.trimStart());
+      else lines[i] += segment;
+      if (lines.length > limit) break;
+    }
+    return lines;
+  };
+  let size = highlights.length === 3 ? 31 : 36;
+  let rows;
+  do {
+    ctx.font = `bold ${size}px ${font}`;
+    rows = highlights.map(wrap);
+    if (rows.every((lines) => lines.length <= limit)) break;
+    size--;
+  } while (size >= 26);
+  let y = 260;
+  for (const lines of rows) {
+    ctx.fillStyle = "#65f7dc";
+    ctx.beginPath();
+    ctx.arc(73, y - 11, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f4f7ff";
+    if (lines.length > limit) {
+      let last = lines[limit - 1].trimEnd();
+      while (ctx.measureText(last + "…").width > 1030) last = last.slice(0, -1);
+      lines[limit - 1] = last + "…";
+    }
+    for (const line of lines.slice(0, limit)) {
+      ctx.fillText(line, 105, y, 1030);
+      y += 46;
+    }
+    y += 26;
+  }
   return canvas.toBuffer("image/jpeg", 92);
 }
 
@@ -147,7 +222,7 @@ export function releaseCards(): Plugin {
           this.emitFile({
             type: "asset",
             fileName: dir + "card.jpg",
-            source: draw(card, language, logo, release.version),
+            source: draw(card, language, logo, release),
           });
         }
       }

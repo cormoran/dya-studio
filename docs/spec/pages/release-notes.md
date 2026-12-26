@@ -52,7 +52,7 @@ REL-007: モバイル幅でBackの文字を隠してもaccessible name `Back`（
 
 - REL-008: 一覧と [Home](home.md) の最新公開版、および同版の共有ページにだけ `Share on X` を表示する。公開版がない場合は表示しない。ReleaseShareLink は現在言語のタイトルと本番の固定 URL を入れた X 投稿画面を別タブで開く。投稿確定・取消は X で行い、Studio は結果を保存しない。
 - REL-009: `/release-notes/<version>/<en|ja|zh>/` は接続不要で指定した公開版だけを表示し、Back は一覧へ移る（S1/S3）。開くだけでは保存言語を変更しない。言語選択時は同じ版の URL に置換し、SHELL-006 に従い保存する。未知の版や言語は共有ページとして扱わない。
-- REL-010: Web 本番ビルドは全公開版の各言語に初期 HTML の canonical・OGP・`summary_large_image` と 1200×600 の JPEG を生成する（releaseCards）。画像と説明には summary lead、先頭 highlight、カテゴリ順の先頭変更、タイトルの順で利用可能なものを採用する。画像内の本文は最大3行。翻訳欠落時は英語を使う。次版追加時も過去版のパスとデータを維持する。
+- REL-010: Web 本番ビルドは全公開版の各言語に初期 HTML の canonical・OGP・`summary_large_image` と 1200×600 の JPEG を生成する（releaseCards）。説明には summary lead、先頭 highlight、カテゴリ順の先頭変更、タイトルの順で利用可能なものを採用する。画像には版番号、変更があれば総件数、最大3件の項目を表示する。summary highlights を優先し、各カテゴリ先頭、残りの変更の順で補う。項目がなければ summary lead または空表示を使う。長文は末尾を省略する。翻訳欠落時は英語を使う。次版追加時も過去版のパスとデータを維持する。
 
 ## 代表ユーザーフロー
 

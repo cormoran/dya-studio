@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { cardHtml } from "../../../scripts/releaseCards";
+import { cardHtml, cardHighlights } from "../../../scripts/releaseCards";
 import { getReleases, isUpcoming } from "../../i18n/releaseNotes";
 import { languages } from "../../i18n/languages";
 import { releaseCard, sharedRelease } from "../releaseShare";
@@ -61,4 +61,27 @@ test("never associates unknown links with the newest release", () => {
   expect(
     sharedRelease(`/release-notes/${getReleases()[1].version}/fr/`),
   ).toBeNull();
+});
+
+test("shows up to three distinct highlights, covering categories before repeats", () => {
+  const change = (en: string) => ({ en, ja: en });
+  const release = {
+    ...getReleases()[1],
+    summary: undefined,
+    changes: {
+      major: [change("one"), change("two")],
+      minor: [change("three")],
+      patch: [change("four")],
+    },
+  };
+  expect(cardHighlights(release, "zh")).toEqual(["one", "three", "four"]);
+  expect(
+    cardHighlights(
+      {
+        ...release,
+        summary: { highlights: [change("editor pick"), change("one")] },
+      },
+      "en",
+    ),
+  ).toEqual(["editor pick", "one", "three"]);
 });
