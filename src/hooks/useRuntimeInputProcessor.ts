@@ -143,13 +143,14 @@ export interface UseRuntimeInputProcessorReturn {
 
 export function useRuntimeInputProcessor(
   autoLoad = true,
+  options?: { unlockGate?: boolean },
 ): UseRuntimeInputProcessorReturn {
   const zmkApp = useContext(ZMKAppContext);
   const {
     subsystem,
     ready,
     call: gatedCall,
-  } = useCustomSubsystem(SUBSYSTEM_IDENTIFIER, CODEC);
+  } = useCustomSubsystem(SUBSYSTEM_IDENTIFIER, CODEC, options);
   const [processors, setProcessors] = useState<InputProcessor[]>([]);
   const [layers, setLayers] = useState<LayerInformation[]>([]);
   const [isLoading, setIsLoading] = useState(false);

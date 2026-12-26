@@ -745,6 +745,8 @@ const ja: Record<string, string> = {
   "PMW3610 Drivers": "PMW3610 ドライバー",
   "This driver is no longer available.":
     "このドライバーは利用できなくなりました。",
+  "Active on layer {{layer}}": "{{layer}} レイヤーで有効",
+  "Active on other layers": "他のレイヤーで有効",
   "Active on layer": "有効なレイヤー",
   "Temp layer": "一時レイヤー",
   "{{layer}} — active": "{{layer}} — 有効",
@@ -1394,6 +1396,14 @@ const ja: Record<string, string> = {
     "現在、値は選択時にリアルタイムで保存されます。",
   "Rotary Encoder": "ロータリーエンコーダー",
   "Sensor {{id}}": "センサー {{id}}",
+  "Physical layout module unavailable.":
+    "物理レイアウトモジュールが利用できません。",
+  "No matching encoder in the physical layout.":
+    "物理レイアウトに対応するエンコーダーがありません。",
+  "No matching sensor for this encoder.":
+    "このエンコーダーに対応するセンサーが見つかりません。",
+  "No matching trackball processor.":
+    "対応するトラックボールのプロセッサーが見つかりません。",
   "Counter-clockwise": "反時計回り",
   Clockwise: "時計回り",
   "Tap Time": "タップ時間",
@@ -2605,6 +2615,8 @@ const zh: Record<string, string> = {
   "Loading...": "加载中...",
   "PMW3610 Drivers": "PMW3610 驱动",
   "This driver is no longer available.": "此驱动已不可用。",
+  "Active on layer {{layer}}": "在 {{layer}} 层生效",
+  "Active on other layers": "在其他层生效",
   "Active on layer": "在层上激活",
   "Temp layer": "临时层",
   "{{layer}} — active": "{{layer}} — 已激活",
@@ -3218,6 +3230,10 @@ const zh: Record<string, string> = {
     "目前，选中后值会实时保存。",
   "Rotary Encoder": "旋转编码器",
   "Sensor {{id}}": "传感器 {{id}}",
+  "Physical layout module unavailable.": "物理布局模块不可用。",
+  "No matching encoder in the physical layout.": "物理布局中没有对应的编码器。",
+  "No matching sensor for this encoder.": "未找到此编码器对应的传感器。",
+  "No matching trackball processor.": "未找到对应的轨迹球处理器。",
   "Counter-clockwise": "逆时针",
   Clockwise: "顺时针",
   "Tap Time": "点击时间",

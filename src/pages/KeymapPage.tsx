@@ -64,11 +64,12 @@ import { useRuntimeTapDance } from "../hooks/useRuntimeTapDance";
 import {
   SensorRotationConfig,
   type EncoderEditor,
+  type EncoderTarget,
 } from "../components/SensorRotationConfig";
 import { LoadingIndicator } from "../components/LoadingIndicator";
 import { useKeymap, getKeymapLoadingLabel } from "../hooks/useKeymap";
 import { usePhysicalLayoutModules } from "../hooks/usePhysicalLayoutModules";
-import { useRuntimeSensorRotate } from "../hooks/useRuntimeSensorRotate";
+import type { ProcessorTarget } from "../contexts/ModulePreviewContext";
 import { useRuntimeMacro } from "../hooks/useRuntimeMacro";
 import { useMacroEditor } from "../components/macroCombo/useMacroEditor";
 import { useRuntimeCombo, type Combo } from "../hooks/useRuntimeCombo";
@@ -97,15 +98,20 @@ import "./keymap.css";
 
 export function KeymapPage({
   aiRef,
+  openProcessor,
   prepareAi = false,
-}: { aiRef?: React.RefObject<AiKeyboard | null>; prepareAi?: boolean } = {}) {
+}: {
+  aiRef?: React.RefObject<AiKeyboard | null>;
+  openProcessor?: (target: ProcessorTarget) => void;
+  prepareAi?: boolean;
+} = {}) {
   const { t } = useLanguage();
   const connection = useContext(ConnectionContext);
   const keyboardLayoutContext = useContext(KeyboardLayoutContext);
   const keymap = useKeymap();
   const physicalLayoutModules = usePhysicalLayoutModules();
   const encoderRef = useRef<EncoderEditor | null>(null);
-  const sensorRotate = useRuntimeSensorRotate();
+
   // Defer macro loading (see the effect below): the macro list is only needed
   // to label macro keys, not to paint the preview, so we don't let its RPCs
   // compete with the keymap load. autoLoad:false suppresses the on-mount fetch.
@@ -164,9 +170,13 @@ export function KeymapPage({
   const [isApplyingBinding, setIsApplyingBinding] = useState(false);
   const applyingBindingRef = useRef(false);
   const selectionRevision = useRef(0);
+  const [encoderTarget, setEncoderTarget] = useState<EncoderTarget | null>(
+    null,
+  );
   const closeSelector = useCallback(() => {
     selectionRevision.current += 1;
     setShowKeycodeSelector(false);
+    setEncoderTarget(null);
     setSelectedKeyPosition(null);
   }, []);
   useEffect(() => {
@@ -220,10 +230,10 @@ export function KeymapPage({
   const [sharedFloatingPosition, setSharedFloatingPosition] =
     useState<FloatingWindowPosition>();
   useEffect(() => {
-    if (!showKeycodeSelector && !showComboBindingSelector) {
+    if (!showKeycodeSelector && !showComboBindingSelector && !encoderTarget) {
       setSharedFloatingPosition(undefined);
     }
-  }, [showComboBindingSelector, showKeycodeSelector]);
+  }, [showComboBindingSelector, showKeycodeSelector, encoderTarget]);
   const comboEditor = useComboEditor({
     immediate: true,
     runtimeCombo,
@@ -365,6 +375,7 @@ export function KeymapPage({
       withUnlock(() => {
         selectionRevision.current += 1;
         setShowComboBindingSelector(false);
+        setEncoderTarget(null);
         setSelectedKeyPosition(keyPosition);
         setShowKeycodeSelector(true);
       }),
@@ -438,6 +449,7 @@ export function KeymapPage({
     closeSelector();
   }, [
     selectedLayerIndex,
+    currentLayer?.id,
     currentLayout,
     connection.isConnected,
     isTabActive,
@@ -571,6 +583,7 @@ export function KeymapPage({
           return false;
         comboEditor.clearModified();
         setShowComboEditor(false);
+        setEncoderTarget(null);
         setShowComboBindingSelector(false);
         return true;
       } finally {
@@ -873,7 +886,7 @@ export function KeymapPage({
     selectorMode === "floating" &&
     isTabActive &&
     connection.isConnected &&
-    (showKeycodeSelector || showComboBindingSelector);
+    (showKeycodeSelector || showComboBindingSelector || encoderTarget !== null);
   useLayoutEffect(() => {
     if (sheetOpen && mobile && pageRef.current) pageRef.current.scrollTop = 0;
   }, [sheetOpen, mobile]);
@@ -905,6 +918,42 @@ export function KeymapPage({
     selectedKeyPosition,
     mobile,
   ]);
+
+  const modeSwitch =
+    selectorMode === "floating" ? (
+      <EditorTooltip
+        content={t("Edit in a dialog that covers the keyboard preview")}
+      >
+        <button
+          type="button"
+          className="p-1 rounded hover:bg-[var(--color-border)]"
+          aria-label={t("Dialog mode")}
+          onClick={() => setSelectorMode("modal")}
+        >
+          <IconArrowsMaximize size={16} />
+        </button>
+      </EditorTooltip>
+    ) : (
+      <EditorTooltip
+        content={t(
+          mobile
+            ? "Edit in a bottom sheet below the keyboard preview"
+            : "Edit beside the keyboard preview while keeping it visible",
+        )}
+      >
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 p-1 sm:px-2 rounded hover:bg-[var(--color-border)]"
+          aria-label={t(mobile ? "Sheet mode" : "Floating mode")}
+          onClick={() => setSelectorMode("floating")}
+        >
+          <IconAppWindow size={16} />
+          <span className="hidden whitespace-nowrap text-xs sm:inline">
+            {t("Floating mode")}
+          </span>
+        </button>
+      </EditorTooltip>
+    );
 
   return createElement(
     RuntimeBehaviorContext.Provider,
@@ -1257,280 +1306,311 @@ export function KeymapPage({
 
             {/* Keyboard Layout */}
             {currentLayer && (
-              <div className="keymap-preview glass-card p-3 sm:p-6 relative">
-                <div className="mb-2 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
-                  <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-                    {inputStream.isAvailable && (
-                      <EditorTooltip
-                        content={t(
-                          "Highlight keys pressed on your keyboard when turned on",
-                        )}
-                      >
-                        <label className="flex min-h-9 cursor-pointer flex-col justify-center items-center gap-0.5 text-[10px] leading-3 text-[var(--color-text-muted)] sm:min-h-8 sm:flex-row sm:gap-1.5 sm:text-xs">
-                          <span>{t("Stream")}</span>
-                          <Switch.Root
-                            checked={inputStream.isEnabled}
-                            onCheckedChange={() =>
-                              void inputStream.toggleStream()
-                            }
-                            disabled={
-                              inputStream.isToggling || keymap.isLoading
-                            }
-                            aria-label={t("Toggle stream mode")}
-                            className="relative h-4 w-7 shrink-0 rounded-full bg-[var(--color-border)] transition-colors data-[state=checked]:bg-[var(--color-electric)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-electric)] disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Switch.Thumb className="block h-3 w-3 translate-x-0.5 rounded-full bg-white transition-transform data-[state=checked]:translate-x-3.5" />
-                          </Switch.Root>
-                        </label>
-                      </EditorTooltip>
-                    )}
-                    {/* Status indicator: unsaved edits (neon), saved-but-
+              <SensorRotationConfig
+                aiRef={encoderRef}
+                selector={{
+                  target: isTabActive ? encoderTarget : null,
+                  onChange: (target) => {
+                    if (target) {
+                      closeSelector();
+                      setShowComboBindingSelector(false);
+                    }
+                    setEncoderTarget(target);
+                  },
+                  presentation: selectorMode,
+                  toolbar: modeSwitch,
+                  floatingAnchorRef: keymapContentAnchorRef,
+                  floatingPosition: sharedFloatingPosition,
+                  onFloatingPositionChange: setSharedFloatingPosition,
+                }}
+                selectedLayerId={currentLayer.id}
+                behaviors={keymap.behaviors}
+                layers={layersForSelector}
+                keyboardLayout={keyboardLayoutContext.layout}
+                physicalLayout={physicalLayoutModules}
+                openProcessor={openProcessor}
+              >
+                <div className="keymap-preview glass-card p-3 sm:p-6 relative">
+                  <div className="mb-2 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                      {inputStream.isAvailable && (
+                        <EditorTooltip
+                          content={t(
+                            "Highlight keys pressed on your keyboard when turned on",
+                          )}
+                        >
+                          <label className="flex min-h-9 cursor-pointer flex-col justify-center items-center gap-0.5 text-[10px] leading-3 text-[var(--color-text-muted)] sm:min-h-8 sm:flex-row sm:gap-1.5 sm:text-xs">
+                            <span>{t("Stream")}</span>
+                            <Switch.Root
+                              checked={inputStream.isEnabled}
+                              onCheckedChange={() =>
+                                void inputStream.toggleStream()
+                              }
+                              disabled={
+                                inputStream.isToggling || keymap.isLoading
+                              }
+                              aria-label={t("Toggle stream mode")}
+                              className="relative h-4 w-7 shrink-0 rounded-full bg-[var(--color-border)] transition-colors data-[state=checked]:bg-[var(--color-electric)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-electric)] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <Switch.Thumb className="block h-3 w-3 translate-x-0.5 rounded-full bg-white transition-transform data-[state=checked]:translate-x-3.5" />
+                            </Switch.Root>
+                          </label>
+                        </EditorTooltip>
+                      )}
+                      {/* Status indicator: unsaved edits (neon), saved-but-
                     customized-from-default (electric/blue), or saved-and-stock
                     (muted). */}
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      aria-atomic="true"
-                      className="flex shrink-0 items-center gap-1.5 px-2 py-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[10px] sm:text-xs"
-                      title={
-                        !keymap.hasUnsavedChanges &&
-                        keymap.isKeymapChangedFromDefault
-                          ? t("Saved — changed from the default keymap")
-                          : undefined
-                      }
-                    >
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          keymap.hasUnsavedChanges
-                            ? "bg-[var(--color-neon)]"
-                            : keymap.isKeymapChangedFromDefault
-                              ? "bg-[var(--color-electric)]"
-                              : "bg-[var(--color-text-muted)]"
-                        }`}
-                      />
-                      <span
-                        className={
-                          keymap.hasUnsavedChanges
-                            ? "text-[var(--color-neon)]"
-                            : keymap.isKeymapChangedFromDefault
-                              ? "text-[var(--color-electric)]"
-                              : "text-[var(--color-text-muted)]"
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        aria-atomic="true"
+                        className="flex shrink-0 items-center gap-1.5 px-2 py-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[10px] sm:text-xs"
+                        title={
+                          !keymap.hasUnsavedChanges &&
+                          keymap.isKeymapChangedFromDefault
+                            ? t("Saved — changed from the default keymap")
+                            : undefined
                         }
                       >
-                        {keymap.hasUnsavedChanges
-                          ? t("Unsaved changes")
-                          : t("Saved")}
-                      </span>
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            keymap.hasUnsavedChanges
+                              ? "bg-[var(--color-neon)]"
+                              : keymap.isKeymapChangedFromDefault
+                                ? "bg-[var(--color-electric)]"
+                                : "bg-[var(--color-text-muted)]"
+                          }`}
+                        />
+                        <span
+                          className={
+                            keymap.hasUnsavedChanges
+                              ? "text-[var(--color-neon)]"
+                              : keymap.isKeymapChangedFromDefault
+                                ? "text-[var(--color-electric)]"
+                                : "text-[var(--color-text-muted)]"
+                          }
+                        >
+                          {keymap.hasUnsavedChanges
+                            ? t("Unsaved changes")
+                            : t("Saved")}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="ml-auto min-w-0">
-                    <Popover.Root>
-                      <Popover.Trigger asChild>
-                        <button
-                          type="button"
-                          aria-label={t("Layout and display")}
-                          aria-description={`${t("Physical Layout")}: ${currentLayout.name || t("Physical Layout")}; ${t("OS Layout")}: ${getLayoutLabel(keyboardLayoutContext.layout)}`}
-                          className="flex h-9 max-w-full items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 text-xs text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-electric)]/50 hover:text-[var(--color-text)] data-[state=open]:border-[var(--color-electric)]/50 sm:h-7 sm:gap-2 sm:px-2.5"
-                        >
-                          <IconKeyboard
-                            size={14}
-                            className="shrink-0 text-[var(--color-text-muted)] max-sm:mr-1.5 max-[360px]:hidden"
-                          />
-                          <span className="flex min-w-0 flex-col items-start gap-0.5 text-[10px] leading-3 sm:flex-row sm:items-center sm:gap-2 sm:text-xs sm:leading-normal">
-                            <span
-                              className="max-w-40 w-full truncate sm:w-auto"
-                              title={currentLayout.name || t("Physical Layout")}
-                            >
-                              {currentLayout.name || t("Physical Layout")}
-                            </span>
-                            <span
-                              aria-hidden="true"
-                              className="hidden h-3 w-px bg-[var(--color-border)] sm:block"
+                    <div className="ml-auto min-w-0">
+                      <Popover.Root>
+                        <Popover.Trigger asChild>
+                          <button
+                            type="button"
+                            aria-label={t("Layout and display")}
+                            aria-description={`${t("Physical Layout")}: ${currentLayout.name || t("Physical Layout")}; ${t("OS Layout")}: ${getLayoutLabel(keyboardLayoutContext.layout)}`}
+                            className="flex h-9 max-w-full items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 text-xs text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-electric)]/50 hover:text-[var(--color-text)] data-[state=open]:border-[var(--color-electric)]/50 sm:h-7 sm:gap-2 sm:px-2.5"
+                          >
+                            <IconKeyboard
+                              size={14}
+                              className="shrink-0 text-[var(--color-text-muted)] max-sm:mr-1.5 max-[360px]:hidden"
                             />
-                            <span className="shrink-0 whitespace-nowrap">
-                              <span className="text-[var(--color-text-muted)]">
-                                OS{" "}
+                            <span className="flex min-w-0 flex-col items-start gap-0.5 text-[10px] leading-3 sm:flex-row sm:items-center sm:gap-2 sm:text-xs sm:leading-normal">
+                              <span
+                                className="max-w-40 w-full truncate sm:w-auto"
+                                title={
+                                  currentLayout.name || t("Physical Layout")
+                                }
+                              >
+                                {currentLayout.name || t("Physical Layout")}
                               </span>
-                              {keyboardLayoutContext.layout === "US_JP"
-                                ? "US (JP)"
-                                : keyboardLayoutContext.layout}
+                              <span
+                                aria-hidden="true"
+                                className="hidden h-3 w-px bg-[var(--color-border)] sm:block"
+                              />
+                              <span className="shrink-0 whitespace-nowrap">
+                                <span className="text-[var(--color-text-muted)]">
+                                  OS{" "}
+                                </span>
+                                {keyboardLayoutContext.layout === "US_JP"
+                                  ? "US (JP)"
+                                  : keyboardLayoutContext.layout}
+                              </span>
                             </span>
-                          </span>
-                          <IconChevronDown
-                            size={12}
-                            className="shrink-0 text-[var(--color-text-muted)]"
-                          />
-                        </button>
-                      </Popover.Trigger>
-                      <Popover.Portal>
-                        <Popover.Content
-                          aria-label={t("Layout and display")}
-                          align="end"
-                          sideOffset={8}
-                          collisionPadding={12}
-                          className="keymap-layout-options z-50 w-72 max-w-[calc(100vw-24px)] space-y-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 shadow-xl"
-                        >
-                          <h3 className="text-sm font-medium text-[var(--color-text)]">
-                            {t("Layout and display")}
-                          </h3>
-                          {/* Physical Layout Selector (if multiple layouts) */}
-                          {keymap.physicalLayouts &&
-                            keymap.physicalLayouts.layouts.length > 1 && (
+                            <IconChevronDown
+                              size={12}
+                              className="shrink-0 text-[var(--color-text-muted)]"
+                            />
+                          </button>
+                        </Popover.Trigger>
+                        <Popover.Portal>
+                          <Popover.Content
+                            aria-label={t("Layout and display")}
+                            align="end"
+                            sideOffset={8}
+                            collisionPadding={12}
+                            className="keymap-layout-options z-50 w-72 max-w-[calc(100vw-24px)] space-y-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 shadow-xl"
+                          >
+                            <h3 className="text-sm font-medium text-[var(--color-text)]">
+                              {t("Layout and display")}
+                            </h3>
+                            {/* Physical Layout Selector (if multiple layouts) */}
+                            {keymap.physicalLayouts &&
+                              keymap.physicalLayouts.layouts.length > 1 && (
+                                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                  <label
+                                    htmlFor="keymap-physical-layout"
+                                    className="text-xs text-[var(--color-text-muted)]"
+                                  >
+                                    {t("Physical Layout")}
+                                  </label>
+                                  <select
+                                    id="keymap-physical-layout"
+                                    value={
+                                      keymap.physicalLayouts.activeLayoutIndex
+                                    }
+                                    onChange={(e) =>
+                                      keymap.setActiveLayout(
+                                        Number(e.target.value),
+                                      )
+                                    }
+                                    className="select-field keymap-layout-select w-full min-w-0 text-xs"
+                                  >
+                                    {keymap.physicalLayouts.layouts.map(
+                                      (layout, index) => (
+                                        <option key={index} value={index}>
+                                          {layout.name ||
+                                            t("Layout {{id}}", {
+                                              id: index + 1,
+                                            })}
+                                        </option>
+                                      ),
+                                    )}
+                                  </select>
+                                </div>
+                              )}
+
+                            {/* Keyboard Layout Selector */}
+                            <div className="flex min-w-0 items-end gap-2">
                               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                                 <label
-                                  htmlFor="keymap-physical-layout"
+                                  htmlFor="keymap-os-layout"
                                   className="text-xs text-[var(--color-text-muted)]"
                                 >
-                                  {t("Physical Layout")}
+                                  {t("OS Layout")}
                                 </label>
                                 <select
-                                  id="keymap-physical-layout"
-                                  value={
-                                    keymap.physicalLayouts.activeLayoutIndex
-                                  }
+                                  id="keymap-os-layout"
+                                  value={keyboardLayoutContext.layout}
                                   onChange={(e) =>
-                                    keymap.setActiveLayout(
-                                      Number(e.target.value),
+                                    keyboardLayoutContext.setLayout(
+                                      e.target
+                                        .value as import("../lib/keyboardLayouts").KeyboardLayoutType,
                                     )
                                   }
                                   className="select-field keymap-layout-select w-full min-w-0 text-xs"
                                 >
-                                  {keymap.physicalLayouts.layouts.map(
-                                    (layout, index) => (
-                                      <option key={index} value={index}>
-                                        {layout.name ||
-                                          t("Layout {{id}}", { id: index + 1 })}
-                                      </option>
-                                    ),
-                                  )}
+                                  {getAvailableLayouts().map((layoutType) => (
+                                    <option key={layoutType} value={layoutType}>
+                                      {getLayoutLabel(layoutType)}
+                                    </option>
+                                  ))}
                                 </select>
                               </div>
-                            )}
-
-                          {/* Keyboard Layout Selector */}
-                          <div className="flex min-w-0 items-end gap-2">
-                            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                              <label
-                                htmlFor="keymap-os-layout"
-                                className="text-xs text-[var(--color-text-muted)]"
-                              >
-                                {t("OS Layout")}
-                              </label>
-                              <select
-                                id="keymap-os-layout"
-                                value={keyboardLayoutContext.layout}
-                                onChange={(e) =>
-                                  keyboardLayoutContext.setLayout(
-                                    e.target
-                                      .value as import("../lib/keyboardLayouts").KeyboardLayoutType,
-                                  )
-                                }
-                                className="select-field keymap-layout-select w-full min-w-0 text-xs"
-                              >
-                                {getAvailableLayouts().map((layoutType) => (
-                                  <option key={layoutType} value={layoutType}>
-                                    {getLayoutLabel(layoutType)}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <>
-                              {/* Tips: */}
-                              <EditorTooltip
-                                content={
-                                  <>
-                                    <div className="mb-1 font-semibold text-[var(--color-electric)]">
-                                      {t("Choose OS's keyboard layout setting")}
-                                    </div>
-                                    <ul className="list-disc pl-4 space-y-1">
-                                      <li>
+                              <>
+                                {/* Tips: */}
+                                <EditorTooltip
+                                  content={
+                                    <>
+                                      <div className="mb-1 font-semibold text-[var(--color-electric)]">
                                         {t(
-                                          "This setting only affects the visual key labels in DYA Studio web UI.",
+                                          "Choose OS's keyboard layout setting",
                                         )}
-                                      </li>
-                                      <li>
-                                        {t(
-                                          "Changing this does not update any firmware setting. The keyboard is detected as US regardless of this setting. Please change the layout setting in your OS if needed. For MacOS, USB connection is always detected as US and cannot be changed for now.",
-                                        )}
-                                      </li>
-                                      <li>
-                                        {t(
-                                          "The selection is saved in your browser's local storage for now.",
-                                        )}
-                                      </li>
-                                    </ul>
-                                  </>
-                                }
-                              >
-                                <button
-                                  type="button"
-                                  className="shrink-0 rounded-md p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-                                  aria-label={t(
-                                    "Choose OS's keyboard layout setting",
-                                  )}
+                                      </div>
+                                      <ul className="list-disc pl-4 space-y-1">
+                                        <li>
+                                          {t(
+                                            "This setting only affects the visual key labels in DYA Studio web UI.",
+                                          )}
+                                        </li>
+                                        <li>
+                                          {t(
+                                            "Changing this does not update any firmware setting. The keyboard is detected as US regardless of this setting. Please change the layout setting in your OS if needed. For MacOS, USB connection is always detected as US and cannot be changed for now.",
+                                          )}
+                                        </li>
+                                        <li>
+                                          {t(
+                                            "The selection is saved in your browser's local storage for now.",
+                                          )}
+                                        </li>
+                                      </ul>
+                                    </>
+                                  }
                                 >
-                                  <IconInfoCircle size={16} />
-                                </button>
-                              </EditorTooltip>
-                            </>
-                          </div>
-                        </Popover.Content>
-                      </Popover.Portal>
-                    </Popover.Root>
+                                  <button
+                                    type="button"
+                                    className="shrink-0 rounded-md p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                                    aria-label={t(
+                                      "Choose OS's keyboard layout setting",
+                                    )}
+                                  >
+                                    <IconInfoCircle size={16} />
+                                  </button>
+                                </EditorTooltip>
+                              </>
+                            </div>
+                          </Popover.Content>
+                        </Popover.Portal>
+                      </Popover.Root>
+                    </div>
                   </div>
+                  <div className="relative hidden sm:block">
+                    {inputStream.isEnabled && <BrowserKeyInputOverlay />}
+                  </div>
+                  <KeyboardLayout
+                    layout={currentLayout}
+                    layer={currentLayer}
+                    layers={keymap.keymap.layers}
+                    behaviors={keymap.behaviors}
+                    selectedKey={selectedKeyPosition}
+                    onKeyClick={handleKeyClick}
+                    onKeyReset={handleKeyReset}
+                    onKeyResetToDefault={handleKeyResetToDefault}
+                    isBindingModified={keymap.isBindingModified}
+                    isBindingOriginalKnown={keymap.isBindingOriginalKnown}
+                    isBindingChangedFromDefault={
+                      keymap.isBindingChangedFromDefault
+                    }
+                    getOriginalBinding={keymap.getOriginalBinding}
+                    getDefaultBinding={keymap.getDefaultBinding}
+                    keyboardLayout={keyboardLayoutContext.layout}
+                    runtimeMacros={runtimeMacro.macros}
+                    combos={isComboAvailable ? runtimeCombo.combos : []}
+                    onComboClick={openComboBinding}
+                    isActive={isTabActive}
+                    onComboDrop={
+                      !keymap.isFullyLoaded || runtimeCombo.isLoading
+                        ? undefined
+                        : (combo, positions) => {
+                            if (!requireUnlocked()) return;
+                            comboEditor.selectCombo(combo);
+                            comboEditor.applyDraftChange(
+                              {
+                                ...comboToDraft(combo, keymap.behaviors),
+                                keyPositions: positions,
+                              },
+                              true,
+                            );
+                          }
+                    }
+                    modules={
+                      physicalLayoutModules.isAvailable
+                        ? physicalLayoutModules.modules
+                        : []
+                    }
+                    highlightedKeys={inputStream.highlightedKeys}
+                    ariaLabel={t("Keyboard layout for {{layer}}", {
+                      layer:
+                        currentLayer.name ||
+                        t("Layer {{id}}", { id: selectedLayerIndex }),
+                    })}
+                  />
                 </div>
-                <div className="relative hidden sm:block">
-                  {inputStream.isEnabled && <BrowserKeyInputOverlay />}
-                </div>
-                <KeyboardLayout
-                  layout={currentLayout}
-                  layer={currentLayer}
-                  layers={keymap.keymap.layers}
-                  behaviors={keymap.behaviors}
-                  selectedKey={selectedKeyPosition}
-                  onKeyClick={handleKeyClick}
-                  onKeyReset={handleKeyReset}
-                  onKeyResetToDefault={handleKeyResetToDefault}
-                  isBindingModified={keymap.isBindingModified}
-                  isBindingOriginalKnown={keymap.isBindingOriginalKnown}
-                  isBindingChangedFromDefault={
-                    keymap.isBindingChangedFromDefault
-                  }
-                  getOriginalBinding={keymap.getOriginalBinding}
-                  getDefaultBinding={keymap.getDefaultBinding}
-                  keyboardLayout={keyboardLayoutContext.layout}
-                  runtimeMacros={runtimeMacro.macros}
-                  combos={isComboAvailable ? runtimeCombo.combos : []}
-                  onComboClick={openComboBinding}
-                  isActive={isTabActive}
-                  onComboDrop={
-                    !keymap.isFullyLoaded || runtimeCombo.isLoading
-                      ? undefined
-                      : (combo, positions) => {
-                          if (!requireUnlocked()) return;
-                          comboEditor.selectCombo(combo);
-                          comboEditor.applyDraftChange(
-                            {
-                              ...comboToDraft(combo, keymap.behaviors),
-                              keyPositions: positions,
-                            },
-                            true,
-                          );
-                        }
-                  }
-                  modules={
-                    physicalLayoutModules.isAvailable
-                      ? physicalLayoutModules.modules
-                      : []
-                  }
-                  highlightedKeys={inputStream.highlightedKeys}
-                  ariaLabel={t("Keyboard layout for {{layer}}", {
-                    layer:
-                      currentLayer.name ||
-                      t("Layer {{id}}", { id: selectedLayerIndex }),
-                  })}
-                />
-              </div>
+              </SensorRotationConfig>
             )}
 
             {physicalLayoutModules.error && (
@@ -1547,24 +1627,6 @@ export function KeymapPage({
               </div>
             )}
 
-            {/* Sensor Rotation Configuration */}
-            {!sensorRotate.isAvailable && (
-              <UnsupportedFeatureCard
-                title={t("Rotary Encoder Configuration")}
-              />
-            )}
-
-            {sensorRotate.isAvailable && currentLayer && (
-              <div className="mt-6">
-                <SensorRotationConfig
-                  aiRef={encoderRef}
-                  selectedLayerId={currentLayer.id}
-                  behaviors={keymap.behaviors}
-                  layers={layersForSelector}
-                  keyboardLayout={keyboardLayoutContext.layout}
-                />
-              </div>
-            )}
             {isComboAvailable ? (
               <section className="glass-card p-4 mt-6" aria-label={t("Combos")}>
                 <div className="flex items-center justify-between gap-3 mb-3">
@@ -2021,40 +2083,7 @@ export function KeymapPage({
                 <IconLink size={16} />
               </button>
             </EditorTooltip>
-            {selectorMode === "floating" ? (
-              <EditorTooltip
-                content={t("Edit in a dialog that covers the keyboard preview")}
-              >
-                <button
-                  type="button"
-                  className="p-1 rounded hover:bg-[var(--color-border)]"
-                  aria-label={t("Dialog mode")}
-                  onClick={() => setSelectorMode("modal")}
-                >
-                  <IconArrowsMaximize size={16} />
-                </button>
-              </EditorTooltip>
-            ) : (
-              <EditorTooltip
-                content={t(
-                  mobile
-                    ? "Edit in a bottom sheet below the keyboard preview"
-                    : "Edit beside the keyboard preview while keeping it visible",
-                )}
-              >
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1.5 p-1 sm:px-2 rounded hover:bg-[var(--color-border)]"
-                  aria-label={t(mobile ? "Sheet mode" : "Floating mode")}
-                  onClick={() => setSelectorMode("floating")}
-                >
-                  <IconAppWindow size={16} />
-                  <span className="hidden whitespace-nowrap text-xs sm:inline">
-                    {t("Floating mode")}
-                  </span>
-                </button>
-              </EditorTooltip>
-            )}
+            {modeSwitch}
           </div>
         }
       />

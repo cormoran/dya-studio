@@ -33,6 +33,7 @@ export type PhysicalLayoutModuleKind =
 
 export interface PhysicalLayoutModulePresentation {
   kind: PhysicalLayoutModuleKind;
+  sensorIndex?: number;
   identifier: string;
   displayName: string;
   label: string;
@@ -109,6 +110,7 @@ export function rotaryEncoderPresentation(
   return [
     {
       kind: "rotary-encoder",
+      sensorIndex: index,
       identifier: `rotary-encoder:${index}`,
       displayName: `Rotary Encoder ${index + 1}`,
       label: "Encoder",

@@ -1,4 +1,6 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import { PhysicalLayoutModule } from "../PhysicalLayoutModule";
+import { rotaryEncoderPresentation } from "../../hooks/usePhysicalLayoutModules";
 import userEvent from "@testing-library/user-event";
 import { SensorRotationConfig } from "../SensorRotationConfig";
 import {
@@ -55,7 +57,7 @@ describe("SensorRotationConfig", () => {
     jest.useRealTimers();
   });
 
-  async function setupSensors(sensorCount = 1) {
+  async function setupSensors(sensorCount = 1, children?: React.ReactNode) {
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     // Different directional bindings catch accidental copying of CW into CCW.
     const cwBinding = {
@@ -92,7 +94,9 @@ describe("SensorRotationConfig", () => {
         selectedLayerId={0}
         behaviors={mockBehaviors}
         layers={mockLayers}
-      />,
+      >
+        {children}
+      </SensorRotationConfig>,
     );
     // Wait for rendered data, not merely for the read RPC to start.
     const inputs = await screen.findAllByDisplayValue("5");
@@ -152,6 +156,113 @@ describe("SensorRotationConfig", () => {
     expect(setLayerCwBindings).not.toHaveBeenCalled();
     expect(setLayerCcwBindings).not.toHaveBeenCalled();
   });
+
+  test.each([true, false])(
+    "explains missing geometry with layout availability %s",
+    async (isAvailable) => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      mockUseRuntimeSensorRotate.mockReturnValue(
+        createMockReturn({
+          isAvailable: true,
+          sensors: [{ index: 2, name: "Encoder" }],
+          getAllLayerBindings: jest.fn().mockResolvedValue([]),
+        }),
+      );
+      render(
+        <SensorRotationConfig
+          selectedLayerId={0}
+          behaviors={mockBehaviors}
+          layers={mockLayers}
+          physicalLayout={{
+            isAvailable,
+            modules: [],
+            isLoading: false,
+            error: null,
+            loadModules: jest.fn(),
+          }}
+        />,
+      );
+      await user.click(screen.getByRole("button", { name: "Physical layout" }));
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(
+        isAvailable
+          ? "No matching encoder in the physical layout."
+          : "Physical layout module unavailable.",
+      );
+    },
+  );
+
+  test("shows the encoder name and the full directional binding tooltip", async () => {
+    const [module] = rotaryEncoderPresentation(
+      { enabled: true, attrs: { size: 150, x: 0, y: 0 } },
+      1,
+    );
+    const { user } = await setupSensors(
+      2,
+      <div data-testid="preview">
+        <PhysicalLayoutModule layer={mockLayers[0]} module={module} />
+      </div>,
+    );
+    const preview = within(screen.getByTestId("preview"));
+    expect(await preview.findByText("Encoder 2")).toBeVisible();
+    const cw = preview.getByRole("button", { name: /Clockwise: A/ });
+    expect(cw).not.toHaveAttribute("title");
+    await user.hover(cw);
+    await advanceTime(250);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Encoder 2 · Clockwise: A",
+    );
+  });
+
+  test.each([1, 0.5])(
+    "opens the matching preview direction at scale %s",
+    async (scale) => {
+      const [module] = rotaryEncoderPresentation(
+        { enabled: true, attrs: { size: 150, x: 0, y: 0 } },
+        1,
+      );
+      const { user, setLayerCwBindings, setLayerCcwBindings } =
+        await setupSensors(
+          2,
+          <div data-testid="preview">
+            <PhysicalLayoutModule
+              layer={mockLayers[0]}
+              module={module}
+              scale={scale}
+            />
+          </div>,
+        );
+      const preview = screen.getByTestId("preview");
+      if (scale < 1) {
+        const trigger = within(preview).getByRole("button", {
+          name: "Rotary Encoder 2",
+        });
+        await within(trigger).findByText("Encoder 2");
+        expect(trigger).toHaveTextContent(/^Encoder 2$/);
+        expect(trigger.querySelectorAll("svg")).toHaveLength(2);
+        await user.click(trigger);
+      }
+      const controls = within(
+        scale < 1 ? await screen.findByRole("dialog") : preview,
+      );
+      expect(
+        await controls.findByRole("button", {
+          name: /Sensor 1 .*Clockwise: A/,
+        }),
+      ).toBeInTheDocument();
+      await user.click(
+        controls.getByRole("button", {
+          name: /Sensor 1 .*Counter-clockwise: B/,
+        }),
+      );
+      expect(
+        await screen.findByText(
+          "Encoder 2 · Sensor 1 · Layer 0: Default · Counter-clockwise",
+        ),
+      ).toBeInTheDocument();
+      expect(setLayerCwBindings).not.toHaveBeenCalled();
+      expect(setLayerCcwBindings).not.toHaveBeenCalled();
+    },
+  );
 
   describe("Tap Time Debouncing", () => {
     test("names each sensor group, direction binding, and tap-time input", async () => {

@@ -1,3 +1,4 @@
+import type { ProcessorTarget } from "../contexts/ModulePreviewContext";
 import { useImperativeHandle } from "react";
 import type { AiTrackball } from "../lib/aiDevice";
 import { FirmwarePromptLink } from "../components/firmware/FirmwarePromptLink";
@@ -171,8 +172,12 @@ function formatScalingValue(value: number): string {
 }
 
 export function TrackballPage({
+  processorTarget,
   aiRef,
-}: { aiRef?: React.RefObject<AiTrackball | null> } = {}) {
+}: {
+  processorTarget?: ProcessorTarget;
+  aiRef?: React.RefObject<AiTrackball | null>;
+} = {}) {
   const { t } = useLanguage();
   const inputProcessor = useRuntimeInputProcessor();
   const {
@@ -292,6 +297,19 @@ export function TrackballPage({
 
   // Track previous processor to detect changes and reset pending state
   const previousProcessorRef = useRef<string | null>(null);
+
+  // Notifications can arrive after navigation. Consume each request only once.
+  const [handledTarget, setHandledTarget] = useState<ProcessorTarget>();
+  if (processorTarget && processorTarget !== handledTarget) {
+    const index = processors.findIndex(
+      (p) => p.id === processorTarget.id && p.name === processorTarget.name,
+    );
+    if (index >= 0) {
+      setHandledTarget(processorTarget);
+      setSelectedProcessorIndex(index);
+      setRightView({ kind: "processor" });
+    }
+  }
 
   // Get the selected processor
   const processor = processors[selectedProcessorIndex] || null;
@@ -623,11 +641,13 @@ export function TrackballPage({
   };
 
   const handleSelectProcessor = (index: number) => {
+    setHandledTarget(processorTarget);
     setSelectedProcessorIndex(index);
     setRightView({ kind: "processor" });
   };
 
   const handleSelectDriver = (customSubsystemIndex: number) => {
+    setHandledTarget(processorTarget);
     setRightView({ kind: "pmw3610", index: customSubsystemIndex });
   };
 

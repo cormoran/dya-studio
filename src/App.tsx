@@ -1,3 +1,4 @@
+import type { ProcessorTarget } from "./contexts/ModulePreviewContext";
 import { sharedRelease } from "./lib/releaseShare";
 import { aiChatKey, expireSavedChats } from "./lib/aiChatSession";
 import { ZMKAppContext } from "@cormoran/zmk-studio-react-hook";
@@ -161,10 +162,21 @@ function AppContent() {
   if (!connection.isConnected && prepareAi) setPrepareAi(false);
   const trackball = useRef<AiTrackball | null>(null);
   const aiConnection = useRef<AiConnection | null>(null);
+  const [processorTarget, setProcessorTarget] = useState<ProcessorTarget>();
+  if (processorTarget && (!connection.isConnected || urlTab !== "trackball"))
+    setProcessorTarget(undefined);
   const tabs = getTabs(
     t,
-    <KeymapPage aiRef={aiRef} prepareAi={prepareAi} />,
-    <TrackballPage aiRef={trackball} />,
+    <KeymapPage
+      openProcessor={(target) => {
+        setProcessorTarget(target);
+        trackPageView(t("Trackball"), pathnameFromTabId("trackball"));
+        navigateToTab("trackball");
+      }}
+      aiRef={aiRef}
+      prepareAi={prepareAi}
+    />,
+    <TrackballPage processorTarget={processorTarget} aiRef={trackball} />,
     <ConnectionPage aiRef={aiConnection} />,
   );
   const { isAvailable: isDevtoolAvailable } = useDevtool();

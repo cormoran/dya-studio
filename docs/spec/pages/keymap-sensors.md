@@ -26,6 +26,12 @@ runtime sensor rotation 対応 device と current layer が必要。Discard/Relo
 
 ## 現行の機能仕様
 
+ROT-006（ユーザー要求）: [物理レイアウト](../../../src/hooks/usePhysicalLayoutModules.ts) の rotaryEncoders 配列の元の添字を sensor index に対応させる。無効な要素や座標のない要素を詰めて数えない。表示直径 80px 以上なら上半分に sensor 名（空なら sensor 番号）を余白を抑えて最大2行で表示し、長い名前は円内で省略する。外枠の半径の 1.1 倍の同心円に沿って左に反時計回り、右に時計回りの [矢印](../../../src/components/RotationArrow.tsx) を置く。先端は塗りつぶした三角形とし、円の下半分の左右に現在の割当ボタンを円周から少し張り出して表示する。80px 未満は円の中央に名前を置き、外周の矢印と名前だけを表示する。ホバーまたはタップで詳細内に両方向の割当を表示する。詳細と設定欄では方向名の横に小さな回転アイコンを添える。どちらも方向を押すと ROT-001 と同じ編集画面を開き、開閉だけでは保存せず、成功時に設定欄とプレビューを更新する。
+
+無効、対応 sensor なし、読込失敗時はプレビューで編集できず、詳細に無効または対応を確認できない旨を表示する。物理レイアウトモジュールがない場合や sensor に対応する位置がない場合は設定欄の情報ボタンから理由を確認できる。
+
+ROT-007（ユーザー要求）: 通常サイズの各方向と設定欄の割当ボタンは hover / focus で [Combo と同じ tooltip](../../../src/components/BindingPreviewTooltip.tsx) に名前の全文・方向・割当を表示する。小さい場合は既存の詳細にまとめる。どの入口も [Keymap](keymap.md) の KM-022 / KM-028 と表示モード・移動位置を共有する。方向切替時は新しい割当を読み込み、layer / タブ変更時は閉じる。表示切替だけでは書き込まない。floating / sheet で選択したらその方向に適用して閉じ、遅い応答で次の編集を閉じない。未完の入力を Escape で破棄する条件は BIND-005 に従う。
+
 ロータリーエンコーダーの未対応表示から [AI 用ファームウェア作成プロンプト](../modules/firmware-prompt.md) を開ける（FWPR-001）。
 
 Popの時計/反時計方向のbinding選択ボタンは淡い青（#e4f5ff）と濃い文字で表示し、hover時は少し強い青（#d2eeff）にする（ROT-001、S1、2026-10-17ユーザー要求）。
@@ -34,7 +40,7 @@ ROT-005の可視見出し（sensor番号・名前・選択layer）はカード�
 
 | ID      | 前提 → 操作                                               | 観測できる結果                                                                                                                                                                                                                                                                  | 保存範囲・副作用                                                                    | 根拠                                 |
 | ------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------ |
-| ROT-001 | 対象 sensor の clockwise/counter-clockwise binding を選択 | modal で behavior を編集。成功応答ならその方向の表示を更新、反対方向は保持                                                                                                                                                                                                      | sensor index + selected layer ID + binding を即 RPC。キーの Save と同一と仮定しない | S1/S2                                |
+| ROT-001 | 対象 sensor の clockwise/counter-clockwise binding を選択 | modal / floating / sheet で behavior を編集。成功応答ならその方向の表示を更新、反対方向は保持                                                                                                                                                                                   | sensor index + selected layer ID + binding を即 RPC。キーの Save と同一と仮定しない | S1/S2                                |
 | ROT-002 | Tap time を変更                                           | 入力値と `pending to save...`、最後の変更から 1500ms 後に存在する両方向の tapMs を書込                                                                                                                                                                                          | 方向ごとに順次 RPC。HTML min=1, step=5、handler は Number 値を受ける                | S1 handleTapTimeChange               |
 | ROT-003 | binding が未設定/ID=0                                     | `Trans` 表示。未知 behavior は `Behavior <id>`。keycode は HID page を含めて名前を解決し、consumer `0xC006F` / `0xC0070` は selector と同じ `☀+` / `☀-`、keyboard `0x7006F` / `0x70070` は `F20` / `F21`。未知 usage は page を含む16進数、modifier は名前の prefix（BIND-024） | 表示 fallback                                                                       | S1 getBindingDisplayName/S4/BIND-024 |
 | ROT-004 | tap time が短い                                           | scroll/mouse move は trigger period（説明中 default 16ms）より長くする注意を表示する条件あり                                                                                                                                                                                    | 注意表示は入力の拒否ではない                                                        | S1 JSX                               |
