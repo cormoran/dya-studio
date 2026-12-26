@@ -1,0 +1,64 @@
+import { readFileSync } from "node:fs";
+import { cardHtml } from "../../../scripts/releaseCards";
+import { getReleases, isUpcoming } from "../../i18n/releaseNotes";
+import { languages } from "../../i18n/languages";
+import { releaseCard, sharedRelease } from "../releaseShare";
+
+const template = readFileSync("index.html", "utf8");
+test.each(languages)(
+  "every published %s card has its own crawler-visible metadata",
+  (lang) => {
+    for (const release of getReleases().filter((r) => !isUpcoming(r))) {
+      const card = releaseCard(release, lang);
+      expect(sharedRelease(card.path)).toEqual({ release, language: lang });
+      const html = new DOMParser().parseFromString(
+        cardHtml(template, card, lang),
+        "text/html",
+      );
+      expect(html.documentElement.lang).toBe(lang);
+      expect(html.title).toContain(release.version);
+      expect(
+        html.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+      ).toBe(card.canonical);
+      expect(
+        html
+          .querySelector('meta[name="twitter:card"]')
+          ?.getAttribute("content"),
+      ).toBe("summary_large_image");
+      for (const [key, value] of Object.entries({
+        url: card.canonical,
+        image: card.image,
+        title: card.title,
+        description: card.description,
+      })) {
+        const tags = html.querySelectorAll(`meta[property="og:${key}"]`);
+        expect(tags).toHaveLength(1);
+        expect(tags[0].getAttribute("content")).toBe(value);
+      }
+    }
+  },
+);
+test("escapes release text and falls back to English for missing translations", () => {
+  const text = 'A & "B"><script id="unexpected"></script>';
+  const card = releaseCard(
+    { ...getReleases()[1], summary: { lead: { en: text, ja: "日本語" } } },
+    "zh",
+  );
+  const doc = new DOMParser().parseFromString(
+    cardHtml(template, card, "zh"),
+    "text/html",
+  );
+  expect(doc.querySelector("#unexpected")).toBeNull();
+  expect(
+    doc
+      .querySelector('meta[property="og:description"]')
+      ?.getAttribute("content"),
+  ).toBe(text);
+});
+test("never associates unknown links with the newest release", () => {
+  expect(sharedRelease("/release-notes/upcoming/ja/")).toBeNull();
+  expect(sharedRelease("/release-notes/2000.01.01.0/en/")).toBeNull();
+  expect(
+    sharedRelease(`/release-notes/${getReleases()[1].version}/fr/`),
+  ).toBeNull();
+});

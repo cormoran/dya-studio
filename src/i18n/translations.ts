@@ -1,6 +1,7 @@
 import { BUILD_LABEL } from "../lib/viteEnv";
 
-export type Language = "en" | "ja" | "zh";
+import type { Language } from "./languages";
+export type { Language };
 
 export type TranslationParams = Record<string, string | number>;
 

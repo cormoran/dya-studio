@@ -4,7 +4,8 @@ import {
 } from "../content/developerGuide";
 import type { Language } from "../i18n/translations";
 
-export const SITE_URL = "https://studio.dya.cormoran.works";
+import { SITE_URL, releaseCard, sharedRelease } from "./releaseShare";
+export { SITE_URL };
 export const PUBLIC_PAGE_PATHS: readonly string[] = [
   "/",
   ...developerGuideRoutes,
@@ -49,6 +50,8 @@ const releases = {
 
 /** Only known public pages get canonical URLs; never include query or hash data. */
 export function getPageMetadata(pathname: string, language: Language) {
+  const shared = sharedRelease(pathname);
+  if (shared) return releaseCard(shared.release, shared.language);
   const guide = getDeveloperGuidePageDefinition(pathname, language);
   const content = guide
     ? { title: `${guide.title} | DYA Studio`, description: guide.description }
@@ -57,6 +60,7 @@ export function getPageMetadata(pathname: string, language: Language) {
       : home[language];
   return {
     ...content,
+    image: SITE_URL + "/og-image.png",
     canonical: PUBLIC_PAGE_PATHS.includes(pathname)
       ? `${SITE_URL}${pathname}`
       : null,

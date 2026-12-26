@@ -23,6 +23,8 @@ export function usePageMetadata(pathname: string, language: Language) {
     setMeta("property", "og:description", metadata.description);
     setMeta("property", "og:url", metadata.canonical ?? `${SITE_URL}/`);
 
+    setMeta("property", "og:image", metadata.image);
+    setMeta("property", "og:image:alt", metadata.title);
     const existing = document.head.querySelector<HTMLLinkElement>(
       'link[rel="canonical"]',
     );

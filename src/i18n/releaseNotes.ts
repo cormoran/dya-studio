@@ -11,7 +11,7 @@
  * entry says.
  */
 import data from "./releaseNotes.json";
-import type { Language } from "./translations";
+import type { Language } from "./languages";
 import { UPCOMING } from "../lib/releaseVersioning";
 
 export { UPCOMING };

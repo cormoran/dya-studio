@@ -1,3 +1,4 @@
+import { ReleaseShareLink } from "../components/ReleaseShareLink";
 import {
   IconBook,
   IconBrandGithub,
@@ -363,6 +364,7 @@ export function HomePage() {
                       {latestRelease.date}
                     </span>
                   )}
+                  <ReleaseShareLink release={latestRelease} />
                 </div>
 
                 {latestRelease.summary?.lead && (

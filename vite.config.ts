@@ -31,7 +31,7 @@ const ZMK_STUDIO_CLIENT_ALIAS = {
 };
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   return {
     // `./` lets the Electron `file://` build resolve assets; web release sets `VITE_BASE=/`.
@@ -39,6 +39,9 @@ export default defineConfig(({ mode }) => {
     resolve: { alias: ZMK_STUDIO_CLIENT_ALIAS },
     plugins: [
       settingsAiPlugin(mode),
+      command === "build" &&
+        env.VITE_BASE === "/" &&
+        (await import("./scripts/releaseCards")).releaseCards(),
       tailwindcss(),
       react({
         babel: {
