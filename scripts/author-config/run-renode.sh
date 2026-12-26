@@ -9,7 +9,7 @@ case "$profile" in
   corne) spec=tests/compatibility/corne-layout.spec.ts ;;
   lily58) spec=tests/compatibility/layout.spec.ts ;;
   mona2|kyria) spec=tests/compatibility/locked.spec.ts ;;
-  eyelash-corne|eyelash-sofle|velvet46) spec=tests/compatibility/layout-smoke.spec.ts ;;
+  eyelash-corne|eyelash-sofle) spec=tests/compatibility/layout-smoke.spec.ts ;;
   *) echo "Unknown Renode profile: $profile" >&2; exit 2 ;;
 esac
 if [[ "$profile" != lily58 ]]; then

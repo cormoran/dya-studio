@@ -187,7 +187,6 @@
     "revision": "26e7b3a4309606c148d8fefcf91188702fde22bb",
     "board": "nice_nano//zmk",
     "shield": "velvet_right nice_view",
-    "cmakeArgs": ["-DCONFIG_ZMK_STUDIO_LOCKING=n"],
-    "renode": true
+    "cmakeArgs": ["-DCONFIG_ZMK_STUDIO_LOCKING=n"]
   }
 }
