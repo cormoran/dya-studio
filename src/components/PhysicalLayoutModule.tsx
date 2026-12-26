@@ -239,7 +239,9 @@ function Directions({
   return (
     <div
       className={
-        inline ? "grid grid-cols-2 w-full h-full" : "grid grid-cols-2 gap-2"
+        inline
+          ? "absolute -inset-[0.5px] grid grid-cols-2"
+          : "grid grid-cols-2 gap-2"
       }
     >
       {(["counterClockwise", "clockwise"] as const).map((direction) => {
@@ -258,8 +260,14 @@ function Directions({
             }}
             className={`group min-w-0 flex flex-col items-center rounded-md cursor-pointer ${inline ? "gap-1" : "py-1"}`}
           >
-            <RotationArrow clockwise={clockwise} inline={inline} />
-            {!inline && <span>{label}</span>}
+            {inline ? (
+              <RotationArrow clockwise={clockwise} inline />
+            ) : (
+              <span className="mb-1 flex items-center gap-1">
+                <RotationArrow clockwise={clockwise} />
+                {label}
+              </span>
+            )}
             <span
               className={`encoder-binding-trigger font-medium rounded-md border border-[var(--color-border)] group-hover:border-[var(--color-electric)] bg-[var(--color-surface-elevated)] group-hover:text-[var(--color-electric)] ${inline ? "w-[calc(100%-6px)] truncate text-xs leading-7 px-0.5 shadow-sm" : "w-full break-words p-2"}`}
             >

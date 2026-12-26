@@ -1,5 +1,7 @@
-// Each inline SVG occupies one upper quadrant. The arc is centred on the
-// encoder axis (0, 50) and mirrored across that axis for counter-clockwise.
+import { IconRotate, IconRotateClockwise } from "@tabler/icons-react";
+
+// Each inline SVG fills an upper quadrant, with the encoder axis at (0, 50).
+// Mirror the same arc and arrowhead for counter-clockwise rotation.
 export function RotationArrow({
   clockwise,
   inline = false,
@@ -7,18 +9,37 @@ export function RotationArrow({
   clockwise: boolean;
   inline?: boolean;
 }) {
+  if (!inline) {
+    const Icon = clockwise ? IconRotateClockwise : IconRotate;
+    return (
+      <Icon
+        size={16}
+        aria-hidden="true"
+        className="shrink-0 text-[var(--color-electric)]"
+      />
+    );
+  }
   return (
     <svg
       aria-hidden="true"
-      viewBox={inline ? "0 0 50 50" : "0 8 46 38"}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={inline ? 3.5 : 4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={`text-[var(--color-electric)] ${inline ? "w-full aspect-square" : "w-6 h-5"} ${clockwise ? "" : "-scale-x-100"}`}
+      viewBox="0 0 50 50"
+      className={`text-[var(--color-electric)] w-full aspect-square overflow-visible ${clockwise ? "" : "-scale-x-100"}`}
     >
-      <path d="M6 14.504 A36 36 0 0 1 34 38.168 M24 33 L34 38.168 L38.6 27.9" />
+      <path
+        d="M0 0 A50 50 0 0 1 50 50"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.7"
+        strokeLinecap="round"
+        strokeDasharray="52 80"
+        strokeDashoffset="-6"
+      />
+      {/* A 10-unit chord on the same circle, centred at 70 degrees. */}
+      <path
+        d="M-5 -5.25 L5 0.25 L-5 5.75 Z"
+        transform="rotate(70 0 50)"
+        fill="currentColor"
+      />
     </svg>
   );
 }
