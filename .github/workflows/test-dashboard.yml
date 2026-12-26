@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
-      name: preview-auto
+      name: development
       url: ${{ steps.deploy.outputs.deployment-url }}
     steps:
       - uses: actions/checkout@v5
@@ -77,7 +77,7 @@ jobs:
       github.event.workflow_run.conclusion != 'cancelled' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: preview-auto
+    environment: development
     env:
       DEMO_RUN: ${{ github.event.workflow_run.id }}
       DEMO_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}

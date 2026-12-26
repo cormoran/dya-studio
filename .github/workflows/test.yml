@@ -77,7 +77,7 @@ jobs:
     permissions:
       contents: read
     environment:
-      name: preview-auto
+      name: development
       url: ${{ steps.deploy.outputs.deployment-url }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
