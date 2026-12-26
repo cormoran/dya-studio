@@ -1,5 +1,7 @@
 # キーマップ: rotary encoder
 
+開発時の [AI 設定](settings-ai.md) AISET-036 の操作も方向ごとの同じ RPC を使い、書込み前に確認する。
+
 ## 範囲・根拠
 
 親: [キーマップ](keymap.md)。入口 `/keymap` の preview 下 `Rotary Encoder Configuration`。共通入力は [binding editor](../modules/binding-editor.md)。コード確認 2026-09-20 `db09841`、UI 未検証。

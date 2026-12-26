@@ -22,8 +22,11 @@ export interface UseDefaultLayerReturn {
   isLoading: boolean;
   error: string | null;
   load: () => Promise<void>;
-  setEndpointLayer: (endpointIndex: number, value: number) => Promise<void>;
-  setOsLayer: (os: number, value: number) => Promise<void>;
+  setEndpointLayer: (
+    endpointIndex: number,
+    value: number,
+  ) => Promise<boolean | void>;
+  setOsLayer: (os: number, value: number) => Promise<boolean | void>;
 }
 
 export function useDefaultLayer(): UseDefaultLayerReturn {
@@ -83,6 +86,7 @@ export function useDefaultLayer(): UseDefaultLayerReturn {
           if (resp.state) {
             // Response contains the full refreshed state - use it directly.
             setState(resp.state);
+            return true;
           } else if (resp.error) {
             setError(resp.error.message);
           }
@@ -113,6 +117,7 @@ export function useDefaultLayer(): UseDefaultLayerReturn {
           if (resp.state) {
             // Response contains the full refreshed state - use it directly.
             setState(resp.state);
+            return true;
           } else if (resp.error) {
             setError(resp.error.message);
           }

@@ -49,6 +49,22 @@ describe("ConnectionNoticeDialog", () => {
 
     expect(screen.getByText("Connect via USB")).toBeInTheDocument();
     expect(screen.getByText("Data Collection Notice")).toBeInTheDocument();
+    expect(
+      screen.getByText(/This data excludes keymaps and settings/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Your keyboard settings are sent to a server when you use the following features.",
+      ),
+    ).toBeInTheDocument();
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent(
+      /Keyboard Abyss integration.*keymap and related settings are sent/,
+    );
+    expect(items[1]).toHaveTextContent(
+      /AI support.*input and relevant keyboard settings are sent/,
+    );
   });
 
   test("renders BLE connection dialog", () => {
@@ -199,7 +215,7 @@ describe("hasAcceptedNotice", () => {
     expect(hasAcceptedNotice("serial")).toBe(true);
     mockLocalStorage.setItem(
       "dya-studio-connection-notice-accepted-serial",
-      "0.9.0",
+      "1.1.0",
     );
     expect(hasAcceptedNotice("serial")).toBe(false);
   });

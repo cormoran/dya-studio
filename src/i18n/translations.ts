@@ -1,3 +1,5 @@
+import { BUILD_LABEL } from "../lib/viteEnv";
+
 export type Language = "en" | "ja" | "zh";
 
 export type TranslationParams = Record<string, string | number>;
@@ -9,6 +11,96 @@ export const languageLabels: Record<Language, string> = {
 };
 
 const ja: Record<string, string> = {
+  "AI is temporarily unavailable. Please try again later.":
+    "現在 AI を利用できません。しばらくしてからもう一度お試しください。",
+  "Could not load keyboard settings. Please try again.":
+    "キーボードの設定を読み込めませんでした。もう一度お試しください。",
+  ...(BUILD_LABEL
+    ? {
+        "Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_GATEWAY_ID and either CLOUDFLARE_AI_GATEWAY_TOKEN or OPENROUTER_API_KEY in .env.local and restart Vite.":
+          "CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_AI_GATEWAY_ID と、CLOUDFLARE_AI_GATEWAY_TOKEN または OPENROUTER_API_KEY を .env.local に設定し、Vite を再起動してください。",
+        "OpenRouter request failed. Check the model, API key and Cloudflare AI Gateway settings.":
+          "OpenRouter への送信に失敗しました。モデル、API キー、Cloudflare AI Gateway の設定を確認してください。",
+        "Request blocked. Open the local Vite URL directly.":
+          "送信が拒否されました。Vite のローカル URL を直接開いてください。",
+        "Codex CLI not found on the Vite server PATH.":
+          "Vite サーバーの PATH に Codex CLI がありません。",
+        "The Vite server cannot execute Codex.":
+          "Vite サーバーに Codex の実行権限がありません。",
+        "Codex authentication failed. Run codex login.":
+          "Codex の認証に失敗しました。codex login を実行してください。",
+        "Codex usage limit reached. Try again later.":
+          "Codex の利用上限に達しました。時間をおいて再送してください。",
+        "Codex timed out after 60 seconds. Try again.":
+          "Codex が60秒でタイムアウトしました。再送してください。",
+        "Codex could not reach OpenAI. Check your connection.":
+          "Codex から OpenAI に接続できません。通信環境を確認してください。",
+        "Codex returned invalid JSON. Try again.":
+          "Codex の応答が JSON ではありません。再送してください。",
+        "Codex exited with an error. Check the Vite terminal.":
+          "Codex が異常終了しました。Vite のターミナルを確認してください。",
+        "Workers AI request failed": "Workers AI へのリクエストに失敗しました",
+        "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in .env.local and restart Vite.":
+          ".env.local に CLOUDFLARE_ACCOUNT_ID と CLOUDFLARE_API_TOKEN を設定し、Vite を再起動してください。",
+      }
+    : {}),
+  "Verifying…": "認証中…",
+  "Verification failed. Retry": "認証に失敗しました。再試行",
+  "Verification required. Verify and send again.":
+    "認証が必要です。認証後に再送してください。",
+  "AI input token limit exceeded. Reload to start a new conversation.":
+    "入力トークンの上限を超えました。再読み込みして新しい会話を始めてください。",
+  "AI request limit reached. Try again in {{seconds}} seconds.":
+    "AI の利用上限に達しました。{{seconds}} 秒後に再送してください。",
+  "Invalid AI conversation.": "AI への会話データが不正です。",
+  "Invalid AI response. No operations were accepted.":
+    "AI の応答形式が不正なため、操作を受け付けませんでした。",
+  "I can only help with keyboard settings.":
+    "キーボードの設定に関するご依頼のみお手伝いできます。",
+  "Key not found or ambiguous. Specify the layer and key position.":
+    "キーが見つからないか、複数あります。レイヤーとキー位置を指定してください。",
+  "Try swapping A and S, remapping a key, or adjusting combo timing.":
+    "A と S を入れ替えたり、キーの割り当てやコンボの判定時間を変えたりできます。",
+  "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.":
+    "入力内容とキーボードの設定は、処理のためサーバーに送信されます。どちらもAIの学習には使用されません。",
+  "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.":
+    "入力内容とキーボードの設定は、処理のためサーバーに送信されます。AIの学習への利用は Codex のアカウント設定によります。",
+  "Settings are still loading. Try again.":
+    "設定を読み込み中です。再送してください。",
+  "Keyboard edit failed. Reload to check for partial changes.":
+    "編集に失敗しました。一部だけ反映された可能性があります。再読み込みして確認してください。",
+  "Too much settings data. Try a shorter conversation.":
+    "送信データが大きすぎます。会話を短くしてください。",
+  "Voice input": "音声入力",
+  "Stop voice input": "音声入力を停止",
+  "Listening…": "音声入力中…",
+  "Waiting for AI response…": "AI の応答を待っています…",
+  "Conversation context compacted": "会話のコンテキストを圧縮しました",
+  "Resize chat": "チャットのサイズを変更",
+  "Voice input failed. Try again or type your request.":
+    "音声を認識できませんでした。もう一度話すか、文字で入力してください。",
+  "Microphone access denied. Check browser permissions.":
+    "マイクを使用できません。ブラウザの権限を確認してください。",
+  "Voice input is too long. Try a shorter request.":
+    "音声入力が長すぎます。短くして再度お試しください。",
+  "AI settings": "AI 設定",
+  "Clear chat": "チャットをクリア",
+  "Clear chat?": "チャットをクリアしますか？",
+  "Keyboard changes will be kept.": "キーボードに適用した変更は残ります。",
+  "Input tokens": "入力トークン",
+  "Cached input tokens": "キャッシュ済み入力トークン",
+  "Session output tokens": "累計出力トークン",
+  Send: "送信",
+  Applied: "適用しました",
+  "Proceed? These actions may save immediately, discard changes or disconnect the keyboard.":
+    "次の操作を実行しますか？ 設定の即時保存、未保存の変更の破棄、接続の切断を伴う場合があります。",
+  "Operation cancelled.": "操作をキャンセルしました。",
+  "No changes applied": "変更はありません",
+  "What would you like to change?": "どんな設定にしたいですか？",
+  "RAM write failed": "メモリへの書き込みに失敗しました",
+  "Settings changed. Try again.": "設定が変わりました。再度送信してください。",
+  "Could not process the AI response": "AI の応答を処理できませんでした",
+  "No compatible public settings": "対応する公開設定がありません",
   "Not supported": "未対応",
   "Changes are applied to memory immediately, but are not saved permanently until you press Save.":
     "変更はすぐにメモリへ反映されますが、保存ボタンを押すまで永続化されません。",
@@ -1093,8 +1185,16 @@ const ja: Record<string, string> = {
   Patch: "パッチ",
   "Connect via {{method}}": "{{method}} で接続",
   "Data Collection Notice": "データ収集に関するお知らせ",
-  "DYA Studio collects your keyboard name and anonymous usage data — such as which features you use, how you connect, and connection errors — for usage analysis. No keymaps, settings, or other keyboard configuration data is ever sent; everything is handled locally on your device.":
-    "DYA Studio は利用状況分析のために、キーボード名と匿名の利用データ（使用する機能、接続方法、接続エラーなど）を収集します。キーマップや各種設定など、その他のキーボード設定データが送信されることは一切なく、すべてお使いのデバイス上でローカルに処理されます。",
+  "DYA Studio collects your keyboard name and anonymous usage data (features used, connection methods and errors) for analytics. This data excludes keymaps and settings.":
+    "利用状況の分析にキーボード名と匿名の利用データ（使用機能・接続方法・接続エラー）を収集します。キーマップや設定は分析に使いません。",
+  "Your keyboard settings are sent to a server when you use the following features.":
+    "以下の機能を利用する際は、キーボードの設定がサーバーに送信されます。",
+  "Keyboard Abyss integration": "Keyboard Abyss 連携",
+  "When you save or update a keymap, the keymap and related settings are sent to the Keyboard Abyss server.":
+    "保存・更新時に、キーマップと関連設定を送信します。",
+  "AI support": "AI サポート",
+  "When you send a message, your input and relevant keyboard settings are sent to the server for processing.":
+    "メッセージ送信時に、入力内容と対象のキーボード設定を送信します。",
   "BLE Not Supported on your Browser":
     "このブラウザーは BLE に対応していません",
   "Your browser does not support Web Bluetooth API. Please use a compatible browser like Chrome, Edge, or Bluefy (iOS). BLE device discovery on non-Linux system requires cormoran's ZMK fork + press the studio unlock key on your keyboard.":
@@ -1853,6 +1953,92 @@ const ja: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "AI is temporarily unavailable. Please try again later.":
+    "AI 暂时不可用，请稍后重试。",
+  "Could not load keyboard settings. Please try again.":
+    "无法读取键盘设置，请重试。",
+  ...(BUILD_LABEL
+    ? {
+        "Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_GATEWAY_ID and either CLOUDFLARE_AI_GATEWAY_TOKEN or OPENROUTER_API_KEY in .env.local and restart Vite.":
+          "请在 .env.local 设置 CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_AI_GATEWAY_ID 和 CLOUDFLARE_AI_GATEWAY_TOKEN 或 OPENROUTER_API_KEY 并重启 Vite。",
+        "OpenRouter request failed. Check the model, API key and Cloudflare AI Gateway settings.":
+          "OpenRouter 请求失败，请检查模型、API 密钥及 Cloudflare AI Gateway 设置。",
+        "Request blocked. Open the local Vite URL directly.":
+          "请求被拒绝。请直接打开本地 Vite 地址。",
+        "Codex CLI not found on the Vite server PATH.":
+          "Vite 服务器的 PATH 中找不到 Codex CLI。",
+        "The Vite server cannot execute Codex.": "Vite 服务器无权执行 Codex。",
+        "Codex authentication failed. Run codex login.":
+          "Codex 验证失败，请运行 codex login。",
+        "Codex usage limit reached. Try again later.":
+          "Codex 已达使用上限，请稍后重试。",
+        "Codex timed out after 60 seconds. Try again.":
+          "Codex 在 60 秒后超时，请重试。",
+        "Codex could not reach OpenAI. Check your connection.":
+          "Codex 无法连接 OpenAI，请检查网络。",
+        "Codex returned invalid JSON. Try again.":
+          "Codex 未返回有效 JSON，请重试。",
+        "Codex exited with an error. Check the Vite terminal.":
+          "Codex 异常退出，请查看 Vite 终端。",
+        "Workers AI request failed": "Workers AI 请求失败",
+        "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in .env.local and restart Vite.":
+          "请在 .env.local 设置 CLOUDFLARE_ACCOUNT_ID 和 CLOUDFLARE_API_TOKEN 并重启 Vite。",
+      }
+    : {}),
+  "Verifying…": "正在验证…",
+  "Verification failed. Retry": "验证失败。重试",
+  "Verification required. Verify and send again.": "请验证后重新发送。",
+  "AI input token limit exceeded. Reload to start a new conversation.":
+    "输入超出令牌上限，请刷新页面开始新对话。",
+  "AI request limit reached. Try again in {{seconds}} seconds.":
+    "已达到 AI 请求上限。请在 {{seconds}} 秒后重试。",
+  "Invalid AI conversation.": "AI 对话数据无效。",
+  "Invalid AI response. No operations were accepted.":
+    "AI 回复格式无效，未接受任何操作。",
+  "I can only help with keyboard settings.": "我只能协助设置键盘。",
+  "Key not found or ambiguous. Specify the layer and key position.":
+    "找不到按键或匹配多个按键。请指定层和按键位置。",
+  "Try swapping A and S, remapping a key, or adjusting combo timing.":
+    "试试交换 A 和 S、重新映射按键或调整组合键时间。",
+  "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.":
+    "输入内容和键盘设置会发送到服务器进行处理，不会用于训练 AI 模型。",
+  "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.":
+    "输入内容和键盘设置会发送到服务器进行处理。是否用于训练 AI 模型取决于你的 Codex 账户设置。",
+  "Settings are still loading. Try again.": "设置仍在加载，请重试。",
+  "Keyboard edit failed. Reload to check for partial changes.":
+    "编辑失败。请重新加载以检查部分更改。",
+  "Too much settings data. Try a shorter conversation.":
+    "数据过大，请缩短对话。",
+  "Voice input": "语音输入",
+  "Stop voice input": "停止语音输入",
+  "Listening…": "正在听取…",
+  "Waiting for AI response…": "正在等待 AI 回复…",
+  "Conversation context compacted": "已压缩对话上下文",
+  "Resize chat": "调整聊天窗口大小",
+  "Voice input failed. Try again or type your request.":
+    "语音识别失败。请重试或手动输入。",
+  "Microphone access denied. Check browser permissions.":
+    "无法使用麦克风。请检查浏览器权限。",
+  "Voice input is too long. Try a shorter request.":
+    "语音输入过长，请缩短后重试。",
+  "AI settings": "AI 设置",
+  "Clear chat": "清除聊天",
+  "Clear chat?": "清除聊天记录？",
+  "Keyboard changes will be kept.": "已应用的键盘更改将保留。",
+  "Input tokens": "输入令牌",
+  "Cached input tokens": "已缓存的输入令牌",
+  "Session output tokens": "会话累计输出令牌",
+  Send: "发送",
+  Applied: "已应用",
+  "Proceed? These actions may save immediately, discard changes or disconnect the keyboard.":
+    "执行以下操作？可能立即保存设置、丢弃未保存的更改或断开连接。",
+  "Operation cancelled.": "已取消操作。",
+  "No changes applied": "未应用更改",
+  "What would you like to change?": "想调整什么设置？",
+  "RAM write failed": "内存写入失败",
+  "Settings changed. Try again.": "设置已改变，请重试。",
+  "Could not process the AI response": "无法处理 AI 响应",
+  "No compatible public settings": "没有兼容的公开设置",
   "Not supported": "不支持",
   "Changes are applied to memory immediately, but are not saved permanently until you press Save.":
     "更改会立即应用到内存，点击保存后才会永久保存。",
@@ -2787,8 +2973,16 @@ const zh: Record<string, string> = {
   Patch: "补丁",
   "Connect via {{method}}": "通过 {{method}} 连接",
   "Data Collection Notice": "数据收集说明",
-  "DYA Studio collects your keyboard name and anonymous usage data — such as which features you use, how you connect, and connection errors — for usage analysis. No keymaps, settings, or other keyboard configuration data is ever sent; everything is handled locally on your device.":
-    "DYA Studio 收集您的键盘名称和匿名使用数据（例如您使用的功能、连接方式以及连接错误）以进行使用分析。绝不会发送键位、设置或其他键盘配置数据；所有内容都在您的设备上本地处理。",
+  "DYA Studio collects your keyboard name and anonymous usage data (features used, connection methods and errors) for analytics. This data excludes keymaps and settings.":
+    "DYA Studio 收集键盘名称和匿名使用数据（使用的功能、连接方式和连接错误）用于分析。分析数据不包含键位映射或设置。",
+  "Your keyboard settings are sent to a server when you use the following features.":
+    "使用以下功能时，键盘设置会发送到服务器。",
+  "Keyboard Abyss integration": "Keyboard Abyss 集成",
+  "When you save or update a keymap, the keymap and related settings are sent to the Keyboard Abyss server.":
+    "保存或更新键位映射时，键位映射和相关设置会发送到服务器。",
+  "AI support": "AI 辅助",
+  "When you send a message, your input and relevant keyboard settings are sent to the server for processing.":
+    "发送消息时，输入内容和相关键盘设置会发送到服务器进行处理。",
   "BLE Not Supported on your Browser": "您的浏览器不支持 BLE",
   "Your browser does not support Web Bluetooth API. Please use a compatible browser like Chrome, Edge, or Bluefy (iOS). BLE device discovery on non-Linux system requires cormoran's ZMK fork + press the studio unlock key on your keyboard.":
     "您的浏览器不支持 Web Bluetooth API。请使用兼容的浏览器，例如 Chrome、Edge 或 Bluefy (iOS)。在非 Linux 系统上进行 BLE 设备发现需要 cormoran 的 ZMK 分支，并在键盘上按下 studio unlock 按键。",

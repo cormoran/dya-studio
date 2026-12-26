@@ -24,10 +24,12 @@
 
 ## 前提・状態
 
+開発時の [AI 設定](settings-ai.md) AISET-011 では慣性は通常 RAM、明示保存時は確認後に persist。AISET-033 は他の processor 設定を同じ画面から確認後に書き込む。通常の慣性操作は persist が既定。
+
 - `cormoran_rip` subsystem がない時は `Runtime input processor subsystem is not available...`、0 processors は `No processors found`。processor と keymap layer は非同期に読込む。
 - 左 pane は Processors と PMW3610 Drivers。right pane は選択 processor または driver settings。一つを選ぶと他方の detail は表示しない。
 - mobile では左 pane を表示せず、ヘッダー操作列の dropdown に Processors / PMW3610 Drivers をまとめる。trigger は選択種別と項目名の二段表示で、選択対象に対応する Reload と Versions を同じ行に置く。
-- field は `useDebouncedSave` で pending 表示を先に変え、`MEMORY_WRITE_DEBOUNCE_MS`（1,500 ms）の quiet 後に processor RPC を送る。コードは request の RAM/flash を区別しないため、`Versions` は firmware 保存ではなく captured version history とする。
+- field は `useDebouncedSave` で pending 表示を先に変え、`MEMORY_WRITE_DEBOUNCE_MS`（1,500 ms）の quiet 後に processor RPC を送る。慣性以外では request の RAM/flash を区別しないため、`Versions` は firmware 保存ではなく captured version history とする。
 
 UI の数値範囲は scaling 0.01–10、rotation -180–180°、temporary layer activation 0–1000 ms / deactivation 0–2000 ms、axis snap threshold 0–1000 / timeout 0–600 ms。HTML input の min/max は firmware 検証の保証ではない。直接入力と slider/step 操作の差は探索対象とする。
 

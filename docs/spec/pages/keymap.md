@@ -37,6 +37,8 @@ KM-R07: 2キーの combo を preview 上で長押ししてドラッグし、重�
 
 ## 前提・状態
 
+開発時の [AI 設定](settings-ai.md) AISET-008〜010 もこの editor の選択レイヤー、キー、レイヤー操作を共有する。AISET-032 と手動 Save / Discard は手動・AI 双方の変更を含む。
+
 - Demo はトップの `Try Demo Mode` → `Keymap`。表示される layer 名、キー数、初期 binding を観測して記録する。初期値を固定して探さない。
 - 位置の表記を混同しない。preview と selector header の key position は 0 始まり。キーボード上の文字が同じでも position で区別する。
 - selector の header は `layer · Key position 0: binding` のように、preview と同じ0始まりの位置と、開いた時点の binding を示す。floating / sheet のheaderにはbehaviorの説明を表示しない。

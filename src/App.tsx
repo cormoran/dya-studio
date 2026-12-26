@@ -1,5 +1,11 @@
+import { aiChatKey, expireSavedChats } from "./lib/aiChatSession";
+import { ZMKAppContext } from "@cormoran/zmk-studio-react-hook";
+import type { AiConnection, AiTrackball } from "./lib/aiDevice";
+import type { AiKeyboard } from "./lib/aiKeyboard";
+import { SettingsAi } from "./components/SettingsAi";
+import { IS_LOCAL_DEVELOPMENT, AI_SITE_KEY } from "./lib/viteEnv";
 import { useAbyssSessionRenewal } from "./hooks/useAbyssSessionRenewal";
-import { useContext, useCallback, useEffect, useState } from "react";
+import { useRef, useContext, useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   IconHome,
@@ -45,7 +51,12 @@ import {
   isDeveloperGuidePath,
 } from "./content/developerGuide";
 
-function getTabs(t: (key: string) => string): TabItem[] {
+function getTabs(
+  t: (key: string) => string,
+  keymapPage: React.ReactNode,
+  trackballPage: React.ReactNode,
+  connectionPage: React.ReactNode,
+): TabItem[] {
   return [
     {
       id: "home",
@@ -57,19 +68,19 @@ function getTabs(t: (key: string) => string): TabItem[] {
       id: "keymap",
       label: t("Keymap"),
       icon: <IconKeyboard size={18} />,
-      content: <KeymapPage />,
+      content: keymapPage,
     },
     {
       id: "trackball",
       label: t("Trackball"),
       icon: <IconPointer size={18} />,
-      content: <TrackballPage />,
+      content: trackballPage,
     },
     {
       id: "connection",
       label: t("Connection"),
       icon: <IconPlugConnected size={18} />,
-      content: <ConnectionPage />,
+      content: connectionPage,
     },
     {
       id: "settings",
@@ -93,6 +104,7 @@ function getTabs(t: (key: string) => string): TabItem[] {
 }
 
 function App() {
+  useEffect(expireSavedChats, []);
   return (
     <ThemeProvider>
       <LanguageProvider>
@@ -140,7 +152,20 @@ function AppContent() {
   const connection = useContext(ConnectionContext);
   const { t } = useLanguage();
   const [urlTab, navigateToTab] = useUrlTab();
-  const tabs = getTabs(t);
+  const aiRef = useRef<AiKeyboard | null>(null);
+  const serial = useContext(ZMKAppContext)?.state.deviceInfo?.serialNumber;
+  const chatKey = aiChatKey(serial, connection.connectionMethod === "demo");
+
+  const [prepareAi, setPrepareAi] = useState(false);
+  if (!connection.isConnected && prepareAi) setPrepareAi(false);
+  const trackball = useRef<AiTrackball | null>(null);
+  const aiConnection = useRef<AiConnection | null>(null);
+  const tabs = getTabs(
+    t,
+    <KeymapPage aiRef={aiRef} prepareAi={prepareAi} />,
+    <TrackballPage aiRef={trackball} />,
+    <ConnectionPage aiRef={aiConnection} />,
+  );
   const { isAvailable: isDevtoolAvailable } = useDevtool();
   const [devtoolOpen, setDevtoolOpen] = useState(false);
   const resolvedTab = urlTab === "macro-combo" ? "keymap" : urlTab;
@@ -270,6 +295,7 @@ function AppContent() {
           >
             <TabNavigation
               tabs={tabs}
+              preloadTab={prepareAi ? "keymap" : undefined}
               activeTab={activeTab}
               onTabChange={setActiveTabWithTracking}
             />
@@ -277,9 +303,21 @@ function AppContent() {
         </motion.div>
       )}
 
+      {(IS_LOCAL_DEVELOPMENT || AI_SITE_KEY) && connection.isConnected && (
+        <SettingsAi
+          key={chatKey}
+          storageKey={chatKey}
+          activeTab={activeTab}
+          navigate={setActiveTabWithTracking}
+          keyboard={aiRef}
+          pages={{ trackball, connection: aiConnection }}
+          onOpen={() => setPrepareAi(true)}
+        />
+      )}
+
       {connection.isConnected && isDevtoolAvailable && (
         <button
-          className="fixed bottom-5 right-5 z-[9998] h-8 px-3 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:border-[var(--color-electric)] hover:shadow-glow-electric-sm transition-all duration-200 flex items-center justify-center text-[10px] font-sans font-medium tracking-wide"
+          className="fixed bottom-5 right-5 z-40 h-8 px-3 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:border-[var(--color-electric)] hover:shadow-glow-electric-sm transition-all duration-200 flex items-center justify-center text-[10px] font-sans font-medium tracking-wide"
           onClick={() => setDevtoolOpen((v) => !v)}
           title={t("Debug Tool")}
           aria-label={t("Debug Tool")}

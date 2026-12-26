@@ -1,3 +1,5 @@
+import { useImperativeHandle } from "react";
+import type { AiConnection } from "../lib/aiDevice";
 import { ResponsiveButton } from "../components/ResponsiveButton";
 import { useState, useContext, useMemo } from "react";
 import {
@@ -46,7 +48,9 @@ const OVERRIDE_OPTIONS: Os[] = [
   Os.OS_ANDROID,
 ];
 
-export function ConnectionPage() {
+export function ConnectionPage({
+  aiRef,
+}: { aiRef?: React.RefObject<AiConnection | null> } = {}) {
   const { t } = useLanguage();
   const connection = useContext(ConnectionContext);
   const bleProfiles = useBLEProfiles();
@@ -87,6 +91,19 @@ export function ConnectionPage() {
   const [pendingOutputPriority, setPendingOutputPriority] =
     useState<OutputPriority | null>(null);
 
+  useImperativeHandle(aiRef, () => ({
+    ble: bleProfiles,
+    os: osDetection,
+    defaults: defaultLayer,
+    layerNames,
+    busy:
+      isLoading ||
+      osDetection.isLoading ||
+      defaultLayer.isLoading ||
+      versionHistory.isBusy ||
+      editingIndex !== null ||
+      showOutputPriorityWarning,
+  }));
   const startEditing = (index: number, currentName: string) => {
     setEditingIndex(index);
     setEditName(currentName);

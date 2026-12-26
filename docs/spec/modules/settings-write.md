@@ -24,6 +24,8 @@
 
 ## 前提・状態
 
+開発時の [AI 設定](../pages/settings-ai.md) も MEMORY 書込みを使用する。AISET-003 の成功通知で同じ接続・同じ setting identity の読込済み行を更新する。AISET-035 では確認後に同じ section 範囲で Save / Discard し、再取得した行を同じ接続に反映する。
+
 - unavailable: `cormoran_custom_settings` が discovery にない、または scoped `subsystemIdentifier` が current custom-subsystem list にない場合、list は空または unavailable となる。呼出し page が案内を表示する。
 - loading: list 中、Save / Discard / Reset 中は hook `isLoading`。card の action button は無効になる。Advanced Settings は初回 expand まで `autoLoad: false`。
 - ready / empty: notifications で得た `Setting[]` を `customSubsystemIndex` ごとに section 化する。empty list は section を作らない。

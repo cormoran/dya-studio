@@ -33,11 +33,11 @@ export interface UseBLEProfilesReturn {
   error: string | null;
   outputPriority: OutputPriority | null;
   loadProfiles: () => Promise<void>;
-  switchProfile: (index: number) => Promise<void>;
-  unpairProfile: (index: number) => Promise<void>;
-  setProfileName: (index: number, name: string) => Promise<void>;
+  switchProfile: (index: number) => Promise<boolean | void>;
+  unpairProfile: (index: number) => Promise<boolean | void>;
+  setProfileName: (index: number, name: string) => Promise<boolean | void>;
   getOutputPriority: () => Promise<void>;
-  setOutputPriority: (priority: OutputPriority) => Promise<void>;
+  setOutputPriority: (priority: OutputPriority) => Promise<boolean | void>;
 }
 
 export function useBLEProfiles(): UseBLEProfilesReturn {
@@ -108,6 +108,7 @@ export function useBLEProfiles(): UseBLEProfilesReturn {
         if (resp) {
           if (resp.switchProfile?.success) {
             await loadProfiles();
+            return true;
           } else if (resp.error) {
             setError(resp.error.message);
           } else {
@@ -139,6 +140,7 @@ export function useBLEProfiles(): UseBLEProfilesReturn {
         if (resp) {
           if (resp.unpairProfile?.success) {
             await loadProfiles();
+            return true;
           } else if (resp.error) {
             setError(resp.error.message);
           } else {
@@ -172,6 +174,7 @@ export function useBLEProfiles(): UseBLEProfilesReturn {
         if (resp) {
           if (resp.setProfileName?.success) {
             await loadProfiles();
+            return true;
           } else if (resp.error) {
             setError(resp.error.message);
           } else {
@@ -234,6 +237,7 @@ export function useBLEProfiles(): UseBLEProfilesReturn {
         if (resp) {
           if (resp.setOutputPriority?.success) {
             await getOutputPriority();
+            return true;
           } else if (resp.error) {
             setError(resp.error.message);
           } else {

@@ -252,6 +252,8 @@ jobs:
         run: npm run build
         env:
           VITE_BASE: /
+          # Optional public site key only. Deploy the API separately before enabling.
+          VITE_SETTINGS_AI_RELEASE_SITE_KEY: ${{ vars.SETTINGS_AI_RELEASE_SITE_KEY }}
           VITE_GOOGLE_ANALYTICS_ID: ${{ secrets.VITE_GOOGLE_ANALYTICS_ID }}
           # Keyboard Abyss OAuth client, registered on the production instance.
           # Unset -> the Import/Export tab is not registered at all.

@@ -57,7 +57,7 @@ export async function connectDya2(page: Page): Promise<void> {
     try {
       localStorage.setItem(
         "dya-studio-connection-notice-accepted-serial",
-        "1.1.0",
+        "1.2.0",
       );
       localStorage.setItem("dya-studio-language", "en");
     } catch {

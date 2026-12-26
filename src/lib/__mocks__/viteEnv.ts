@@ -8,3 +8,5 @@ export const BUILD_LABEL: string | null = null;
 export const IS_LOCAL_DEVELOPMENT = false;
 export const ABYSS_CLIENT_ID = "test-abyss-client-id";
 export const ABYSS_BASE_URL = "";
+export const SETTINGS_AI_CODEX = false;
+export const AI_SITE_KEY = "";

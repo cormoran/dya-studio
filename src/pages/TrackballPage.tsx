@@ -1,3 +1,5 @@
+import { useImperativeHandle } from "react";
+import type { AiTrackball } from "../lib/aiDevice";
 import { InertiaPreviewGraph } from "../components/trackball/InertiaPreviewGraph";
 import { TabActiveContext } from "../contexts/TabActiveContext";
 import { type InputSample } from "../components/trackball/InputGraph";
@@ -167,7 +169,9 @@ function formatScalingValue(value: number): string {
   return value.toFixed(2);
 }
 
-export function TrackballPage() {
+export function TrackballPage({
+  aiRef,
+}: { aiRef?: React.RefObject<AiTrackball | null> } = {}) {
   const { t } = useLanguage();
   const inputProcessor = useRuntimeInputProcessor();
   const {
@@ -380,6 +384,36 @@ export function TrackballPage() {
     [processor],
   );
 
+  useImperativeHandle(aiRef, () => ({
+    input: inputProcessor,
+    selected: rightView.kind === "processor" ? processor?.id : undefined,
+    busy:
+      isLoading ||
+      versionHistory.isBusy ||
+      [
+        scalingMultiplierSave,
+        scalingDivisorSave,
+        rotationSave,
+        tempLayerEnabledSave,
+        tempLayerLayerSave,
+        tempLayerActivationDelaySave,
+        tempLayerDeactivationDelaySave,
+        activeLayersSave,
+        axisSnapModeSave,
+        axisSnapThresholdSave,
+        axisSnapTimeoutSave,
+        xInvertSave,
+        yInvertSave,
+        xyToScrollEnabledSave,
+        xySwapEnabledSave,
+      ].some((field) => field.pendingValue !== null),
+    reflect(id, field, value) {
+      if (processor?.id !== id) return;
+      if (field === "rotationDegrees") setRotationEnabled(value !== 0);
+      if (field === "activeLayers")
+        setActiveLayersMode(value === 0 ? "all" : "specific");
+    },
+  }));
   // Reset pending state when processor changes
   const currentProcessorName = processor?.name || null;
   if (previousProcessorRef.current !== currentProcessorName) {

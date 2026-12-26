@@ -4,7 +4,14 @@
  * Displays and configures rotary encoder sensor bindings for the selected layer.
  * Shows multiple sensors horizontally with wrapping.
  */
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  useImperativeHandle,
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import {
   IconRotateClockwise,
   IconRotateClockwise2,
@@ -21,7 +28,19 @@ import { formatBehaviorBinding } from "../lib/behaviorMetadata";
 import type { KeyboardLayoutType } from "../lib/keyboardLayouts";
 import { useLanguage } from "../hooks/useLanguage";
 
+export interface EncoderEditor {
+  busy: boolean;
+  sensors: { index: number; name: string }[];
+  read: (index: number, layerId: number) => LayerBindings | null;
+  write: (
+    index: number,
+    layerId: number,
+    key: "cwBinding" | "ccwBinding",
+    binding: Binding,
+  ) => Promise<boolean>;
+}
 interface SensorRotationConfigProps {
+  aiRef?: React.RefObject<EncoderEditor | null>;
   selectedLayerId: number;
   behaviors: Map<number, BehaviorDefinition>;
   layers: Array<{ id: number; name: string }>;
@@ -29,6 +48,7 @@ interface SensorRotationConfigProps {
 }
 
 export function SensorRotationConfig({
+  aiRef,
   selectedLayerId,
   behaviors,
   layers,
@@ -100,6 +120,36 @@ export function SensorRotationConfig({
     [sensorBindings],
   );
 
+  useImperativeHandle(aiRef, () => ({
+    busy:
+      showBehaviorSelector ||
+      pendingTapTimes.size > 0 ||
+      sensorRotate.isLoading,
+    sensors: sensorRotate.sensors,
+    read: getBindingsForLayer,
+    async write(index, layer, key, binding) {
+      const set =
+        key === "cwBinding"
+          ? sensorRotate.setLayerCwBindings
+          : sensorRotate.setLayerCcwBindings;
+      if (!(await set(index, layer, binding))) return false;
+      setSensorBindings((previous) => {
+        const next = new Map(previous);
+        const entries = next.get(index) ?? [];
+        const old = entries.find((row) => row.layer === layer) ?? {
+          layer,
+          cwBinding: undefined,
+          ccwBinding: undefined,
+        };
+        next.set(index, [
+          ...entries.filter((row) => row.layer !== layer),
+          { ...old, [key]: binding },
+        ]);
+        return next;
+      });
+      return true;
+    },
+  }));
   // Handle clicking on a sensor binding to edit it
   const handleBindingClick = useCallback(
     (sensorIndex: number, direction: "clockwise" | "counterClockwise") => {

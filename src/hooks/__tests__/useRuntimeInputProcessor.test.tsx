@@ -557,6 +557,19 @@ describe("inertia protocol compatibility", () => {
       value: 45,
     });
   });
+  it("encodes RAM-only inertia requests for the AI editor", async () => {
+    const { result } = setup();
+    processor(true);
+    mockCallRPC.mockResolvedValue(
+      Response.encode({ setInertiaEnabled: {} }).finish(),
+    );
+    await act(async () => {
+      await result.current.setInertia(0, "inertiaEnabled", true, 1);
+    });
+    expect(
+      Request.decode(mockCallRPC.mock.calls.at(-1)[0]).setInertiaEnabled,
+    ).toEqual({ id: 0, enabled: true, writeMode: 1 });
+  });
   it("writes modern settings with upstream tags and persist mode, even while inertia is disabled", async () => {
     const { result } = setup();
     processor(true);

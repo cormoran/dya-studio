@@ -20,6 +20,8 @@
 
 ## 前提・状態
 
+開発時の [AI 設定](../pages/settings-ai.md) AISET-011 も consumer。AI は Trackball 画面の値を共有し、慣性は通常 WRITE_MODE_MEMORY、明示保存時は確認後に WRITE_MODE_PERSIST を指定する。他の processor 更新は AISET-033 に従う。通常の UI と履歴復元では省略し、従来どおり WRITE_MODE_PERSIST。
+
 - `isAvailable` は custom subsystem の有無、`ready` は接続/RPC 準備を示す。未接続/unsupported は processors/layers を空にし、UI consumer が unavailable 表示を担当する。
 - `loadProcessors` は list response だけでなく最大 500 ms の custom notification collection で processors を受け取る。loading は read/mutation 中共通、error は hook の文字列。
 - ready で mount すると processor と layer を自動読込する。notification は既存 ID を置換、未知 ID を append する。
