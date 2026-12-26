@@ -102,11 +102,10 @@ jobs:
           BUILD_SHA: ${{ needs.identify.outputs.sha }}
         with:
           script: |
-            const environment = `preview-pr-${process.env.PR_NUMBER}`;
             const { data: deployment } = await github.rest.repos.createDeployment({
               ...context.repo,
               ref: process.env.BUILD_SHA,
-              environment,
+              environment: 'pr-preview',
               auto_merge: false,
               required_contexts: [], // The triggering build already succeeded.
               transient_environment: true,
