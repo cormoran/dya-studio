@@ -1,3 +1,4 @@
+import { BetaNotes } from "../components/BetaNotes";
 import { ReleaseShareLink } from "../components/ReleaseShareLink";
 import { useEffect } from "react";
 import { IconArrowLeft, IconSparkles, IconTag } from "@tabler/icons-react";
@@ -158,9 +159,7 @@ function ReleaseSection({ release }: { release: Release }) {
       </div>
       {empty ? (
         <p className="text-sm text-[var(--color-text-muted)]">
-          {upcoming
-            ? t("No upcoming changes yet.")
-            : t("No changes recorded for this release.")}
+          {t("No changes recorded for this release.")}
         </p>
       ) : (
         <>
@@ -191,7 +190,9 @@ export function ReleaseNotesPage({
   selected?: Release;
 }) {
   const { t } = useLanguage();
-  const releases = selected ? [selected] : getReleases();
+  const releases = selected
+    ? [selected]
+    : getReleases().filter((r) => !isUpcoming(r) || !isEmptyRelease(r));
 
   // Deep links (e.g. #2026.04.01.0) — scroll the target into view once the
   // sections have rendered client-side.
@@ -250,6 +251,7 @@ export function ReleaseNotesPage({
           </p>
         </div>
 
+        {!selected && !releases.some(isUpcoming) && <BetaNotes />}
         {releases.map((release) => (
           <ReleaseSection key={release.version} release={release} />
         ))}

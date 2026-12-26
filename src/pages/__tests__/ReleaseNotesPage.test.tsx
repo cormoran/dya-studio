@@ -1,7 +1,12 @@
 import { LanguageProvider } from "../../contexts/LanguageContext";
 import { sharedRelease, SITE_URL } from "../../lib/releaseShare";
 import { render, screen } from "@testing-library/react";
-import { getLatestRelease, getReleases } from "../../i18n/releaseNotes";
+import {
+  getLatestRelease,
+  getReleases,
+  isUpcoming,
+  isEmptyRelease,
+} from "../../i18n/releaseNotes";
 import { ReleaseNotesPage } from "../ReleaseNotesPage";
 
 describe("ReleaseNotesPage hash deep links", () => {
@@ -45,7 +50,8 @@ describe("ReleaseNotesPage hash deep links", () => {
         screen.getByRole("heading", { name: "Release Notes" }),
       ).toBeInTheDocument();
       expect(document.querySelectorAll("section[id]").length).toBe(
-        getReleases().length,
+        getReleases().filter((r) => !isUpcoming(r) || !isEmptyRelease(r))
+          .length,
       );
       expect(scrollIntoView).not.toHaveBeenCalled();
     },

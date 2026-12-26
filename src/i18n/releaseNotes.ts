@@ -129,3 +129,27 @@ export function localizeChange(
 ): string {
   return localizeText(change, language);
 }
+
+/** Ignore stale or malformed highlights without affecting bundled notes. */
+export function parseBetaNotes(value: unknown): LocalizedText[] {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("baseVersion" in value) ||
+    !value.baseVersion ||
+    value.baseVersion !== getCurrentVersion() ||
+    !("changes" in value) ||
+    !Array.isArray(value.changes)
+  )
+    return [];
+  return value.changes
+    .slice(0, 5)
+    .filter(
+      (item): item is LocalizedText =>
+        item &&
+        typeof item.en === "string" &&
+        item.en.trim() &&
+        typeof item.ja === "string" &&
+        (item.zh === undefined || typeof item.zh === "string"),
+    );
+}

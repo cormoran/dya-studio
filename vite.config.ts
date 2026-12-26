@@ -1,3 +1,4 @@
+import { betaNotesPlugin } from "./scripts/betaNotes";
 import { settingsAiPlugin } from "./scripts/settingsAiPlugin";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -39,6 +40,9 @@ export default defineConfig(async ({ mode, command }) => {
     resolve: { alias: ZMK_STUDIO_CLIENT_ALIAS },
     plugins: [
       settingsAiPlugin(mode),
+      env.VITE_BUILD_LABEL === "Dev" &&
+        env.VITE_BASE === "/" &&
+        betaNotesPlugin(),
       command === "build" &&
         env.VITE_BASE === "/" &&
         (await import("./scripts/releaseCards")).releaseCards(),
