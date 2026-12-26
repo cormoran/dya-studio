@@ -1,5 +1,5 @@
 // Owner workstation. Nothing is transmitted during prepare. Publish the
-// reviewed, silent output only, never the source manifest or raw captures.
+// verified, silent output only, never the source manifest or raw captures.
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -48,7 +48,7 @@ export function prepare(file, output) {
         "-n",
         ...args,
       ],
-      { cwd: tmp },
+      { cwd: tmp, timeout: 900000 },
     );
   try {
     const list = [];
@@ -136,7 +136,7 @@ export function prepare(file, output) {
 
 export async function publish(
   dir,
-  reviewedDigest,
+  expectedDigest,
   send = fetch,
   run = execFileSync,
   wait = sleep,
@@ -148,10 +148,11 @@ export async function publish(
   const bytes = readFileSync(join(dir, "movie.mp4"));
   assert(
     bytes.length === size &&
+      size > 0 &&
       size <= limit &&
-      digest === reviewedDigest &&
+      digest === expectedDigest &&
       hash(bytes) === digest,
-    "Review the exact movie before publishing",
+    "Movie digest or size changed",
   );
   const url = origin + path;
   const head = () =>
@@ -162,6 +163,7 @@ export async function publish(
     });
   const existing = await head();
   if (existing.ok) {
+    assert.equal(Number(existing.headers.get("content-length")), size);
     assert.equal(
       existing.headers.get("X-Evidence-SHA256"),
       digest,
@@ -221,7 +223,7 @@ if (import.meta.main) {
   const [mode, file, arg] = process.argv.slice(2);
   assert(
     file && arg && ["prepare", "publish"].includes(mode),
-    "prepare MANIFEST NEW_DIR | publish DIR REVIEWED_SHA256",
+    "prepare MANIFEST NEW_DIR | publish DIR EXPECTED_SHA256",
   );
   console.log(
     mode === "prepare" ? prepare(file, arg) : await publish(file, arg),
