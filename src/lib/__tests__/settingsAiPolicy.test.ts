@@ -17,7 +17,10 @@ test("the prompt schema and server enforce the same reply limit", () => {
     parseResponse({ reply: reply + "a", operations }, "keymap"),
   ).toThrow();
   expect(
-    parseResponse({ reply: "discard this text", operations: null }, "home"),
+    parseResponse(
+      { reply: "discard this text", operations: null },
+      "subsystems",
+    ),
   ).toEqual({ reply: "", operations: null });
 });
 test.each([
@@ -26,6 +29,7 @@ test.each([
   { reply, operations: { ...operations, edits: [["save"]] } },
   { reply, operations: { ...operations, edits: [["swap", 0, "A"]] } },
   { reply, operations: { tab: "external", continue: false } },
+  { reply, operations: { tab: "home", continue: false } },
   { reply, operations: { ...operations, changes: [{ id: 0, value: true }] } },
   {
     reply,
@@ -38,12 +42,59 @@ test.each([
 ])("rejects invalid or out-of-scope commands %#", (value) => {
   expect(() => parseResponse(value, "keymap")).toThrow();
 });
+test("preserves legacy Home turns without offering Home as a destination", () => {
+  expect(outputSchema).not.toContain('"home"');
+  const turns = [
+    {
+      role: "user",
+      content: JSON.stringify({ tab: "subsystems", full: {}, request: "home" }),
+    },
+    {
+      role: "assistant",
+      content: JSON.stringify({
+        message: "Opening Home",
+        operations: { tab: "home", continue: false },
+      }),
+    },
+    {
+      role: "user",
+      content: JSON.stringify({ tab: "home", full: {}, request: "keymap" }),
+    },
+    {
+      role: "assistant",
+      content: JSON.stringify({
+        message: "Opening Keymap",
+        operations: { tab: "keymap", continue: false },
+      }),
+    },
+  ];
+  expect(() => parseConversation(JSON.stringify(turns.slice(0, 3)))).toThrow();
+  const result = parseConversation(
+    JSON.stringify([
+      ...turns,
+      {
+        role: "user",
+        content: JSON.stringify({
+          tab: "subsystems",
+          patch: [],
+          request: "next",
+        }),
+      },
+    ]),
+  );
+  expect(result.activeTab).toBe("subsystems");
+  expect(result.messages).toHaveLength(5);
+});
+
 test("checks request structure and text before inference", () => {
   const body = (request: string, role = "user") =>
     JSON.stringify([
-      { role, content: JSON.stringify({ tab: "home", full: {}, request }) },
+      {
+        role,
+        content: JSON.stringify({ tab: "subsystems", full: {}, request }),
+      },
     ]);
-  expect(parseConversation(body("次へ")).activeTab).toBe("home");
+  expect(parseConversation(body("次へ")).activeTab).toBe("subsystems");
   expect(() => parseConversation(body("hello", "system"))).toThrow();
   expect(() => parseConversation(body("x".repeat(1001)))).toThrow();
   expect(() => parseConversation(body(" "))).toThrow();
@@ -140,7 +191,7 @@ test("normalizes only omitted sibling edit lists", () => {
   ).toThrow();
   expect(() =>
     parseResponse(
-      { reply, operations: { edits: operations.edits, tab: "home" } },
+      { reply, operations: { edits: operations.edits, tab: "subsystems" } },
       "keymap",
     ),
   ).toThrow();

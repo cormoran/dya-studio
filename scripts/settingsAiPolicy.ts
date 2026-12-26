@@ -93,14 +93,18 @@ const change = z.strictObject({
   value: z.union([z.boolean(), z.int(), text]),
 });
 const tab = z.enum(aiTabs);
+const historyTab = z.enum([...aiTabs, "home"]);
 // The model needs the envelope and the current tab's signatures. Validate
 // every returned tuple against the complete union, including history.
-function responseFormat<T extends z.ZodType>(item: T) {
+function responseFormat<T extends z.ZodType, U extends z.ZodType>(
+  item: T,
+  destination: U,
+) {
   return z.strictObject({
     reply: z.string().max(1000),
     operations: z.union([
       z.null(),
-      z.strictObject({ tab, continue: z.boolean() }),
+      z.strictObject({ tab: destination, continue: z.boolean() }),
       z.strictObject({
         changes: z.array(change).max(8),
         edits: z.array(item).max(32),
@@ -108,14 +112,15 @@ function responseFormat<T extends z.ZodType>(item: T) {
     ]),
   });
 }
-export const responseSchema = responseFormat(edit);
+export const responseSchema = responseFormat(edit, tab);
+const historyResponse = responseFormat(edit, historyTab);
 export type SettingsAiResponse = z.infer<typeof responseSchema>;
 export const outputSchema = JSON.stringify(
-  z.toJSONSchema(responseFormat(z.array(z.unknown()).min(1))),
+  z.toJSONSchema(responseFormat(z.array(z.unknown()).min(1), tab)),
 );
 
 const userTurn = z.strictObject({
-  tab,
+  tab: historyTab,
   request: z.string().trim().min(1).max(1000),
   continuation: z.literal(true).optional(),
   summary: z.array(z.string().max(actionLimit)).max(summaryLimit).optional(),
@@ -145,7 +150,10 @@ export function parseConversation(body: string) {
       // Derive references from the replayed history, never from the latest
       // tab alone. Older messages must keep their bytes as the chat grows.
       const { tab, request, patch, ...state } = current;
-      const reference = current.full || patch ? referenceFor(tab) : undefined;
+      const reference =
+        tab !== "home" && (current.full || patch)
+          ? referenceFor(tab)
+          : undefined;
       message.content = JSON.stringify({
         tab,
         reference,
@@ -161,7 +169,7 @@ export function parseConversation(body: string) {
           ? { changes: [], edits: [] }
           : history.operations;
       message.content = JSON.stringify(
-        responseSchema.parse({ reply: history.message ?? "", operations }),
+        historyResponse.parse({ reply: history.message ?? "", operations }),
       );
       previousResult =
         history.error || history.notApplied?.length
@@ -170,7 +178,7 @@ export function parseConversation(body: string) {
     }
   }
   if (!current || (!current.full && !current.patch)) throw Error();
-  return { messages, activeTab: current.tab };
+  return { messages, activeTab: tab.parse(current.tab) };
 }
 
 export function parseResponse(value: unknown, activeTab: z.infer<typeof tab>) {
