@@ -1,6 +1,5 @@
 import { betaNotesPlugin } from "./scripts/betaNotes";
 import { settingsAiPlugin } from "./scripts/settingsAiPlugin";
-import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
@@ -28,18 +27,9 @@ function htmlEnvVarReplacePlugin(env: Record<string, string>): Plugin {
  * Mirrored in `tsconfig.app.json` (`paths`) and `jest.config.ts`
  * (`moduleNameMapper`) — all three must agree.
  */
-const ZMK_STUDIO_CLIENT_ALIASES = [
-  {
-    find: /^@keyboard-hub\/zmk-studio-ts-client$/,
-    replacement: fileURLToPath(
-      new URL("./src/lib/abyss/zmkStudioClientCompat.ts", import.meta.url),
-    ),
-  },
-  {
-    find: "@keyboard-hub/zmk-studio-ts-client",
-    replacement: "@zmkfirmware/zmk-studio-ts-client",
-  },
-];
+const ZMK_STUDIO_CLIENT_ALIAS = {
+  "@keyboard-hub/zmk-studio-ts-client": "@zmkfirmware/zmk-studio-ts-client",
+};
 
 // https://vite.dev/config/
 export default defineConfig(async ({ mode, command }) => {
@@ -47,7 +37,7 @@ export default defineConfig(async ({ mode, command }) => {
   return {
     // `./` lets the Electron `file://` build resolve assets; web release sets `VITE_BASE=/`.
     base: env.VITE_BASE || "./",
-    resolve: { alias: ZMK_STUDIO_CLIENT_ALIASES },
+    resolve: { alias: ZMK_STUDIO_CLIENT_ALIAS },
     plugins: [
       settingsAiPlugin(mode),
       env.VITE_BUILD_LABEL === "Dev" &&

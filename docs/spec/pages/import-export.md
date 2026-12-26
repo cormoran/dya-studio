@@ -112,7 +112,7 @@ auth/list/read/export/import のエラーは alert に残る。menu は Refresh 
 
 keyboard snapshot はプロセッサー一覧要求より前に custom notification の購読を開始し、要求応答より先に届いた mouse/scroll 等の設定通知も収集する。読取成功・失敗の双方で購読と一時 buffer を破棄する。共有メニューの prepare/confirm/readback と旧 Import UI の snapshot に同じ契約を適用する（S3/S5、2026-10-18 実機 Chrome での読取欠落調査）。
 
-IE-017 の反映では、接続先がマウスクリック動作を `Mouse Key Press` として公開している場合も、JSON と Abyss の `mouse_button` をその動作の ID とパラメーターで書き込む。マウスクリック動作を公開していない場合は IE-030 の反映結果にエラーを表示する（[互換クライアント](../../../src/lib/abyss/zmkStudioClientCompat.ts) の `call_rpc)、[Issue #368](https://github.com/cormoran/dya-studio/issues/368)）。
+IE-017 の反映では、接続先がマウスクリック動作を `Mouse Key Press` として公開している場合も、JSON と Abyss の `mouse_button` をその動作の ID とパラメーターで書き込む。マウスクリック動作を公開していない場合は IE-030 の反映結果にエラーを表示する（[アダプターの回帰テスト](../../../src/lib/abyss/__tests__/zmkMouseButtonWriteback.test.ts)、[Issue #368](https://github.com/cormoran/dya-studio/issues/368)）。
 
 adapter は逐次書込みし原子的 rollback はない。途中失敗は混在状態になり得るので再読取してから再確認する。Confirm 前の検査と実際の書込間の外部変更を server-side CAS で防ぐ契約はない。
 

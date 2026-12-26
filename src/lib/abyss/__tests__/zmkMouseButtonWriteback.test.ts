@@ -109,7 +109,7 @@ it("keeps the adapter error when firmware has no mouse behavior", async () => {
   emulateFirmware();
 
   await expect(writeZmkKeymapDiff(connection, diff)).rejects.toThrow(
-    "ZMK behavior is unavailable: Mouse Button Press / Mouse Button.",
+    /ZMK behavior is unavailable:.*Mouse Key Press/,
   );
   expect(
     call.mock.calls.some(
