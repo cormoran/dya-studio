@@ -1,4 +1,5 @@
 import type { ProcessorTarget } from "./contexts/ModulePreviewContext";
+import { sharedRelease } from "./lib/releaseShare";
 import { aiChatKey, expireSavedChats } from "./lib/aiChatSession";
 import { ZMKAppContext } from "@cormoran/zmk-studio-react-hook";
 import type { AiConnection, AiTrackball } from "./lib/aiDevice";
@@ -201,7 +202,8 @@ function AppContent() {
     window.history.replaceState(null, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, []);
-  const onReleaseNotes = pathname === RELEASE_NOTES_PATH;
+  const shared = sharedRelease(pathname);
+  const onReleaseNotes = pathname === RELEASE_NOTES_PATH || !!shared;
   const onOauthCallback = pathname === OAUTH_CALLBACK_PATH;
 
   useEffect(() => {
@@ -258,7 +260,13 @@ function AppContent() {
   }
 
   if (onReleaseNotes) {
-    return <ReleaseNotesPage onBack={() => navigatePath("/")} />;
+    return (
+      <ReleaseNotesPage
+        key={shared?.release.version ?? RELEASE_NOTES_PATH}
+        selected={shared?.release}
+        onBack={() => navigatePath(shared ? RELEASE_NOTES_PATH : "/")}
+      />
+    );
   }
 
   return (

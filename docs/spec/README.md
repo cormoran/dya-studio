@@ -29,7 +29,7 @@ DYA Studio は ZMK キーボードに USB/Bluetooth または擬似デバイス�
 | `/subsystems`                      | [Subsystems](pages/subsystems.md)                                         | 接続                                                             |
 | `/keymap` の Save/share keymap     | [キーマップ共有](pages/import-export.md)                                  | 接続または Demo、file/search は Abyss 認証不要                   |
 | `/oauth/callback`                  | [OAuth callback](pages/oauth-callback.md)                                 | keyboard 接続不要、認証フローの状態は別途必要                    |
-| `/release-notes`                   | [リリースノート](pages/release-notes.md)                                  | 不要                                                             |
+| `/release-notes`                   | [リリースノート](pages/release-notes.md)（版・言語別 URL を含む）         | 不要                                                             |
 | `/developer-guide` と配下 10 route | [開発者ガイド・全 route 一覧](pages/developer-guide.md)                   | 不要                                                             |
 | AI ボタン（有効時）                | [AI 設定](pages/settings-ai.md)                                           | 接続または Demo の対応タブ、変更対象は機能別                     |
 | 接続中の Debug Tool ボタン         | [Debug Tool](pages/debug-tool.md)                                         | devtool capability                                               |

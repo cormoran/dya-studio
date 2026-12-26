@@ -1,6 +1,7 @@
 import { BUILD_LABEL } from "../lib/viteEnv";
 
-export type Language = "en" | "ja" | "zh";
+import type { Language } from "./languages";
+export type { Language };
 
 export type TranslationParams = Record<string, string | number>;
 
@@ -1217,7 +1218,7 @@ const ja: Record<string, string> = {
   "What's new in DYA Studio": "DYA Studio の新機能",
   Back: "戻る",
   Upcoming: "次回リリース予定",
-  "No upcoming changes yet.": "次回リリース予定の変更はまだありません。",
+  "Changes to try in beta": "ベータ版で試せる変更",
   "No changes recorded for this release.":
     "このリリースに記録された変更はありません。",
   Major: "メジャー",
@@ -3053,7 +3054,7 @@ const zh: Record<string, string> = {
   "What's new in DYA Studio": "DYA Studio 的新功能",
   Back: "返回",
   Upcoming: "即将发布",
-  "No upcoming changes yet.": "暂无即将发布的更改。",
+  "Changes to try in beta": "Beta 版中可试用的更改",
   "No changes recorded for this release.": "本次发布没有记录任何更改。",
   Major: "主要",
   Minor: "次要",

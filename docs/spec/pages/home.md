@@ -42,7 +42,7 @@ HOME-003の製品画像ギャラリーは、画像下に4pxの余白を置き、
 | ID       | 前提 → 操作                                                           | 観測できる結果                                                                                                                                       | 保存範囲・副作用                                                | 根拠                                      |
 | -------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------- |
 | HOME-001 | 接続済み → `Home` を選ぶ                                              | Welcome、発音注記、Features と Q&A を表示                                                                                                            | 読み取り専用。キーボード・browser storage を書き込まない        | S1/S2                                     |
-| HOME-002 | `Share on X` を選ぶ                                                   | X intent URL に `DYA Studio for DYA & ZMK Keyboards`、Studio URL、ハッシュタグを渡す                                                                 | 外部サイトを開く。投稿成立は DYA Studio では確認しない          | S1 `xShareUrl`                            |
+| HOME-002 | アプリ紹介の `Share on X` を選ぶ                                      | X intent URL に `DYA Studio for DYA & ZMK Keyboards`、環境別の Studio URL、ハッシュタグを渡す                                                        | 外部サイトを開く。投稿成立は DYA Studio では確認しない          | S1 `xShareUrl`                            |
 | HOME-003 | DYA Dash または DYA2 の `Design` / `Buy` / `Docs` を選ぶ              | 各カードに対応する外部リンク、製品説明、画像を表示                                                                                                   | 外部遷移のみ。購入・設計資料の内容は本仕様の範囲外              | S1                                        |
 | HOME-004 | 言語を切替後に Home を表示する                                        | `t(...)` で包まれた見出し・説明・リンクラベルが現在言語で表示される                                                                                  | 言語設定の保存と切替 UI は app shell / language の責務          | S1                                        |
 | HOME-005 | 開発者向けカードの `Developer Guide` / `Read the note article` を選ぶ | 前者は `/developer-guide`、後者は指定された note 記事を開く                                                                                          | guide は SPA history、note は新規タブ。キーボードへ書き込まない | S1                                        |
@@ -50,6 +50,8 @@ HOME-003の製品画像ギャラリーは、画像下に4pxの余白を置き、
 | HOME-007 | `View all release notes` を選ぶ                                       | `/release-notes#<最新version>` を開き、詳細ページの同じ version を指す                                                                               | SPA history/hash のみ                                           | S1/S3                                     |
 | HOME-008 | 開発者向けカードの3番目の `Build compatible firmware` を選ぶ          | 同じ画面にファームウェア作成モーダルを開く（FWPR-001）                                                                                               | URL と接続状態は変わらない                                      | S1、[FWPR](../modules/firmware-prompt.md) |
 | HOME-009 | Home を表示する                                                       | 開発者向けカードの後に最新リリース、DYA Keyboard series、Q&A の順で並ぶ。最新リリースがない場合は開発者向けカードの直後に DYA Keyboard series が並ぶ | 読み取り専用                                                    | S1/S3                                     |
+
+HOME-010: 最新リリース欄の `Share on X` は [REL-008](release-notes.md) および REL-013 に従い、その版と現在言語のリンクを別タブで開く（ユーザー明示要求、S1/S3）。アプリ紹介の共有とはリンク先と accessible name を区別する。アプリ紹介も同じ環境の origin を使用する。
 
 ## 代表ユーザーフロー
 
@@ -65,7 +67,7 @@ HOME-003の製品画像ギャラリーは、画像下に4pxの余白を置き、
 2. 最新リリースカードの version/date と表示内容を release notes data の最新公開済み entry と照合する。直下に DYA Keyboard series があることを確認する（HOME-009）。
 3. `View all release notes` を選び、URL が `/release-notes#<version>` になることを確認する。
 
-### F3: 共有用 URL を開く（HOME-002）
+### F3: 共有用 URL を開く（HOME-002/010）
 
 1. `Share on X` を選ぶ。
 2. 新しい外部ページに渡された投稿用 text / URL / hashtag を確認する。認証・投稿は行わない。

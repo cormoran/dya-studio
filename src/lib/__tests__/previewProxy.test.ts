@@ -29,3 +29,30 @@ test("bind forwarding to the deployed version and only two POST endpoints", asyn
     expect((await send(path)).status).toBe(401);
   expect(DEV.fetch).toHaveBeenCalledTimes(2);
 });
+
+test("only the matching preview version expands relative card metadata", async () => {
+  const origin = "https://abcd1234-dya-studio-pr.cormoran707.workers.dev";
+  const path = "/release-notes/2026.12.25.0/ja/";
+  const html = `<link rel="canonical" href="${path}" /><meta property="og:url" content="${path}" /><meta property="og:image" content="${path}card.jpg" /><a href="${path}">`;
+  const DEV = { fetch: jest.fn() };
+  const ASSETS = {
+    fetch: async () =>
+      new Response(html, {
+        headers: { "content-type": "text/html; charset=utf-8", etag: "old" },
+      }),
+  };
+  const get = (id: string, suffix = "") =>
+    proxy.fetch(new Request(origin + path + suffix), {
+      DEV,
+      ASSETS,
+      VERSION: { id },
+    });
+  const response = await get("abcd1234-version", "?ignored");
+  expect(await response.text()).toBe(
+    `<link rel="canonical" href="${origin}${path}" /><meta property="og:url" content="${origin}${path}" /><meta property="og:image" content="${origin}${path}card.jpg" /><a href="${path}">`,
+  );
+  expect(response.headers.get("etag")).toBeNull();
+  expect(await (await get("bbbbbbbb-version")).text()).toBe(html);
+  expect(await (await get("abcd1234-version", "card.jpg")).text()).toBe(html);
+  expect(DEV.fetch).not.toHaveBeenCalled();
+});
