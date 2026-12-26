@@ -83,7 +83,11 @@ function setup() {
       [
         {
           role: "user",
-          content: JSON.stringify({ tab: "home", full: {}, request: "help" }),
+          content: JSON.stringify({
+            tab: "subsystems",
+            full: {},
+            request: "help",
+          }),
         },
       ],
       cookie,
@@ -181,7 +185,7 @@ test("release accepts only its own host, proof and gateway", async () => {
   const messages = [
     {
       role: "user",
-      content: JSON.stringify({ tab: "home", full: {}, request: "help" }),
+      content: JSON.stringify({ tab: "subsystems", full: {}, request: "help" }),
     },
   ];
   expect((await request("", messages, cookie, release, release)).status).toBe(
@@ -364,7 +368,7 @@ test("preview proof and cookie are version-specific and spend only the PR budget
   const messages = [
     {
       role: "user",
-      content: JSON.stringify({ tab: "home", full: {}, request: "help" }),
+      content: JSON.stringify({ tab: "subsystems", full: {}, request: "help" }),
     },
   ];
   expect((await request("", messages, cookie, pr, pr)).status).toBe(200);

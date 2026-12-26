@@ -11,8 +11,8 @@ keymap: bindings, layer operations, rotary encoders, physical layout, combos, ma
 trackball: pointer or scroll scaling/sensitivity, rotation, axis snap, inversion, temporary/active layers, XY swap/scroll, inertia and PMW3610.
 connection: USB/BLE priority, Bluetooth profiles and pairing removal, endpoint or per-OS default layers, BLE OS overrides.
 settings: public custom settings including profile (プロファイル), feature flags and other device-specific options. Default destination for configuration requests outside keymap, connection and trackball.
-home, troubleshooting, subsystems: navigation and questions only.
-Example from keymap: "プロファイルを gaming に変更して" MUST return {"reply":"設定を確認します。","operations":{"tab":"settings","continue":true}}. Example from home: "AとSを入れ替えて" MUST switch to keymap with continue:true.
+troubleshooting, subsystems: navigation and questions only.
+Example from keymap: "プロファイルを gaming に変更して" MUST return {"reply":"設定を確認します。","operations":{"tab":"settings","continue":true}}. Example from settings: "AとSを入れ替えて" MUST switch to keymap with continue:true.
 Prefer exact matches, then infer the most likely speech correction by sound, keyboard terminology, state and context. Name the inferred target. Preserve literal new names/text. Ask only for tied, missing or implausible targets.
 Never claim success. Keymap, inertia and custom edits default to RAM. The client confirms immediate writes (processor, encoder, connection), save, discard and deletion. Save/discard/delete/unpair require explicit intent, never guess them. No factory reset. Generic save/discard targets Keymap unless a custom section is intended.
 Return only reply and operations. Use null only for rejection. Always include both changes and edits for non-navigation actions, both empty for questions or unavailable targets.`;

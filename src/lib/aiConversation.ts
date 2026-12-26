@@ -7,7 +7,6 @@ type SettingRow = {
 };
 
 export const aiTabs = [
-  "home",
   "keymap",
   "trackball",
   "connection",
@@ -17,8 +16,12 @@ export const aiTabs = [
 ] as const;
 export type AiTab = (typeof aiTabs)[number];
 
+export function isAiTab(tab: unknown): tab is AiTab {
+  return aiTabs.some((id) => id === tab);
+}
+
 export function assertTab(tab: unknown): asserts tab is AiTab {
-  if (!aiTabs.some((id) => id === tab)) throw Error();
+  if (!isAiTab(tab)) throw Error();
 }
 
 type Path = (string | number)[];
@@ -120,10 +123,12 @@ export class AiConversation {
       )
         throw Error();
       const body = JSON.parse(message.content);
-      if (message.role === "user") assertTab(body.tab);
+      if (message.role === "user" && body.tab !== "home") assertTab(body.tab);
       chat.messages.push({ role: message.role, content: message.content });
     }
     for (const [tab, state] of Object.entries(data.snapshots)) {
+      // Older saved chats can contain a Home turn but never need its snapshot again.
+      if (tab === "home") continue;
       assertTab(tab);
       if (!state || typeof state !== "object" || Array.isArray(state))
         throw Error();
