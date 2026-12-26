@@ -20,7 +20,7 @@ export function bundle(directory) {
 }
 
 async function call(path, body) {
-  const { RELEASE_URL, RELEASE_TOKEN, VERSION, MERGE_SHA } = process.env;
+  const { RELEASE_URL, RELEASE_TOKEN, VERSION, RELEASE_SHA } = process.env;
   if (!RELEASE_TOKEN || !/^https:\/\/[a-z0-9.-]+$/.test(RELEASE_URL))
     throw new Error("Configure RELEASE_URL and RELEASE_TOKEN");
   const response = await fetch(RELEASE_URL + path, {
@@ -28,7 +28,7 @@ async function call(path, body) {
       Authorization: "Bearer " + RELEASE_TOKEN,
       ...(body && {
         "X-Version": VERSION,
-        "X-Commit": MERGE_SHA,
+        "X-Commit": RELEASE_SHA,
         "X-PR": process.env.PR_NUMBER,
       }),
     },
@@ -47,7 +47,7 @@ if (import.meta.main) {
     GITHUB_OUTPUT,
     GITHUB_STEP_SUMMARY,
     VERSION,
-    MERGE_SHA,
+    RELEASE_SHA,
     CANDIDATE_ID,
   } = process.env;
   const valid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
@@ -77,7 +77,7 @@ if (import.meta.main) {
     appendFileSync(GITHUB_OUTPUT, `review=${review}\n`);
     appendFileSync(
       GITHUB_STEP_SUMMARY,
-      `### ${VERSION} · 公開承認待ち\n\nCommit ${MERGE_SHA}\n\nAsset SHA-256 ${checksum}\n\n[プレビュー](${preview}) · [本人確認して承認・却下](${review}) · ${id}\n`,
+      `### ${VERSION} · 公開承認待ち\n\nCommit ${RELEASE_SHA}\n\nAsset SHA-256 ${checksum}\n\n[プレビュー](${preview}) · [本人確認して承認・却下](${review}) · ${id}\n`,
     );
   } else if (process.argv[2] === "verify" && valid.test(CANDIDATE_ID)) {
     const candidate = await call("/published");
@@ -105,7 +105,7 @@ export function verify(candidate, id, pr) {
     !/^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(version) ||
     !/^[a-f0-9]{40}$/.test(sha) ||
     !pr.merged ||
-    pr.merge_commit_sha !== sha ||
+    pr.head.sha !== sha ||
     pr.base.ref !== "main" ||
     pr.head.repo?.full_name !== "cormoran/dya-studio" ||
     !/^release\/run-\d+$/.test(branch) ||

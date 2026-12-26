@@ -7,7 +7,6 @@ import type {
 import {
   readdirSync,
   unlinkSync,
-  copyFileSync,
   mkdirSync,
   writeFileSync,
   readFileSync,
@@ -18,7 +17,6 @@ type Entry = {
   title: string;
   outcome: TestResult["status"];
   duration: number;
-  video: string | null;
   steps: { title: string; failed: boolean; ms: number }[];
 };
 
@@ -33,17 +31,10 @@ export default class Timeline implements Reporter {
     }
   }
   onTestEnd(test: TestCase, result: TestResult) {
-    const recording = result.attachments.find(
-      (a) => a.name === "video" && a.path,
-    );
-    const video = recording ? "clip-" + this.entries.length + ".webm" : null;
-    if (video && recording?.path)
-      copyFileSync(recording.path, join(this.dir, video));
     this.entries.push({
       title: test.title,
       outcome: result.status,
       duration: result.duration,
-      video,
       steps: result.steps
         .filter((step) => step.category === "test.step")
         .map((step) => ({

@@ -46,26 +46,10 @@ export async function archive(root, env, send = fetch) {
     });
     if (!res.ok) throw Error("Evidence upload failed with HTTP " + res.status);
   };
-  let count = 0;
-  for (const [index, entry] of demo.entries.entries()) {
-    if (!entry.video) continue;
-    const file = "clip-" + index + ".webm";
-    const expected =
-      "media/" +
-      Math.floor(Date.parse(demo.expires) / 1000) +
-      "/" +
-      env.DEMO_RUN +
-      "-" +
-      env.DEMO_ATTEMPT +
-      "-" +
-      file;
-    assert(entry.video === expected);
-    await upload(file, readFileSync(join(root, expected)));
-    entry.video = file;
-    count++;
-  }
+  // Do not archive media references from older Demo runs.
+  for (const entry of demo.entries) delete entry.video;
   await upload("report.json", JSON.stringify(demo));
-  return count + 1;
+  return 1;
 }
 if (
   process.argv[1] &&

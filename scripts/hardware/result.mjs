@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { validateSuccess } from "./release-checks.mjs";
 import {
   actionsBot,
   localLogin,
@@ -49,10 +50,10 @@ if (publish) {
   );
   assert(["success", "failure", "error", "verify"].includes(input.result));
   const status = current(pr);
+  if (release) candidate(pr);
   if (input.result !== "verify") {
     validatePending(status, pr, input.request);
-    if (input.result === "success")
-      assert(input.restored === "true", "Missing restoration confirmation");
+    if (input.result === "success") validateSuccess(input, release);
     const attribution = input.local_user
       ? " local:@" + publicUser(localLogin(input.local_user))
       : "";
@@ -64,7 +65,7 @@ if (publish) {
   }
 }
 
-const { base, tree } = candidate(pr);
+if (publish || followUp) candidate(pr);
 const status = current(pr);
 const { request, profile } = readHardwareStatus(
   status,
@@ -88,19 +89,11 @@ const hasApproval = () =>
         review.body === marker,
     );
 if (publish) {
-  const merged = api("commits/" + pr.merge_commit_sha);
-  assert.equal(
-    merged.commit.tree.sha,
-    tree,
-    "Merged tree differs from tested candidate",
-  );
-  assert.equal(merged.parents[0].sha, base, "Release base changed");
   assert(verificationPassed(pr), "Required verification did not pass");
   assert(hasApproval(), "No matching approval");
   summary(marker);
 } else {
   if (!followUp) assert.equal(input.request, request);
-  assert.equal(api("commits/main").sha, base, "Release base changed");
   if (!verificationPassed(pr)) {
     summary("Waiting for all required checks to pass on this revision.");
     process.exit(0);

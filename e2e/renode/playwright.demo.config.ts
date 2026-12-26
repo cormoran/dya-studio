@@ -1,6 +1,5 @@
 import { defineConfig } from "@playwright/test";
 const port = Number(process.env.SERVE_PORT ?? 4175);
-const full = process.env.RECORD_ALL === "1";
 export default defineConfig({
   testDir: "./demo",
   timeout: 45000,
@@ -14,16 +13,12 @@ export default defineConfig({
   ],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
-    launchOptions: { slowMo: full ? 180 : 0 },
     locale: "en-US",
     viewport: { width: 1440, height: 1000 },
     contextOptions: { reducedMotion: "reduce" },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    video: {
-      mode: full ? "on" : "retain-on-failure",
-      size: { width: 1152, height: 800 },
-    },
+    video: "off",
   },
   webServer: {
     command: "node serve.mjs",

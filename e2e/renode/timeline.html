@@ -44,37 +44,16 @@
     }
     article {
       display: grid;
-      grid-template-columns: 1.6fr 1fr;
+      grid-template-columns: 1fr 1.6fr;
       gap: 24px;
       border-bottom: 1px solid #ccd3dc;
-    }
-    video {
-      display: block;
-      width: 100%;
-      border-radius: 10px;
-      background: #182231;
     }
     section {
       min-width: 0;
     }
-    button {
-      display: block;
-      border: none;
+    .step {
+      padding: 8px 0;
       border-bottom: 1px solid #dae0e6;
-      width: 100%;
-      text-align: left;
-      padding: 12px 4px;
-      background: transparent;
-      font: inherit;
-      color: inherit;
-      cursor: pointer;
-    }
-    button:enabled:hover,
-    button:focus-visible {
-      background: #e0e9f8;
-    }
-    button:disabled {
-      cursor: default;
     }
     b {
       color: #056645;
@@ -128,8 +107,8 @@
       report.outcome;
     for (const entry of report.entries) {
       const row = add(document.querySelector("main"), "article", "");
-      const media = add(row, "section", "");
       const info = add(row, "section", "");
+      const media = add(row, "section", "");
       const badge = add(
         info,
         "b",
@@ -137,24 +116,11 @@
       );
       if (entry.outcome !== "passed") badge.className = "bad";
       add(info, "h2", entry.title);
-      let video;
-      if (entry.video) {
-        video = add(media, "video", "");
-        video.controls = true;
-        video.playsInline = true;
-        video.preload = "metadata";
-        video.src = entry.video;
-      } else add(media, "p", "保存された動画はありません");
       for (const step of entry.steps) {
-        const button = add(info, "button", "");
-        add(button, "time", format(step.ms));
-        button.append((step.failed ? "失敗 · " : "") + step.title);
-        if (step.failed) button.className = "bad";
-        button.disabled = !video;
-        button.onclick = () => {
-          video.currentTime = Math.max(0, step.ms / 1000 - 0.35);
-          video.play();
-        };
+        const line = add(media, "div", "");
+        add(line, "time", format(step.ms));
+        line.append((step.failed ? "失敗 · " : "") + step.title);
+        line.className = step.failed ? "step bad" : "step";
       }
     }
   </script>
