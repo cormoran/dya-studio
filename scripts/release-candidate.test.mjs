@@ -199,6 +199,10 @@ test("release stages only the public widget key and keeps the AI API separate", 
   assert.ok(api.includes('SETTINGS_AI_ORIGIN = "' + origin + '"'));
   assert.deepEqual(
     JSON.parse(api.match(/routes = (\[[^\]]*\])/)[1].replace(/,\s*\]/, "]")),
-    [origin + "/api/settings-ai", origin + "/api/settings-ai/session"],
+    [
+      origin + "/api/settings-ai",
+      origin + "/api/settings-ai/session",
+      origin + "/api/settings-ai/admin",
+    ],
   );
 });

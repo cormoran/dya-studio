@@ -25,7 +25,7 @@
 
 ## 前提・状態
 
-ローカル Vite、dev、承認済み PR、有効化済みの本番サイトは [AI 設定](../pages/settings-ai.md) AISET-008 の初回表示でも Keymap を mount し、通常のタブ移動と同じく保持する。dev と本番では AISET-020 の検証を行う。AISET-014 の移動指示も SHELL-001 と同じタブ変更と履歴追加を行う。
+ローカル Vite、dev、承認済み PR、有効化済みの本番サイトは [AI 設定](../pages/settings-ai.md) AISET-008 の初回表示でも Keymap を mount し、通常のタブ移動と同じく保持する。dev・承認済み PR・本番では初回送信時に AISET-020 の検証を行う。AISET-014 の移動指示も SHELL-001 と同じタブ変更と履歴追加を行う。
 
 通常の tabs は接続中のみ。未接続は SplashScreen、再接続中は ReconnectingOverlay。Developer Guide は keyboard providers の外、Release Notes/OAuth callback は接続 gate より前に分岐する。独立 Import/Export タブは廃止し、Keymap 内の共有メニューへ移転。旧 `/import-export`（末尾 `/` 付きも含む）は接続前・接続中とも `/keymap` に置換遷移し、query / hash を保持する。history entry を追加せず、Back は旧 URL に戻らない。同じセッションの Keymap が既に mount 済みなら編集中 state を保持する。shell 自体に dirty/save はなく各ページの状態を保持する。読み込み/empty/error は各ページの責務。
 

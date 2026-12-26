@@ -28,5 +28,13 @@ class_name = "AiClient"
 tag = "v1"
 new_sqlite_classes = ["AiClient"]
 
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "AiStats"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AiStats"]
+
 [secrets]
 required = ["TURNSTILE_SECRET"]

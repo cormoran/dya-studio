@@ -17,6 +17,14 @@ import {
 } from "./settingsAiBackend";
 import type { PublicAiError } from "../src/lib/settingsAiErrors";
 
+import {
+  eventFor,
+  owner,
+  type AccessContext,
+  type Inference,
+} from "./settingsAiStats";
+export { AiStats } from "./settingsAiStats";
+
 const api = "/api/settings-ai";
 const duration = 1800;
 const cookie = "__Host-dya-ai";
@@ -26,6 +34,8 @@ type Env = {
   SETTINGS_AI_PR_GATEWAY?: string;
   SETTINGS_AI_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
+  AI_ADMIN?: string;
+  STATS?: Env["CLIENTS"];
   CLIENTS: {
     idFromName(name: string): unknown;
     get(id: unknown): { fetch(req: Request): Promise<Response> };
@@ -57,8 +67,20 @@ function fail(reason: PublicAiError, status: number) {
 }
 
 export default {
-  async fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env, ctx?: AccessContext) {
     const url = new URL(request.url);
+    if (url.pathname === api + "/admin") {
+      if (
+        request.method !== "GET" ||
+        url.origin !== env.SETTINGS_AI_ORIGIN ||
+        !env.STATS ||
+        !(await owner(env.AI_ADMIN, ctx))
+      )
+        return fail("verification", 403);
+      return env.STATS.get(env.STATS.idFromName("usage")).fetch(
+        new Request("https://internal/report"),
+      );
+    }
     const dev = env.SETTINGS_AI_ORIGIN === devOrigin;
     if (
       dev &&
@@ -132,10 +154,15 @@ async function verifyToken(
 export class AiClient {
   private storage: Storage;
   private env: Env;
+  private waitUntil?: (job: Promise<void>) => void;
   private attempts: number[] = [];
-  constructor(state: { storage: Storage }, env: Env) {
+  constructor(
+    state: { storage: Storage; waitUntil?: (job: Promise<void>) => void },
+    env: Env,
+  ) {
     this.storage = state.storage;
     this.env = env;
+    this.waitUntil = state.waitUntil?.bind(state);
   }
   async alarm() {
     await this.storage.deleteAll();
@@ -230,6 +257,16 @@ export class AiClient {
     // Do not let a stale client start another inference after a final 502.
     if (request.headers.get("x-ai-repair") === "1") return fail("schema", 502);
     const metrics: RequestMetrics = {};
+    const prompt = JSON.parse(conversation.messages.at(-1)!.content).request;
+    const record = (result: Inference) => {
+      const job = this.record(request.headers, version, prompt, result).catch(
+        () => {
+          console.warn("AI statistics unavailable");
+        },
+      );
+      this.waitUntil?.(job);
+    };
+    let inFlight: number | undefined;
     try {
       const result = await generatePlan(
         conversation,
@@ -267,6 +304,7 @@ export class AiClient {
             ? this.env.SETTINGS_AI_PR_GATEWAY
             : this.env.SETTINGS_AI_GATEWAY;
           if (!gateway) throw Error();
+          inFlight = input.tokens;
           const response = await this.env.AI.gateway(gateway).run(
             {
               provider: "openrouter",
@@ -295,6 +333,15 @@ export class AiClient {
           );
           return readChat(response, input.tokens);
         },
+        ({ content, usage }, invalid) => {
+          inFlight = undefined;
+          record({
+            input: usage.input,
+            output: usage.output,
+            error: invalid ? "schema" : undefined,
+            answer: content,
+          });
+        },
       );
       if (result.error === "tokens")
         return json({ reason: "tokens", ...metrics }, 413);
@@ -306,7 +353,26 @@ export class AiClient {
         return json({ reason: "schema", ...metrics }, 502);
       return json(result.plan);
     } catch {
+      if (inFlight !== undefined)
+        record({ input: inFlight, output: 0, error: "service" });
       return json({ reason: "service", ...metrics }, 502);
     }
+  }
+
+  private async record(
+    headers: Headers,
+    version: string | undefined,
+    prompt: string,
+    result: Inference,
+  ) {
+    const stats = this.env.STATS;
+    if (!stats) return;
+    const response = await stats.get(stats.idFromName("usage")).fetch(
+      new Request("https://internal/record", {
+        method: "POST",
+        body: JSON.stringify(eventFor(headers, version, prompt, result)),
+      }),
+    );
+    if (!response.ok) throw Error();
   }
 }

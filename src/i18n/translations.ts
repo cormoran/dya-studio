@@ -68,8 +68,14 @@ const ja: Record<string, string> = {
     "キーが見つからないか、複数あります。レイヤーとキー位置を指定してください。",
   "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
     "どんな設定にしますか？\n「A と S を入れ替えて」\n「ESCと１のコンボでバッククォートを入力」\n「トラックボールの速さを２倍に」",
-  "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.":
-    "入力内容とキーボードの設定は、処理のためサーバーに送信されます。どちらもAIの学習には使用されません。",
+  "DYA Studio uses usage and error counts by browser and keyboard name for development. Data is kept for 30 days.":
+    "DYA Studio の開発に、ブラウザー別・キーボード名別の使用量とエラー件数を利用します。データの保存期間は30日間です。",
+  "Also share my last request and the AI response when an AI request fails.":
+    "AI のエラー時に、直前の依頼文と AI の回答も開発のために共有する",
+  "Sharing is off for now. Could not save this preference.":
+    "設定を保存できなかったため、一時的に共有をオフにしました。",
+  "Your input and keyboard settings are sent to a server. AI providers do not use inputs or outputs for training.":
+    "入力内容とキーボード設定をサーバーに送信します。AI モデルの提供元は、入出力をモデルの学習に利用しません。",
   "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.":
     "入力内容とキーボードの設定は、処理のためサーバーに送信されます。AIの学習への利用は Codex のアカウント設定によります。",
   "Settings are still loading. Try again.":
@@ -2060,8 +2066,14 @@ const zh: Record<string, string> = {
     "找不到按键或匹配多个按键。请指定层和按键位置。",
   "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
     "想调整什么设置？比如：\n“交换 A 和 S”\n“同时按 Esc 和 1 输入反引号”\n“把轨迹球速度调到原来的两倍”",
-  "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.":
-    "输入内容和键盘设置会发送到服务器进行处理，不会用于训练 AI 模型。",
+  "DYA Studio uses usage and error counts by browser and keyboard name for development. Data is kept for 30 days.":
+    "DYA Studio 会按浏览器和键盘名称统计用量和错误次数，用于产品开发。数据保留 30 天。",
+  "Also share my last request and the AI response when an AI request fails.":
+    "AI 请求失败时，也分享最后一次请求和 AI 回复，用于产品开发。",
+  "Sharing is off for now. Could not save this preference.":
+    "无法保存偏好设置，已暂时关闭分享。",
+  "Your input and keyboard settings are sent to a server. AI providers do not use inputs or outputs for training.":
+    "输入内容和键盘设置会发送到服务器进行处理，AI 模型提供商不会将输入和输出用于模型训练。",
   "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.":
     "输入内容和键盘设置会发送到服务器进行处理。是否用于训练 AI 模型取决于你的 Codex 账户设置。",
   "Settings are still loading. Try again.": "设置仍在加载，请重试。",

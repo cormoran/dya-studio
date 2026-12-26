@@ -4,7 +4,7 @@ import worker, { AiClient } from "../../../scripts/settingsAiWorker";
 const hostname = "dya-studio-dev.cormoran707.workers.dev";
 const origin = "https://" + hostname;
 const valid = { success: true, hostname, action: "settings_ai" };
-function setup() {
+function setup(details = "0") {
   const provider = jest.fn<
     Promise<Response>,
     [
@@ -72,6 +72,7 @@ function setup() {
           cookie,
           "CF-Connecting-IP": "192.0.2.1",
           "x-session-affinity": "test-session-123456",
+          "x-ai-error-details": details,
         },
       }),
       env,
@@ -215,9 +216,9 @@ test("does not infer when the shared hourly budget is exhausted", async () => {
   expect(shared.get("budget")).toHaveLength(1);
   expect(provider).not.toHaveBeenCalled();
 });
-async function verifiedClient() {
+async function verifiedClient(details?: string) {
   jest.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(valid));
-  const client = setup();
+  const client = setup(details);
   const session = await client.request("/session", { token: "test" });
   const cookie = session.headers.get("set-cookie")!.split(";")[0];
   return { ...client, send: () => client.chat(cookie) };
@@ -377,3 +378,43 @@ test("preview proof and cookie are version-specific and spend only the PR budget
   expect(env.AI.gateway).toHaveBeenCalledWith("dya-studio-pr");
   expect(provider).toHaveBeenCalledTimes(1);
 });
+
+test.each(["0", "1"])(
+  "records repair and service failures with sharing %s",
+  async (details) => {
+    const { provider, env, send } = await verifiedClient(details);
+    const writes: Promise<unknown>[] = [];
+    Object.assign(env, {
+      STATS: {
+        idFromName: () => 1,
+        get: () => ({
+          fetch: async (req: Request) => {
+            writes.push(req.json());
+            return new Response(null, { status: 204 });
+          },
+        }),
+      },
+    });
+    provider.mockResolvedValueOnce(completion("bad output"));
+    expect((await send()).ok).toBe(true);
+    provider.mockRejectedValueOnce(Error("private provider message"));
+    expect((await send()).status).toBe(502);
+    const prompt = details === "1" ? "help" : null;
+    const events = await Promise.all(writes);
+    expect(events).toMatchObject([
+      {
+        error: "schema",
+        prompt,
+        answer: details === "1" ? "bad output" : null,
+      },
+      { error: null, prompt: null, answer: null },
+      { error: "service", prompt, answer: null },
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(
+      /private provider message|subsystems|192\.0\.2\.1/,
+    );
+    expect(JSON.stringify(provider.mock.calls)).not.toContain(
+      "x-ai-error-details",
+    );
+  },
+);
