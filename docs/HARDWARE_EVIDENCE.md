@@ -44,4 +44,4 @@ main の Authorize hardware recording が対象・サイズ・ダイジェスト
 
 ## 初回設定
 
-preview-auto の TEST_EVIDENCE_BUCKET は非公開 R2 とし、オブジェクト書込みと Worker のバインドを確認する。hardware/v1/ 以下に7日で削除するライフサイクル規則を適用する。ダッシュボードのデプロイで EVIDENCE が設定される。依頼または単独掲載 run の作成から7日で配信を終了する。ストレージからの削除完了は別途確認する。ブラウザや PR に配信権限を渡さない。
+development の TEST_EVIDENCE_BUCKET は非公開 R2 とし、オブジェクト書込みと Worker のバインドを確認する。hardware/v1/ 以下に7日で削除するライフサイクル規則を適用する。ダッシュボードのデプロイで EVIDENCE が設定される。依頼または単独掲載 run の作成から7日で配信を終了する。ストレージからの削除完了は別途確認する。ブラウザや PR に配信権限を渡さない。

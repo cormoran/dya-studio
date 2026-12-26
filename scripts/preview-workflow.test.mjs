@@ -6,6 +6,22 @@ const yaml = readFileSync(
   new URL("../.github/workflows/preview.yml", import.meta.url),
   "utf8",
 );
+test("dev deploy and dashboard jobs share the development environment", () => {
+  for (const [workflow, jobs] of [
+    ["test", 1],
+    ["test-dashboard", 2],
+  ]) {
+    const text = readFileSync(
+      new URL(`../.github/workflows/${workflow}.yml`, import.meta.url),
+      "utf8",
+    );
+    assert.equal(
+      text.match(/^    environment:\s+(?:name: )?development$/gm)?.length,
+      jobs,
+    );
+  }
+});
+
 const scripts = [
   ...yaml.matchAll(/          script: \|\n((?:            .*\n|\n)+)/g),
 ].map((match) => match[1].replace(/^            /gm, ""));
@@ -88,14 +104,14 @@ test("cormoran PR from the base repo proceeds without reviewer configuration", a
     protectedEnv: false,
     actor: "someone-else",
   });
-  assert.equal(result.outputs.trusted, "true");
+  assert.equal(result.outputs.preview_env, "development");
   assert.equal(result.environmentReads, 0);
 });
 
 test("fork PR resolves even with empty associated PRs and requires approval", async () => {
   const result = await identify(forkPR);
   assert.equal(result.outputs.number, 233);
-  assert.equal(result.outputs.trusted, "false");
+  assert.equal(result.outputs.preview_env, "external-preview");
   assert.equal(result.environmentReads, 1);
 });
 
@@ -209,11 +225,12 @@ async function runDeploymentScript(index, environment, { id = 42 } = {}) {
 
 test("deployment tracks the PR SHA rather than the workflow main SHA", async () => {
   const { calls, outputs } = await runDeploymentScript(2, {
+    PREVIEW_ENV: (await identify(pr)).outputs.preview_env,
     PR_NUMBER: "233",
     BUILD_SHA: "abc",
   });
   assert.equal(calls[0].ref, "abc");
-  assert.equal(calls[0].environment, "pr-preview");
+  assert.equal(calls[0].environment, "development");
   assert.equal(calls[0].auto_merge, false);
   assert.deepEqual(calls[0].required_contexts, []);
   assert.equal(calls[0].transient_environment, true);
@@ -223,6 +240,7 @@ test("deployment tracks the PR SHA rather than the workflow main SHA", async () 
   assert.equal(calls[1].state, "in_progress");
   assert.equal(calls[1].auto_inactive, false);
   const other = await runDeploymentScript(2, {
+    PREVIEW_ENV: (await identify(pr)).outputs.preview_env,
     PR_NUMBER: "234",
     BUILD_SHA: "def",
   });
@@ -230,6 +248,22 @@ test("deployment tracks the PR SHA rather than the workflow main SHA", async () 
   assert.equal(other.calls[0].ref, "def");
   assert.equal(calls[0].description, "Cloudflare preview for PR #233");
   assert.equal(other.calls[0].description, "Cloudflare preview for PR #234");
+});
+
+test("the approval job and fork deployment reuse the same protected environment", async () => {
+  assert.ok(yaml.includes("name: ${{ needs.identify.outputs.preview_env }}"));
+  assert.ok(
+    yaml.includes("PREVIEW_ENV: ${{ needs.identify.outputs.preview_env }}"),
+  );
+  const { outputs } = await identify(forkPR);
+  const { calls } = await runDeploymentScript(2, {
+    PREVIEW_ENV: outputs.preview_env,
+    PR_NUMBER: String(outputs.number),
+    BUILD_SHA: outputs.sha,
+  });
+  assert.equal(calls[0].environment, "external-preview");
+  assert.equal(calls[0].ref, forkPR.head.sha);
+  assert.equal(calls[1].auto_inactive, false);
 });
 
 test("successful upload records its URL without hiding other previews", async () => {
