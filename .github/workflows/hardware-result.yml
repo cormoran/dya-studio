@@ -25,6 +25,18 @@ on:
         description: Public GitHub login of the local test environment owner (omit if unknown or not run)
         type: string
         required: false
+      usb:
+        description: Release only — USB connection, save, reset, reconnect and read back
+        type: boolean
+        default: false
+      ble:
+        description: Release only — BLE connection, save, reset, reconnect and read back
+        type: boolean
+        default: false
+      split:
+        description: Release only — both halves connected, settings synchronized and verified after restart
+        type: boolean
+        default: false
       restored:
         description: All required checks and restoration confirmed
         type: boolean
@@ -53,12 +65,13 @@ jobs:
       pull-requests: write
       statuses: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           # Resolve the trusted main revision from this event, even on a delayed run.
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - run: node scripts/hardware/result.mjs
@@ -76,7 +89,7 @@ jobs:
     outputs:
       prs: ${{ steps.find.outputs.prs }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
       - id: find
@@ -101,7 +114,7 @@ jobs:
       group: hardware-request-${{ matrix.pr }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
       - run: node scripts/hardware/expire.mjs settle

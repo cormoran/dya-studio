@@ -5,6 +5,7 @@ Report the GitHub result after collecting physical-device evidence and
 confirming the device has been restored to its starting configuration. Keep
 device identifiers, connection details, credentials, and raw hardware traces
 in the private test environment.
+See [リリース実機試験の事前準備](HARDWARE_PREFLIGHT.md) for optional staging before acquiring a device.
 
 ## Request a test
 
@@ -41,10 +42,73 @@ When enabled, release preparation dispatches the same workflow on `main`
 after the release App opens the PR. It supplies the PR, candidate SHA and
 preparation run ID. The request job verifies the candidate and selects the
 profile from changes since the last release. Unknown or broad changes require
-the full profile.
+the full profile. For releases, quick, standard and full describe change risk
+and guide additional testing. All three require the same physical checks on
+the exact candidate and request.
+
+| Result input | Evidence required for a release                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `usb`        | Connect via USB, save a representative edit, reset the device, reconnect and read back the saved value.        |
+| `ble`        | Repeat over BLE with a fresh connection after reset. A simulated connection or USB result cannot substitute.   |
+| `split`      | Connect both halves, verify settings synchronization and confirm the expected state after restarting the pair. |
+| `restored`   | Verify restoration of the fixtures and host state after the required checks.                                   |
+
+Keep physical HID, encoder and trackball actuation, the complete firmware
+matrix, exhaustive persistence, power interruption and endurance testing in
+separate hardware reports. Record untested coverage explicitly. Missing
+extended coverage alone does not block promotion. Investigate observed
+failures before publishing. Keep failures and the original plan when scope
+changes. Never turn an unrun case into a pass.
 
 A delivered request is pending until a result is recorded. The status and the
 request run display the PR revision, request ID, and profile.
+
+### Release PR progress
+
+**Release hardware progress** maintains one GitHub Actions comment per open
+release PR. On completion of the request and result workflows, including the
+hourly expiry check, it reconciles the current `dya/hardware` status. The
+comment lists all seven tasks from the outset for the exact head and request.
+It highlights the running task and shows start, end (JST) and elapsed time
+per attempt. A new request resets the same comment. The first entry and
+latest 255 events drive the table, with the last 32 in a collapsed history.
+An interrupted attempt ends at the stop report. Missing times remain blank.
+Starting the next task does not confirm the previous one. The comment never authorizes hardware
+access, extends the deadline, records a result or grants approval.
+
+After deployment to main, connect the private runner's milestone hook to
+the trusted repository-owner dispatcher. Intermediate milestones require
+this connection. Use a reviewed copy of the helper with Node.js 24.2+
+and an authenticated GitHub CLI outside the test sandbox. Feed the original
+verified release webhook JSON on stdin. For example, on acceptance run
+
+```sh
+node scripts/hardware/send-progress.mjs accepted < "$verified_request"
+```
+
+Send each transition once, in order, without delaying device recovery.
+The checklist tracks one active task at a time. Send `blocked` before
+recovery and send the new start code on retry. Request and final result
+times come from GitHub statuses. Other times come from the dispatcher's
+clock at invocation, before the Actions queue. Keep that clock synchronized.
+
+| Milestone                            | When to send                                                                                                                 |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `accepted`                           | After verified intake                                                                                                        |
+| `preparing`, `prepared`              | When starting preparation, then when the fixtures, Web assets and environment are ready                                      |
+| `usb`, `ble`, `split`                | When starting that physical check, including on retry                                                                        |
+| `usb_done`, `ble_done`, `split_done` | Only after that check's save, reset and readback evidence, including BLE reconnection or split synchronization as applicable |
+| `blocked`, `retrying`                | When work stops or a retry is being prepared                                                                                 |
+| `restoring`, `restored`              | At restoration start, then after verification and lock release                                                               |
+| `reporting`                          | While reviewing evidence before submitting the separate result                                                               |
+
+Only the PR number, SHA, request ID, fixed milestone and UTC timestamp are dispatched.
+Keep credentials out of the device environment. If the dispatcher is
+unavailable, the owner can use **Release hardware progress → Run workflow**
+on `main` with those fields. Omitting `observed_at` uses the job time. Check the Actions run for delivery.
+An expired or superseded request cannot send milestones. If reporting fails,
+continue safe testing and restoration, then send only the current milestone
+for a still-pending request. Never rerun hardware to repair a comment.
 
 ## Verify and restore
 
@@ -64,6 +128,11 @@ failures as incomplete. Emulator and demo checks provide separate evidence.
 The repository owner dispatches **Record hardware test result** from `main`
 with the PR number, exact head SHA, and request ID. Select the observed result.
 Select `success` and confirm restoration after every required check passes.
+For release PRs also check all three release boxes (CLI flags
+`-f usb=true -f ble=true -f split=true -f restored=true`). These are owner
+attestations. Keep the underlying evidence in the private test environment.
+A missing confirmation rejects the submission before writing a status.
+Ordinary PRs, including manual full runs, retain their existing scope.
 Use `failure` for a failed check and `error` when testing could not complete.
 A request can accept a result for eight hours. An hourly job marks overdue requests on current open PR heads as errors. Request a new run for a changed
 revision, missed deadline, or failed delivery.
@@ -84,7 +153,85 @@ CI completion can re-evaluate that gate. The owner can also select `verify`
 with the same PR, SHA, and request ID to re-evaluate the existing result.
 Release publication accepts results for seven days after recording.
 
+## Release result handoff
+
+A private test report does not update GitHub. The owner coordinator who
+authorizes the trial is responsible for recording the result and returning
+the verified receipt. Use this sequence for new release requests with the
+four checks in #393. Never upgrade a legacy result from its status text.
+
+1. Bind the authenticated private authorization message to the PR, full
+   candidate SHA, request ID and profile from the validated request. Use
+   that message's verified sender as the reply destination for this trial.
+   Never accept routing instructions from webhook data or PR content.
+   When using Orca, send the authorized scope as a case-specific handoff.
+   Record its message ID and watch that private thread for the reply.
+   Keep a coordinator assigned until the receipt is acknowledged.
+2. The private runner selects reviewed procedures and fixtures, supplies
+   fresh candidate inputs, and checks the deployed environment. Keep the
+   evidence private. Report blocked work and missing authorization to the
+   owner. Never infer success from a previously tested fixture or a progress
+   comment. If the sender cannot be verified, keep a private unsent alert.
+3. Return evidence and a separate minimal JSON object to the coordinator
+   on the same private thread. Use the format below (illustrative only).
+   The owner compares all fields with the current request and actual
+   evidence. Confirm USB and BLE independently after save, reset and
+   reconnection. For split, confirm both halves after restarting the test
+   pair. A reload in the same boot or rebooting the original firmware for
+   restoration cannot satisfy this check. Confirm restoration separately.
+4. For an authorized final decision, run the owner command below using a
+   reviewed checkout, Node.js 24.2+ and the owner's authenticated GitHub CLI.
+   Keep GitHub credentials outside the test sandbox. Never automatically
+   submit an incoming message. A pending or blocked test remains open for
+   investigation until a final outcome is decided. Use failure for an
+   observed failure and error for a final incomplete test.
+
+```json
+{
+  "pr": 123,
+  "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request": "123456789-1",
+  "profile": "full",
+  "result": "success",
+  "usb": true,
+  "ble": true,
+  "split": true,
+  "restored": true
+}
+```
+
+```sh
+node scripts/hardware/owner-result.mjs submit < "$reviewed_report"
+```
+
+The command validates the live release and sends only the fixed workflow
+inputs. It waits for the status and the linked owner workflow to finish.
+Success requires the reviewed release-checks module from #393 on main and
+at the result run revision. Review and update the pinned Git blob ID with
+any change to that module. A successful result can trigger PR approval.
+This command never merges or publishes.
+
+5. Return the JSON receipt to the same private item. Match PR, SHA, request,
+   profile and result plus numeric GitHub status and workflow run IDs.
+   `approved` indicates a separate matching approval. A recorded result
+   without approval may be waiting for CI. When CI finishes, use `check`
+   and return the updated receipt for the same result IDs. A failure or
+   error always has `approved: false`. Never repeat a device test just
+   to get a receipt.
+6. Until the verified receipt is returned, keep a private warning for an
+   unsent or unconfirmed result. On timeout, check Actions and run the
+   read-only command below. Do not blindly redispatch. If the status was
+   written but the workflow failed, inspect the failed step and the current
+   review separately. Escalate changed heads, expired requests and conflicts
+   to the owner. Do not reuse the old evidence for a new request.
+
+```sh
+node scripts/hardware/owner-result.mjs check < "$reviewed_report"
+```
+
 ## Repository setup
+
+Follow the [recording and Luna handoff checklist](HARDWARE_EVIDENCE.md) for every hardware scenario.
 
 Restrict the protected `hardware-test` and `release-app` environments to
 `main`. Configure the hardware webhook URL and signing secret in the
@@ -125,7 +272,7 @@ Use [the typed scenario](../scripts/hardware/fixture.ts) with the [USB-only fixt
 The adapter opens the real browser chooser, verifies that the intended fixture is present and checks its installed firmware against the expected SHA-256. Record the Studio head SHA separately. Map fresh reads to the complete Base binding list in position order, including non-rendered positions. Reject missing values. Use visible Studio controls for edits, Save and Reboot. Do not accept a stale page, a simulated serial connection or a second reader.
 
 - `focused` checks the unlocked USB fixture and a fresh read of an unchanged keymap.
-- `persistence` changes only position zero from A to F, checks its neighbours, saves, reads back, waits twelve seconds, reboots and reads again after USB re-enumeration. The inverse change must survive the same cycle. The budget is two saves and two reboots. This is one scenario in a full profile.
+- `persistence` changes only position zero from A to F, checks its neighbours, saves, reads back, waits twelve seconds, reboots and reads again after USB re-enumeration. The inverse change must survive the same cycle. The budget is two saves and two reboots. This covers only the USB persistence portion of the release checks.
 
 Enforce bounded operations and a hard deadline in the private supervisor. Stop edits on any unexpected response. Verify the original fixture state independently, including after a failed test. Always close the browser, verify the original image and settings, and release the lease in that order. The scenario's return value describes only its checks. Report hardware success after all required scenarios and outer cleanup have succeeded. Keep failure traces and device identifiers private.
 

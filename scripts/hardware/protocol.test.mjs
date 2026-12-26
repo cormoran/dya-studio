@@ -135,6 +135,8 @@ test("release requires app, provenance, correct base and exactly promoted notes"
   const base = "a".repeat(40);
   const run = {
     id: 5,
+    repository,
+    head_repository: repository,
     actor: repository.owner,
     triggering_actor: repository.owner,
     event: manual,

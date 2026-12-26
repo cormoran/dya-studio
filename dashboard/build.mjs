@@ -314,7 +314,7 @@ export function history(data) {
 }
 export function entries(data) {
   assert(Array.isArray(data.entries) && data.entries.length <= 100);
-  return data.entries.map((e, i) => {
+  return data.entries.map((e) => {
     assert(
       short(e.title) &&
         outcomes.includes(e.outcome) &&
@@ -326,7 +326,6 @@ export function entries(data) {
       title: e.title,
       outcome: e.outcome,
       duration: e.duration,
-      video: e.video === "clip-" + i + ".webm" ? e.video : null,
       steps: e.steps.map((s) => {
         assert(short(s.title) && typeof s.failed === "boolean" && number(s.ms));
         return { title: s.title, ms: s.ms, failed: s.failed };
@@ -482,26 +481,10 @@ function archive(run, name, temp) {
   return (name, limit) =>
     execFileSync("unzip", ["-p", path, name], { maxBuffer: limit });
 }
-function demoReport(read, run, expires, out, env) {
+function demoReport(read, run, expires) {
   const items = entries(JSON.parse(read("summary.json", 1048576)));
-  for (const item of items.filter((i) => i.video)) {
-    if (env.DASHBOARD_NO_MEDIA === "1") {
-      item.video = null;
-      continue;
-    }
-    const bytes = read(item.video, 25 * 1024 * 1024);
-    assert(
-      bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
-      "Expected WebM",
-    );
-    const dir = "media/" + Math.floor(expires / 1000);
-    mkdirSync(join(out, dir), { recursive: true });
-    item.video = dir + "/" + run.id + "-" + run.run_attempt + "-" + item.video;
-    writeFileSync(join(out, item.video), bytes);
-  }
   return {
     run: publicRun(run),
-    mediaOmitted: env.DASHBOARD_NO_MEDIA === "1",
     expires: new Date(expires).toISOString(),
     entries: items,
   };
@@ -529,7 +512,7 @@ export function prepareArchive(out, env = process.env) {
   try {
     const read = archive(run, "demo-timeline-" + run.run_attempt, tmp);
     assert(read, "Missing Demo artifact");
-    const demo = demoReport(read, run, expires, out, env);
+    const demo = demoReport(read, run, expires);
     writeFileSync(join(out, "data.json"), JSON.stringify({ demo }));
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -573,7 +556,7 @@ export function buildSite(out) {
   );
 }
 
-export function build(out, env = process.env) {
+export function build(out) {
   mkdirSync(out, { recursive: true });
   assert.equal(readdirSync(out).length, 0, "Output directory must be empty");
   const tmp = mkdtempSync(join(tmpdir(), "studio-results-"));
@@ -676,7 +659,7 @@ export function build(out, env = process.env) {
           );
           data.historyRun = publicRun(run);
         } else {
-          data.demo = demoReport(read, run, expires, out, env);
+          data.demo = demoReport(read, run, expires);
         }
         break;
       }
@@ -691,6 +674,17 @@ export function build(out, env = process.env) {
         timeline,
       }) + "\n",
     );
+    data.hardware = timeline
+      .filter((r) => ["hardware", "usb", "ble"].includes(r.key))
+      .map(({ id, attempt, pr, key, sha, at, state }) => ({
+        id,
+        attempt,
+        pr,
+        key,
+        sha,
+        at,
+        state,
+      }));
     data.coverage = buildCoverage(data.demo);
     buildSite(out);
     writeFileSync(join(out, "data.json"), JSON.stringify(data) + "\n");

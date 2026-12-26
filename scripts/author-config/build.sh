@@ -74,6 +74,7 @@ fi
 cd author
 cd "$(west topdir)"
 west update --narrow --fetch-opt=--depth=1
+west manifest --resolve --active-only > "$output/west-resolved.yml"
 west manifest --freeze --active-only > "$output/west-frozen.yml"
 
 config="$workspace/author/config"
