@@ -63,6 +63,53 @@ changes. Never turn an unrun case into a pass.
 A delivered request is pending until a result is recorded. The status and the
 request run display the PR revision, request ID, and profile.
 
+### Release PR progress
+
+**Release hardware progress** maintains one GitHub Actions comment per open
+release PR. On completion of the request and result workflows, including the
+hourly expiry check, it reconciles the current `dya/hardware` status. The
+comment lists all seven tasks from the outset for the exact head and request.
+It highlights the running task and shows start, end (JST) and elapsed time
+per attempt. A new request resets the same comment. The first entry and
+latest 255 events drive the table, with the last 32 in a collapsed history.
+An interrupted attempt ends at the stop report. Missing times remain blank.
+Starting the next task does not confirm the previous one. The comment never authorizes hardware
+access, extends the deadline, records a result or grants approval.
+
+After deployment to main, connect the private runner's milestone hook to
+the trusted repository-owner dispatcher. Intermediate milestones require
+this connection. Use a reviewed copy of the helper with Node.js 24.2+
+and an authenticated GitHub CLI outside the test sandbox. Feed the original
+verified release webhook JSON on stdin. For example, on acceptance run
+
+```sh
+node scripts/hardware/send-progress.mjs accepted < "$verified_request"
+```
+
+Send each transition once, in order, without delaying device recovery.
+The checklist tracks one active task at a time. Send `blocked` before
+recovery and send the new start code on retry. Request and final result
+times come from GitHub statuses. Other times come from the dispatcher's
+clock at invocation, before the Actions queue. Keep that clock synchronized.
+
+| Milestone                            | When to send                                                                                                                 |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `accepted`                           | After verified intake                                                                                                        |
+| `preparing`, `prepared`              | When starting preparation, then when the fixtures, Web assets and environment are ready                                      |
+| `usb`, `ble`, `split`                | When starting that physical check, including on retry                                                                        |
+| `usb_done`, `ble_done`, `split_done` | Only after that check's save, reset and readback evidence, including BLE reconnection or split synchronization as applicable |
+| `blocked`, `retrying`                | When work stops or a retry is being prepared                                                                                 |
+| `restoring`, `restored`              | At restoration start, then after verification and lock release                                                               |
+| `reporting`                          | While reviewing evidence before submitting the separate result                                                               |
+
+Only the PR number, SHA, request ID, fixed milestone and UTC timestamp are dispatched.
+Keep credentials out of the device environment. If the dispatcher is
+unavailable, the owner can use **Release hardware progress → Run workflow**
+on `main` with those fields. Omitting `observed_at` uses the job time. Check the Actions run for delivery.
+An expired or superseded request cannot send milestones. If reporting fails,
+continue safe testing and restoration, then send only the current milestone
+for a still-pending request. Never rerun hardware to repair a comment.
+
 ## Verify and restore
 
 Connect in Studio on the fixture supported by the selected profile. Capture
