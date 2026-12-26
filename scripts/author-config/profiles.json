@@ -1,0 +1,192 @@
+{
+  "aerogu34": {
+    "name": "Aerogu34",
+    "mode": "manual",
+    "project": "t-ogura/zmk-keyboard-aerogu34",
+    "revision": "39b64cce15de177fc77052b0eb08126bc839bfe4",
+    "board": "xiao_ble/nrf52840/zmk",
+    "shield": "aerogu34_right rgbled_adapter",
+    "cmakeArgs": ["-DCONFIG_ZMK_STATUS_ADVERTISEMENT=n"]
+  },
+  "akkb46": {
+    "name": "AKKB46",
+    "mode": "device"
+  },
+  "cline38": {
+    "name": "CLine38",
+    "mode": "manual",
+    "project": "takamaru-fpv/zmk_config_CLine38",
+    "revision": "886ca3953ec6eba86e749418941c7fc0acfd8acf",
+    "board": "seeeduino_xiao_ble",
+    "shield": "CLine38_R rgbled_adapter"
+  },
+  "cline46": {
+    "name": "CLine46",
+    "mode": "automatic",
+    "project": "takamaru-fpv/zmk_config_CLine46",
+    "revision": "5e0427c5d1dee7c31d2e31e43a91bb6427e4b808",
+    "board": "seeeduino_xiao_ble",
+    "shield": "CLine46_R rgbled_adapter"
+  },
+  "corne": {
+    "name": "Corne",
+    "mode": "legacy",
+    "project": "typeractivexyz/corne-wireless-5-col-zmk-config",
+    "revision": "8c29447f8a2ff2d28e648674e9d6d5ef4e546e44",
+    "board": "nice_nano_v2",
+    "shield": "corne_left",
+    "renode": true
+  },
+  "dya-dash": {
+    "name": "DYA Dash",
+    "mode": "legacy",
+    "project": "cormoran/zmk-keyboard-dya-dash",
+    "revision": "d41fd21efe94181bf4bd6f0c84ed8dedf061a841",
+    "board": "xiao_ble//zmk",
+    "shield": "dya_dash_v3_right",
+    "snippets": ["right-trackball-v3"]
+  },
+  "dya2": {
+    "name": "DYA2",
+    "mode": "automatic",
+    "project": "cormoran/zmk-keyboard-dya2",
+    "revision": "06c239f499d04623c7fa41b48345d81f24010600",
+    "board": "xiao_ble//zmk",
+    "shield": "dya2_right",
+    "snippets": ["right-trackball"]
+  },
+  "eyelash-corne": {
+    "name": "Eyelash Corne",
+    "mode": "automatic",
+    "project": "a741725193/zmk-new_corne",
+    "revision": "1efb6600fd5f72ed7982fa45b403aa8c6035427e",
+    "board": "nice_nano//zmk",
+    "shield": "eyelash_corne_left nice_view",
+    "cmakeArgs": ["-DCONFIG_ZMK_STUDIO_LOCKING=n"],
+    "renode": true
+  },
+  "eyelash-sofle": {
+    "name": "Eyelash Sofle",
+    "mode": "automatic",
+    "project": "a741725193/zmk-sofle",
+    "revision": "73424011f15272c0a5cb19fd9d48a4348ee996f4",
+    "board": "nice_nano//zmk",
+    "shield": "eyelash_sofle_left nice_view",
+    "cmakeArgs": ["-DCONFIG_ZMK_STUDIO_LOCKING=n"],
+    "renode": true
+  },
+  "eyelash-sofle-dongle": {
+    "name": "E_Solfe-Dongle",
+    "mode": "manual",
+    "project": "a741725193/zmk-sofle-dongle",
+    "revision": "c2b3f647f990e571973bd4c64d27cb0df77e3966",
+    "board": "nice_nano_v2",
+    "shield": "eyelash_sofle_central_dongle dongle_display",
+    "cmakeArgs": ["-DCONFIG_ZMK_STUDIO_LOCKING=n"]
+  },
+  "eyelash-solfe": {
+    "name": "Eyelash Solfe",
+    "mode": "manual",
+    "project": "a741725193/zmk-sofle-oled",
+    "revision": "12f0d5267750880cec24da4f01e495d087a9fe2c",
+    "board": "nice_nano//zmk",
+    "shield": "eyelash_sofle_left nice_oled",
+    "cmakeArgs": ["-DCONFIG_ZMK_STUDIO_LOCKING=n"]
+  },
+  "frostortho": {
+    "name": "FrostOrtho",
+    "mode": "manual",
+    "project": "imo00o/zmk-config-FrostOrtho",
+    "revision": "a5f512e59974aaad448efa915cacdb520f13da47",
+    "board": "seeeduino_xiao_ble",
+    "shield": "FrostOrtho_R"
+  },
+  "kyria": {
+    "name": "Kyria",
+    "mode": "legacy",
+    "project": "splitkb/zmk-halcyon-config",
+    "revision": "092029ea5e9801edec254aa6492e2e76de0f16bb",
+    "board": "halcyon_dongle//zmk",
+    "shield": "halcyon_kyria_dongle",
+    "renode": true
+  },
+  "lily58": {
+    "name": "Lily58",
+    "mode": "legacy",
+    "project": "typeractivexyz/lily58-wireless-zmk-config",
+    "revision": "1d3fefdb003212dae6cdfe3f2e2ebff270eccef3",
+    "board": "nice_nano_v2",
+    "shield": "lily58_left",
+    "renode": true
+  },
+  "linea40": {
+    "name": "LiNEA40",
+    "mode": "automatic",
+    "project": "keyfreaks/zmk-config-LiNEA40",
+    "revision": "6953ccb2e2d6256ed57887fde692bcb1959f9052",
+    "board": "seeeduino_xiao_ble",
+    "shield": "LiNEA40_right rgbled_adapter"
+  },
+  "lism": {
+    "name": "LisM",
+    "mode": "automatic",
+    "project": "4mplelab/zmk-config-LisM",
+    "revision": "61d03a4d845070077656b8f70c73b5fdf5e4db19",
+    "board": "xiao_ble//zmk",
+    "shield": "lism_right",
+    "snippets": ["lism-central"]
+  },
+  "mekabu": {
+    "name": "MeKaBu",
+    "mode": "manual",
+    "project": "te9no/zmk-config-MKB2",
+    "revision": "88d1bbb4b96505e9286617d6ab2176e3cdc1d66c",
+    "board": "seeeduino_xiao_ble",
+    "shield": "MKB_L_Base MKB_L_TB rgbled_adapter nice_oled",
+    "snippets": ["Default", "zmk-usb-logging"]
+  },
+  "mona2": {
+    "name": "moNa2 v2",
+    "mode": "automatic",
+    "project": "sayu-hub/zmk-config-moNa2-v2",
+    "revision": "b62082ac44647dff6ae89578f514824b6359071a",
+    "board": "seeeduino_xiao_ble",
+    "shield": "mona2_r rgbled_adapter",
+    "renode": true
+  },
+  "offsetkey": {
+    "name": "offsetkey",
+    "mode": "manual",
+    "project": "a741725193/zmk-config-offsetkey",
+    "revision": "2a005f7b8b6a1e7603a6f73fd004bfa194bc2715",
+    "board": "eyelash_nano",
+    "shield": "offsetkey_right",
+    "cmakeArgs": ["-DCONFIG_ZMK_STUDIO_LOCKING=n"]
+  },
+  "roba": {
+    "name": "roBa",
+    "mode": "automatic",
+    "project": "kumamuk-git/zmk-config-roBa",
+    "revision": "01ba7ebb90a80aa2c0b394941b662af56f39ca9b",
+    "board": "seeeduino_xiao_ble",
+    "shield": "roBa_R"
+  },
+  "torabo-tsuki": {
+    "name": "torabo-tsuki",
+    "mode": "automatic",
+    "project": "sekigon-gonnoc/zmk-keyboard-torabo-tsuki",
+    "revision": "b931eb2d1d821935e2787c085581c560be12f19d",
+    "board": "ble_micro_pro",
+    "shield": "torabo_tsuki_right",
+    "cmakeArgs": ["-DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=y"]
+  },
+  "velvet46": {
+    "name": "Velvet46",
+    "mode": "automatic",
+    "project": "a741725193/zmk-config-elashvelvet",
+    "revision": "26e7b3a4309606c148d8fefcf91188702fde22bb",
+    "board": "nice_nano//zmk",
+    "shield": "velvet_right nice_view",
+    "cmakeArgs": ["-DCONFIG_ZMK_STUDIO_LOCKING=n"]
+  }
+}
