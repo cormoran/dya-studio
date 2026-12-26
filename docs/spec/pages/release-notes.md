@@ -51,12 +51,14 @@ REL-007: モバイル幅でBackの文字を隠してもaccessible name `Back`（
 | REL-005 | change に `pr` number または array  | `#N` external link を new tab、`noopener noreferrer` で表示                                                                          | GitHub は開くが app data は変更しない                  | S1/S2    |
 | REL-006 | 言語ドロップダウンで選択            | localizeText/change が active language（欠ければ en）を表示                                                                          | language persistence は app-shell の契約               | S1/S2    |
 
-- REL-008: 一覧と [Home](home.md) の最新公開版、および同版の共有ページにだけ `Share on X` を表示する。公開版がない場合は表示しない。ReleaseShareLink は現在言語のタイトルと本番の固定 URL を入れた X 投稿画面を別タブで開く。投稿確定・取消は X で行い、Studio は結果を保存しない。
+- REL-008: 一覧と [Home](home.md) の最新公開版、および同版の共有ページにだけ `Share on X` を表示する。公開版がない場合は表示しない。ReleaseShareLink は現在言語のタイトルと環境別の固定 URL を入れた X 投稿画面を別タブで開く。投稿確定・取消は X で行い、Studio は結果を保存しない。
 - REL-009: `/release-notes/<version>/<en|ja|zh>/` は接続不要で指定した公開版だけを表示し、Back は一覧へ移る（S1/S3）。開くだけでは保存言語を変更しない。言語選択時は同じ版の URL に置換し、SHELL-006 に従い保存する。未知の版や言語は共有ページとして扱わない。
-- REL-010: Web 本番ビルドは全公開版の各言語に初期 HTML の canonical・OGP・`summary_large_image` と 1200×600 の JPEG を生成する（releaseCards）。説明には summary lead、先頭 highlight、カテゴリ順の先頭変更、タイトルの順で利用可能なものを採用する。画像には版番号、変更があれば総件数、最大3件の項目を表示する。summary highlights を優先し、各カテゴリ先頭、残りの変更の順で補う。項目がなければ summary lead または空表示を使う。長文は末尾を省略する。翻訳欠落時は英語を使う。次版追加時も過去版のパスとデータを維持する。
+- REL-010: Web ビルドは全公開版の各言語に初期 HTML の canonical・OGP・`summary_large_image` と 1200×600 の JPEG を生成する（releaseCards）。説明には summary lead、先頭 highlight、カテゴリ順の先頭変更、タイトルの順で利用可能なものを採用する。画像には版番号、変更があれば総件数、最大3件の項目を表示する。summary highlights を優先し、各カテゴリ先頭、残りの変更の順で補う。項目がなければ summary lead または空表示を使う。長文は末尾を省略する。翻訳欠落時は英語を使う。次版追加時も過去版のパスとデータを維持する。
 
 - REL-011: 本番・Dev の一覧で同梱の upcoming が空のときだけ、[BetaNotes](../../../src/components/BetaNotes.tsx) は Dev の `/beta-notes.json` を Cookie・参照元なしで取得する。最新公開版と baseVersion が一致すれば「ベータ版で試せる変更」(Changes to try in beta) に最大5件を現言語で表示する。「Beta 版を試す」は別タブを開く。共有ページ、Electron、PR プレビュー、ローカルでは取得しない。アプリ内永続化はない。
 - REL-012: [betaNotesFeed](../../../scripts/betaNotes.ts) は Dev ビルド時に、準備済みの upcoming があればその内容、なければ基準版の一致する [ベータ版案内](../../../src/i18n/betaNotes.json) を使用する。公開後に基準版が変われば以前の案内を配信しない。
+
+- REL-013: 本番・Beta・PR プレビューの共有 URL、canonical、og:url と og:image は開いている公開環境の origin を使い、現在の query や hash は含めない。ローカル・デスクトップ・未知の origin では本番を使う。PR の初期 HTML は [previewProxy](../../../scripts/previewProxy.ts) が配信時に版と一致するプレビューの絶対 URL に変換する。プレビューの有効期間は [配信仕様](../../PREVIEW_DEPLOYMENT.md) に従う（ユーザー明示要求、shareOrigin）。
 
 ## 代表ユーザーフロー
 

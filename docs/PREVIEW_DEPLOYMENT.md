@@ -21,6 +21,10 @@ PR 更新前の run は対象外。承認待ちの間に更新・close された
 
 デプロイ側は実行中の trusted workflow commit の `wrangler.toml`、`scripts/previewProxy.ts`、`src/lib/settingsAiSiteKey.ts` だけを checkout し、PR の source/config/package.json を checkout しない。静的 `dist` を checkout/tooling と別の `${{ runner.temp }}/preview-assets` にダウンロードし、symlink/特殊ファイルを拒否する。Wrangler には `--assets` でこの静的ディレクトリを明示する。Wrangler は runner の一時ディレクトリに固定バージョンで `--ignore-scripts` インストールする。Cloudflare secrets は upload step のみへ渡し、PR の build/dependency/lifecycle script を実行しない。preview の内容自体はレビュー対象の PR が作成したものである。
 
+## リリースノートの共有
+
+PR ビルドではアップロード前に配信先が決まらないため、版・言語別の HTML にルート相対パスを埋め込む。プレビューの Worker は配信バージョンに一致する origin の共有ページで canonical、og:url、og:image を絶対 URL に変換する。画像は同じプレビューの静的ファイルを返す。Worker 変更が main に入る前のプレビューでは HTML は相対パスのまま配信される。
+
 ## プレビューの AI
 
 `versions upload --env preview` は専用の `dya-studio-pr` に承認済みの静的ファイルと trusted workflow 側の中継 Worker を配置する。稼働版は変更しない。初回は管理者が通常 dev の配信後に案内ページを `wrangler deploy --env preview --assets <案内ページのディレクトリ>` で配置する。静的ファイルの配信先と dev を分離し、dev の秘密鍵の継承を維持する。

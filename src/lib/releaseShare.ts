@@ -6,7 +6,16 @@ import {
 } from "../i18n/releaseNotes";
 import { languages, type Language } from "../i18n/languages";
 
+import { devOrigin, previewId } from "./settingsAiSiteKey";
+
 export const SITE_URL = "https://studio.dya.cormoran.works";
+
+/** Only public deployments have shareable URLs. Local and desktop builds use production. */
+export function shareOrigin(origin: string) {
+  return origin && (origin === devOrigin || previewId(origin))
+    ? origin
+    : SITE_URL;
+}
 
 export function sharedRelease(pathname: string) {
   const match = /^\/release-notes\/([0-9.]+)\/([a-z]+)\/$/.exec(pathname);
@@ -16,7 +25,11 @@ export function sharedRelease(pathname: string) {
   return release && language ? { release, language } : null;
 }
 
-export function releaseCard(release: Release, language: Language) {
+export function releaseCard(
+  release: Release,
+  language: Language,
+  origin = SITE_URL,
+) {
   const { version, summary, changes } = release;
   if (!/^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(version))
     throw new Error("Invalid published version");
@@ -30,7 +43,7 @@ export function releaseCard(release: Release, language: Language) {
     summary?.highlights?.[0] ??
     CHANGE_CATEGORIES.map((c) => changes[c]?.[0]).find(Boolean);
   const description = lead ? localizeText(lead, language) : title;
-  const canonical = SITE_URL + path;
+  const canonical = origin + path;
   return {
     path,
     label,
@@ -41,8 +54,12 @@ export function releaseCard(release: Release, language: Language) {
   };
 }
 
-export function shareOnX(release: Release, language: Language) {
-  const { title, canonical } = releaseCard(release, language);
+export function shareOnX(release: Release, language: Language, origin: string) {
+  const { title, canonical } = releaseCard(
+    release,
+    language,
+    shareOrigin(origin),
+  );
   return (
     "https://twitter.com/intent/tweet?" +
     new URLSearchParams({

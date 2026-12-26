@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { cardHtml, cardHighlights } from "../../../scripts/releaseCards";
 import { getReleases, isUpcoming } from "../../i18n/releaseNotes";
 import { languages } from "../../i18n/languages";
-import { releaseCard, sharedRelease } from "../releaseShare";
+import { devOrigin } from "../settingsAiSiteKey";
+import {
+  SITE_URL,
+  shareOrigin,
+  releaseCard,
+  sharedRelease,
+} from "../releaseShare";
 
 const template = readFileSync("index.html", "utf8");
 test.each(languages)(
@@ -84,4 +90,23 @@ test("shows up to three distinct highlights, covering categories before repeats"
       "en",
     ),
   ).toEqual(["editor pick", "one", "three"]);
+});
+
+test.each([
+  devOrigin,
+  "https://abcd1234-dya-studio-pr.cormoran707.workers.dev",
+  SITE_URL,
+])("keeps release URLs and images on %s", (origin) => {
+  const release = getReleases().find((r) => !isUpcoming(r))!;
+  const card = releaseCard(release, "ja", shareOrigin(origin));
+  expect(card.canonical).toBe(origin + card.path);
+  expect(card.image).toBe(origin + card.path + "card.jpg");
+});
+test.each([
+  "null",
+  "http://localhost:5173",
+  "https://other.example",
+  devOrigin + ".example",
+])("uses production for non-deployment origin %s", (origin) => {
+  expect(shareOrigin(origin)).toBe(SITE_URL);
 });

@@ -8,7 +8,7 @@ export function ReleaseShareLink({ release }: { release: Release }) {
   return (
     <a
       aria-label={`${t("Share on X")} — DYA Studio ${release.version}`}
-      href={shareOnX(release, language)}
+      href={shareOnX(release, language, window.location.origin)}
       target="_blank"
       rel="noopener noreferrer"
       className="btn-ghost ml-auto inline-flex items-center gap-2 ring-1 ring-inset ring-[var(--color-border)] text-sm"

@@ -39,14 +39,14 @@ HOME-003の製品画像ギャラリーは、画像下に4pxの余白を置き、
 | ID       | 前提 → 操作                                                           | 観測できる結果                                                                                | 保存範囲・副作用                                                | 根拠           |
 | -------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------- |
 | HOME-001 | 接続済み → `Home` を選ぶ                                              | Welcome、発音注記、Features と Q&A を表示                                                     | 読み取り専用。キーボード・browser storage を書き込まない        | S1/S2          |
-| HOME-002 | アプリ紹介の `Share on X` を選ぶ                                      | X intent URL に `DYA Studio for DYA & ZMK Keyboards`、Studio URL、ハッシュタグを渡す          | 外部サイトを開く。投稿成立は DYA Studio では確認しない          | S1 `xShareUrl` |
+| HOME-002 | アプリ紹介の `Share on X` を選ぶ                                      | X intent URL に `DYA Studio for DYA & ZMK Keyboards`、環境別の Studio URL、ハッシュタグを渡す | 外部サイトを開く。投稿成立は DYA Studio では確認しない          | S1 `xShareUrl` |
 | HOME-003 | DYA Dash または DYA2 の `Design` / `Buy` / `Docs` を選ぶ              | 各カードに対応する外部リンク、製品説明、画像を表示                                            | 外部遷移のみ。購入・設計資料の内容は本仕様の範囲外              | S1             |
 | HOME-004 | 言語を切替後に Home を表示する                                        | `t(...)` で包まれた見出し・説明・リンクラベルが現在言語で表示される                           | 言語設定の保存と切替 UI は app shell / language の責務          | S1             |
 | HOME-005 | 開発者向けカードの `Developer Guide` / `Read the note article` を選ぶ | 前者は `/developer-guide`、後者は指定された note 記事を開く                                   | guide は SPA history、note は新規タブ。キーボードへ書き込まない | S1             |
 | HOME-006 | 最新リリースカードを見る                                              | 最新の公開済み version/date、summary/highlights、カテゴリ別変更、または空表示を現在言語で表示 | build 内 JSON の読み取りのみ                                    | S1/S3          |
 | HOME-007 | `View all release notes` を選ぶ                                       | `/release-notes#<最新version>` を開き、詳細ページの同じ version を指す                        | SPA history/hash のみ                                           | S1/S3          |
 
-HOME-008: 最新リリース欄の `Share on X` は [REL-008](release-notes.md) に従い、その版と現在言語のリンクを別タブで開く（ユーザー明示要求、S1/S3）。アプリ紹介の共有とはリンク先と accessible name を区別する。
+HOME-008: 最新リリース欄の `Share on X` は [REL-008](release-notes.md) および REL-013 に従い、その版と現在言語のリンクを別タブで開く（ユーザー明示要求、S1/S3）。アプリ紹介の共有とはリンク先と accessible name を区別する。アプリ紹介も同じ環境の origin を使用する。
 
 ## 代表ユーザーフロー
 

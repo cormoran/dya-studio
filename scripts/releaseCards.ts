@@ -12,7 +12,8 @@ import {
   localizeText,
   type Release,
 } from "../src/i18n/releaseNotes";
-import { releaseCard } from "../src/lib/releaseShare";
+import { devOrigin } from "../src/lib/settingsAiSiteKey";
+import { releaseCard, SITE_URL } from "../src/lib/releaseShare";
 import { languages, type Language } from "../src/i18n/languages";
 import type { Plugin } from "vite";
 
@@ -183,7 +184,14 @@ export function cardHtml(html: string, card: Card, language: Language) {
 
 // Keep the built app entry and its hashed asset URLs, but serve a distinct
 // initial head to crawlers that never run JavaScript.
-export function releaseCards(): Plugin {
+export function releaseCards(buildLabel?: string): Plugin {
+  // PR origins are assigned after upload. The preview Worker expands these paths.
+  const origin =
+    buildLabel === "PullRequest"
+      ? ""
+      : buildLabel === "Dev"
+        ? devOrigin
+        : SITE_URL;
   return {
     name: "release-cards",
     apply: "build",
@@ -212,7 +220,7 @@ export function releaseCards(): Plugin {
       for (const release of getReleases()) {
         if (isUpcoming(release)) continue;
         for (const language of languages) {
-          const card = releaseCard(release, language);
+          const card = releaseCard(release, language, origin);
           const dir = card.path.slice(1);
           this.emitFile({
             type: "asset",

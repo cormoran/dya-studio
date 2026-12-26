@@ -4,7 +4,12 @@ import {
 } from "../content/developerGuide";
 import type { Language } from "../i18n/translations";
 
-import { SITE_URL, releaseCard, sharedRelease } from "./releaseShare";
+import {
+  SITE_URL,
+  releaseCard,
+  sharedRelease,
+  shareOrigin,
+} from "./releaseShare";
 export { SITE_URL };
 export const PUBLIC_PAGE_PATHS: readonly string[] = [
   "/",
@@ -51,7 +56,12 @@ const releases = {
 /** Only known public pages get canonical URLs; never include query or hash data. */
 export function getPageMetadata(pathname: string, language: Language) {
   const shared = sharedRelease(pathname);
-  if (shared) return releaseCard(shared.release, shared.language);
+  if (shared)
+    return releaseCard(
+      shared.release,
+      shared.language,
+      shareOrigin(window.location.origin),
+    );
   const guide = getDeveloperGuidePageDefinition(pathname, language);
   const content = guide
     ? { title: `${guide.title} | DYA Studio`, description: guide.description }

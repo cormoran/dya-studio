@@ -45,7 +45,9 @@ export default defineConfig(async ({ mode, command }) => {
         betaNotesPlugin(),
       command === "build" &&
         env.VITE_BASE === "/" &&
-        (await import("./scripts/releaseCards")).releaseCards(),
+        (await import("./scripts/releaseCards")).releaseCards(
+          env.VITE_BUILD_LABEL,
+        ),
       tailwindcss(),
       react({
         babel: {
