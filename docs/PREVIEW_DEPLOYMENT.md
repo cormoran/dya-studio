@@ -27,6 +27,6 @@ fork の build には `VITE_ABYSS_CLIENT_ID_DEV` secret も渡されないため
 
 ## GitHub Deployments への表示
 
-承認と最新 SHA の確認後、Deployments API で 共通の `pr-preview` Environment に PR の head SHA を指定した deployment を作成する。アップロード中は `in_progress`、成功時は preview URL と Actions ログ URL を持つ `success`、失敗・キャンセル時は `failure` / `error` を記録する。PR 番号は deployment の説明に記録し、各プレビューを head SHA と URL で区別する。PR ごとに Environment を増やさない。成功時も他の deployment を自動的に inactive にしない。preview は transient、非 production として登録する。
+承認と最新 SHA の確認後、Deployments API でジョブと同じ Environment（`preview-auto` または `approval-required`）に PR の head SHA を指定した deployment を作成する。アップロード中は `in_progress`、成功時は preview URL と Actions ログ URL を持つ `success`、失敗・キャンセル時は `failure` / `error` を記録する。PR 番号は deployment の説明に記録し、各プレビューを head SHA と URL で区別する。PR ごとに Environment を増やさない。成功時も他の deployment を自動的に inactive にしない。preview は transient、非 production として登録する。
 
-`pr-preview` は履歴専用とし、secrets と承認には引き続き `preview-auto` / `approval-required` を使用する。これらの job Environment が自動作成する deployment は `workflow_run` の実行元である main に紐づくため、PR 用 deployment は別途明示的に登録する。PR 更新・close の検出で upload 前に停止した場合、PR 用 deployment は作成しない。マージ後の次の preview 実行から適用し、過去の deployment は書き換えない。
+履歴専用の Environment は作らない。ジョブが自動作成する deployment は `workflow_run` の実行元である main に紐づくため、PR 用 deployment は別途明示的に登録する。PR 更新・close の検出で upload 前に停止した場合、PR 用 deployment は作成しない。マージ後の次の preview 実行から適用し、過去の deployment は書き換えない。
