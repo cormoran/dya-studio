@@ -6,6 +6,11 @@ assets = { directory = "./dist", not_found_handling = "single-page-application" 
 name = "dya-studio-pr"
 workers_dev = true
 preview_urls = true
+main = "scripts/previewProxy.ts"
+compatibility_date = "2026-06-01"
+assets = { directory = "./dist", binding = "ASSETS", not_found_handling = "single-page-application", run_worker_first = ["/api/*"] }
+version_metadata = { binding = "VERSION" }
+services = [{ binding = "DEV", service = "dya-studio-dev" }]
 
 [env.release]
 

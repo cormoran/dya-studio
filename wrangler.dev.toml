@@ -1,4 +1,4 @@
-# Main branch only. PR previews and releases use the static wrangler.toml.
+# Main branch only. Approved previews use a service binding to this Worker.
 name = "dya-studio-dev"
 main = "scripts/settingsAiWorker.ts"
 compatibility_date = "2026-06-01"
@@ -13,6 +13,9 @@ run_worker_first = ["/api/settings-ai", "/api/settings-ai/*"]
 [vars]
 SETTINGS_AI_ORIGIN = "https://dya-studio-dev.cormoran707.workers.dev"
 SETTINGS_AI_GATEWAY = "dya-studio-dev"
+
+SETTINGS_AI_PR_GATEWAY = "dya-studio-pr"
+SETTINGS_AI_SITE_KEY = "0x4AAAAAAHBhpsCb-jFzmBJ4"
 
 [ai]
 binding = "AI"

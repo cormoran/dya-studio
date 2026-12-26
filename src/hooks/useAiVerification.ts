@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { devOrigin, previewId } from "../lib/settingsAiSiteKey";
 import { AI_SITE_KEY } from "../lib/viteEnv";
 
 interface Turnstile {
@@ -58,6 +59,41 @@ export function useAiVerification(open: boolean) {
           body: JSON.stringify({ token }),
         });
         if (response.status === 401 && !token) {
+          if (previewId(window.location.origin)) {
+            if (signal.aborted || !container.current) return;
+            const frame = document.createElement("iframe");
+            const url = new URL("/api/settings-ai/preview", devOrigin);
+            url.searchParams.set("parent", window.location.origin);
+            frame.src = url.href;
+            frame.width = "100%";
+            frame.height = "70";
+            frame.title = "Turnstile";
+            const timeout = window.setTimeout(() => {
+              stop();
+              failed();
+            }, 120000);
+            function stop() {
+              window.clearTimeout(timeout);
+              window.removeEventListener("message", receive);
+              frame.remove();
+            }
+            function receive(event: MessageEvent) {
+              if (
+                event.origin !== devOrigin ||
+                event.source !== frame.contentWindow ||
+                !Object.hasOwn(event.data ?? {}, "previewProof")
+              )
+                return;
+              stop();
+              const proof = event.data.previewProof;
+              if (typeof proof === "string" && proof) void verify(proof);
+              else failed();
+            }
+            signal.addEventListener("abort", stop, { once: true });
+            window.addEventListener("message", receive);
+            container.current.appendChild(frame);
+            return;
+          }
           widget = await api();
           if (signal.aborted || !container.current) return;
           id = widget.render(container.current, {

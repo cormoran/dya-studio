@@ -22,3 +22,17 @@ test("the public key is optional and scoped to the matching build and origin", (
     expect(settingsAiSiteKey(origin, null, "dev", "prod")).toBe("");
   }
 });
+
+test("only immutable approved PR hostnames select the dev widget", () => {
+  const pr = "https://abcd1234-dya-studio-pr.cormoran707.workers.dev";
+  expect(settingsAiSiteKey(pr, "PullRequest", "dev")).toBe("dev");
+  expect(settingsAiSiteKey(pr, "Dev", "dev")).toBe("");
+  for (const url of [
+    dev,
+    pr + ".example.org",
+    pr.replace("abcd1234-", ""),
+    pr.replace("abcd1234", "feature"),
+    pr.replace("-pr.", "-dev."),
+  ])
+    expect(settingsAiSiteKey(url, "PullRequest", "dev")).toBe("");
+});

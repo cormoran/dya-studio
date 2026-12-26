@@ -1,3 +1,5 @@
+import { devOrigin, previewId } from "../src/lib/settingsAiSiteKey";
+import { previewVerification } from "./previewVerification";
 import { system } from "./settingsAiPrompt";
 import {
   inputLimit,
@@ -21,6 +23,8 @@ const cookie = "__Host-dya-ai";
 type Env = {
   SETTINGS_AI_ORIGIN: string;
   SETTINGS_AI_GATEWAY: string;
+  SETTINGS_AI_PR_GATEWAY?: string;
+  SETTINGS_AI_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
   CLIENTS: {
     idFromName(name: string): unknown;
@@ -55,9 +59,23 @@ function fail(reason: PublicAiError, status: number) {
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
+    const dev = env.SETTINGS_AI_ORIGIN === devOrigin;
+    if (
+      dev &&
+      url.origin === devOrigin &&
+      url.pathname === api + "/preview" &&
+      request.method === "GET" &&
+      env.SETTINGS_AI_SITE_KEY &&
+      env.SETTINGS_AI_PR_GATEWAY
+    )
+      return previewVerification(
+        url.searchParams.get("parent") ?? "",
+        env.SETTINGS_AI_SITE_KEY,
+      );
+    const preview = dev && previewId(url.origin);
     const ip = request.headers.get("CF-Connecting-IP");
     if (
-      url.origin !== env.SETTINGS_AI_ORIGIN ||
+      (!preview && url.origin !== env.SETTINGS_AI_ORIGIN) ||
       ![api, api + "/session"].includes(url.pathname) ||
       request.method !== "POST" ||
       !ip ||
@@ -67,9 +85,14 @@ export default {
         "application/json"
     )
       return fail("verification", 403);
-    if (!env.TURNSTILE_SECRET || !env.SETTINGS_AI_GATEWAY)
+    if (
+      !env.TURNSTILE_SECRET ||
+      !(preview ? env.SETTINGS_AI_PR_GATEWAY : env.SETTINGS_AI_GATEWAY)
+    )
       return fail("verification", 503);
-    return env.CLIENTS.get(env.CLIENTS.idFromName(ip)).fetch(request);
+    return env.CLIENTS.get(
+      env.CLIENTS.idFromName(preview ? "pr:" + ip : ip),
+    ).fetch(request);
   },
 };
 
@@ -78,6 +101,7 @@ async function verifyToken(
   secret: string,
   ip: string,
   host: string,
+  version?: string,
 ) {
   const response = await fetch(
     "https://challenges.cloudflare.com/turnstile/v0/siteverify",
@@ -92,11 +116,14 @@ async function verifyToken(
     success: boolean;
     hostname: string;
     action: string;
+    cdata?: string;
   };
   return (
     proof.success === true &&
     proof.hostname === host &&
-    proof.action === "settings_ai"
+    (version
+      ? proof.action === "settings_ai_pr" && proof.cdata === version
+      : proof.action === "settings_ai")
   );
 }
 
@@ -114,7 +141,8 @@ export class AiClient {
     await this.storage.deleteAll();
   }
   async fetch(request: Request) {
-    const { hostname, pathname } = new URL(request.url);
+    const { hostname, pathname, origin } = new URL(request.url);
+    const version = previewId(origin);
     // Only reachable through a server-side stub. The public entry point
     // accepts exactly the two API paths above and never forwards this path.
     if (pathname === "/budget") {
@@ -165,7 +193,8 @@ export class AiClient {
           token,
           this.env.TURNSTILE_SECRET,
           ip,
-          hostname,
+          version ? new URL(devOrigin).hostname : hostname,
+          version,
         ).catch(() => false))
       )
         return fail("verification", 403);
@@ -222,7 +251,9 @@ export class AiClient {
           await this.storage.put("usage", times);
           await this.storage.setAlarm(Date.now() + 3600000);
           const budget = this.env.CLIENTS.get(
-            this.env.CLIENTS.idFromName("global-budget"),
+            this.env.CLIENTS.idFromName(
+              version ? "pr:global-budget" : "global-budget",
+            ),
           );
           const allowance = await budget.fetch(
             new Request("https://internal/budget", {
@@ -232,9 +263,11 @@ export class AiClient {
           if (!allowance.ok) throw Error();
           const global = (await allowance.json()) as { retry: number };
           if (global.retry) return { error: "quota", retry: global.retry };
-          const response = await this.env.AI.gateway(
-            this.env.SETTINGS_AI_GATEWAY,
-          ).run(
+          const gateway = version
+            ? this.env.SETTINGS_AI_PR_GATEWAY
+            : this.env.SETTINGS_AI_GATEWAY;
+          if (!gateway) throw Error();
+          const response = await this.env.AI.gateway(gateway).run(
             {
               provider: "openrouter",
               endpoint: "chat/completions",

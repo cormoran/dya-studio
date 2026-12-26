@@ -19,9 +19,15 @@ PR 更新前の run は対象外。承認待ちの間に更新・close された
 
 ## secrets と成果物の境界
 
-デプロイ側は実行中の trusted workflow commit の `wrangler.toml` だけを checkout し、PR の source/config/package.json を checkout しない。静的 `dist` を checkout/tooling と別の `${{ runner.temp }}/preview-assets` にダウンロードし、symlink/特殊ファイルを拒否する。Wrangler には `--assets` でこの静的ディレクトリを明示する。Wrangler は runner の一時ディレクトリに固定バージョンで `--ignore-scripts` インストールする。Cloudflare secrets は upload step のみへ渡し、PR の build/dependency/lifecycle script を実行しない。preview の内容自体はレビュー対象の PR が作成したものである。
+デプロイ側は実行中の trusted workflow commit の `wrangler.toml`、`scripts/previewProxy.ts`、`src/lib/settingsAiSiteKey.ts` だけを checkout し、PR の source/config/package.json を checkout しない。静的 `dist` を checkout/tooling と別の `${{ runner.temp }}/preview-assets` にダウンロードし、symlink/特殊ファイルを拒否する。Wrangler には `--assets` でこの静的ディレクトリを明示する。Wrangler は runner の一時ディレクトリに固定バージョンで `--ignore-scripts` インストールする。Cloudflare secrets は upload step のみへ渡し、PR の build/dependency/lifecycle script を実行しない。preview の内容自体はレビュー対象の PR が作成したものである。
 
-`versions upload --env preview` は静的プレビュー専用の `dya-studio-pr` に version preview を作り、稼働版は変更しない。初回だけ管理者が空の案内ページを `wrangler deploy --env preview --assets <案内ページのディレクトリ>` で配置する。main push 時のみ `wrangler.dev.toml` から AI API を含む Worker をデプロイする。PR preview は引き続き静的な `wrangler.toml` を使用し、AI は提供しない。Cloudflare は直近のアップロードからシークレットを継承するため、静的プレビューと dev を別の Worker にする。dev の TURNSTILE_SECRET は必須。初回または欠落時は dev 管理者が `--secrets-file` で安全に設定する。
+## プレビューの AI
+
+`versions upload --env preview` は専用の `dya-studio-pr` に承認済みの静的ファイルと trusted workflow 側の中継 Worker を配置する。稼働版は変更しない。初回は管理者が通常 dev の配信後に案内ページを `wrangler deploy --env preview --assets <案内ページのディレクトリ>` で配置する。静的ファイルの配信先と dev を分離し、dev の秘密鍵の継承を維持する。
+
+- 自動承認・手動承認とも、Cloudflare が発行したバージョン ID の先頭8桁に一致する URL が対象。固定 URL や別名では利用不可。過去の承認済みバージョンは URL が有効な間は利用できる。PR の close は失効処理を行わない。
+- 同一オリジンの AI とセッションの POST だけを Service Binding で通常 dev に渡す。Turnstile は dev の認証用フレームで実行し、親のオリジンを限定する。dev は認証の用途・バージョンを照合する。会話やキーボード設定をフレームには渡さない。PR でサーバー側を変更しても、使用する API は通常 dev の配信版。
+- dev Worker の `TURNSTILE_SECRET` は暗号化変数に登録し、公開キー `SETTINGS_AI_SITE_KEY` はビルド用のキーと一致させる。PR 専用 AI Gateway `dya-studio-pr` は認証と BYOK 限定を有効化し、ログ収集とキャッシュを無効化する。OpenRouter の PR 専用キーを default に登録し、全 PR 合計で月 $1、毎月1日 UTC にリセットする。有効期限前にキーを更新する。通常 dev の鍵で代替しない。期限切れや残高不足では AI の推論は失敗する。
 
 fork の build には `VITE_ABYSS_CLIENT_ID_DEV` secret も渡されないため、Import/Export tab は引き続き非表示になり得る。これは既存の build 条件であり、この変更では OAuth 設定を変更しない。
 

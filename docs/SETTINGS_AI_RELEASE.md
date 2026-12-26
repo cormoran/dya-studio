@@ -45,7 +45,7 @@ npx wrangler@4.177.0 deploy --config wrangler.ai-release.toml --minify
 
 1. 通常の `/keymap` が引き続き静的サイトを表示し、同一オリジンからの未認証の JSON POST が両 API で 401 になることを確認する。403 は Origin などの不一致、503 は秘密鍵や Gateway 設定、HTML が返る場合はルートを確認する。
 2. GitHub Environment `cloudflare-release` の **Variable** `SETTINGS_AI_RELEASE_SITE_KEY` に本番用の公開サイトキーを設定する。リリース PR のマージで始まる `stage-release` より前に行う。GitHub には本番 API のデプロイ権限や Turnstile の秘密鍵を追加しない。
-3. 通常の承認手順でサイトを公開する。公開前のバージョン URL、PR プレビュー、デスクトップ版では AI は非表示。候補作成後の変数変更には再ビルドが必要。
+3. 通常の承認手順でサイトを公開する。公開前のリリース候補 URL とデスクトップ版では AI は非表示。承認済み PR は別途 dev に接続する。候補作成後の変数変更には再ビルドが必要。
 4. 公開後、正規 URL で Demo に接続し、AI からキー位置を質問する。認証後に返答があり、設定変更・トークン表示・内部エラー情報がないことを確認する。続いて Demo の A/S 交換と取り消しを確認する。
 
 ## 停止と復旧

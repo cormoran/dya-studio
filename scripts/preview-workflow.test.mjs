@@ -271,7 +271,7 @@ test("failed, skipped, or cancelled uploads do not publish a successful preview"
   );
 });
 
-test("static PR versions cannot displace dev Worker bindings", () => {
+test("approved versions use only the trusted proxy, never PR Worker code", () => {
   const config = readFileSync(
     new URL("../wrangler.toml", import.meta.url),
     "utf8",
@@ -282,7 +282,15 @@ test("static PR versions cannot displace dev Worker bindings", () => {
   );
   assert.match(yaml, /versions upload --env preview --assets/);
   assert.match(config, /\[env\.preview\]\s+name = "dya-studio-pr"/);
-  assert.doesNotMatch(config, /\bmain\s*=|TURNSTILE_SECRET|durable_objects/);
+  assert.doesNotMatch(config, /TURNSTILE_SECRET|durable_objects|\[ai\]/);
+  assert.match(config, /main = "scripts\/previewProxy.ts"/);
+  assert.match(config, /binding = "DEV", service = "dya-studio-dev"/);
+  assert.match(config, /run_worker_first = \["\/api\/\*"\]/);
+  assert.match(
+    yaml,
+    /ref: \$\{\{ github.workflow_sha \}\}[\s\S]*\/scripts\/previewProxy.ts\s+\/src\/lib\/settingsAiSiteKey.ts/,
+  );
+  assert.match(dev, /SETTINGS_AI_PR_GATEWAY = "dya-studio-pr"/);
   assert.match(dev, /name = "dya-studio-dev"/);
   assert.match(dev, /required = \["TURNSTILE_SECRET"\]/);
 });

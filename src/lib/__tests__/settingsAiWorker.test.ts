@@ -47,7 +47,7 @@ function setup() {
     CLIENTS: {
       idFromName: jest.fn((ip: string) => ip),
       get: (id: unknown): AiClient =>
-        id === "global-budget" ? budget : client,
+        id === "global-budget" || id === "pr:global-budget" ? budget : client,
     },
   };
   const client = new AiClient({ storage: storageFor(data) }, env);
@@ -323,4 +323,53 @@ test("reports both completions but only the latest input when a repair succeeds"
   expect(await response.json()).toMatchObject({
     usage: { input: 5150, output: 50 },
   });
+});
+
+const pr = "https://abcd1234-dya-studio-pr.cormoran707.workers.dev";
+test("preview proof and cookie are version-specific and spend only the PR budget", async () => {
+  const { request, env, provider } = setup();
+  const verify = () => request("/session", { token: "proof" }, "", pr, pr);
+  expect((await verify()).status).toBe(503);
+  Object.assign(env, {
+    SETTINGS_AI_PR_GATEWAY: "dya-studio-pr",
+    SETTINGS_AI_SITE_KEY: "public",
+  });
+  const frame = (parent: string) =>
+    worker.fetch(
+      new Request(
+        origin +
+          "/api/settings-ai/preview?parent=" +
+          encodeURIComponent(parent),
+      ),
+      env,
+    );
+  expect((await frame(pr + ".invalid")).status).toBe(403);
+  expect((await frame(pr)).headers.get("Content-Security-Policy")).toBe(
+    "frame-ancestors " + pr,
+  );
+  const proof = { ...valid, action: "settings_ai_pr", cdata: "abcd1234" };
+  jest
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(valid))
+    .mockResolvedValueOnce(Response.json({ ...proof, cdata: "deadbeef" }))
+    .mockResolvedValueOnce(Response.json(proof));
+  expect((await verify()).status).toBe(403);
+  expect((await verify()).status).toBe(403);
+  const cookie = (await verify()).headers.get("set-cookie")!.split(";")[0];
+  const other = pr.replace("abcd1234", "deadbeef");
+  expect((await request("/session", {}, cookie, other, other)).status).toBe(
+    401,
+  );
+  expect((await request("/session", {}, cookie)).status).toBe(401);
+  const messages = [
+    {
+      role: "user",
+      content: JSON.stringify({ tab: "home", full: {}, request: "help" }),
+    },
+  ];
+  expect((await request("", messages, cookie, pr, pr)).status).toBe(200);
+  expect(env.CLIENTS.idFromName).toHaveBeenCalledWith("pr:192.0.2.1");
+  expect(env.CLIENTS.idFromName).toHaveBeenCalledWith("pr:global-budget");
+  expect(env.AI.gateway).toHaveBeenCalledWith("dya-studio-pr");
+  expect(provider).toHaveBeenCalledTimes(1);
 });
