@@ -24,7 +24,7 @@ const config: Config = {
     // app uses, so `call_rpc` has a single module-level mutex per connection.
     // Mirrored in vite.config.ts and tsconfig.app.json.
     "^@keyboard-hub/zmk-studio-ts-client$":
-      "<rootDir>/node_modules/@zmkfirmware/zmk-studio-ts-client/lib/index.js",
+      "<rootDir>/src/lib/abyss/zmkStudioClientCompat.ts",
     "^@keyboard-hub/zmk-studio-ts-client/(.*)$":
       "<rootDir>/node_modules/@zmkfirmware/zmk-studio-ts-client/lib/$1.js",
     // @keyboard-hub/abyss-client publishes untranspiled ESM TypeScript and
