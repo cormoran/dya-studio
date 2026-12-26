@@ -16,7 +16,7 @@ import type { KeycodeDefinition } from "./keycodes";
 /**
  * Supported keyboard layout types
  */
-export type KeyboardLayoutType = "US" | "JIS" | "US_JP";
+export type KeyboardLayoutType = "US" | "JIS" | "JIS_KANA" | "US_JP";
 
 /**
  * Mapping from HID usage code to display name for a specific layout
@@ -34,7 +34,10 @@ const LAYOUTS: {
     label: "US (ANSI)",
   },
   JIS: {
-    label: "JIS (Japanese)",
+    label: "JIS Romaji",
+  },
+  JIS_KANA: {
+    label: "JIS Kana",
   },
   US_JP: {
     label: "US (ANSI) for JP",
@@ -224,6 +227,48 @@ JIS_LAYOUT_MAPPINGS.forEach((mapping) => {
   jisMap.set(mapping.code, mapping);
 });
 layoutMappings.set("JIS", jisMap);
+
+// Keep the kana tied to the HID usage even when the key is moved to another row.
+const kanaMap = new Map(jisMap);
+const kanaLegends = new Map<string, { primary: string; kana: string }>();
+function addKana(code: number, kana: string, fallback?: string) {
+  const mapping = jisMap.get(code);
+  const primary = mapping?.displayName ?? fallback;
+  if (!primary) throw new Error("Missing JIS legend");
+  const displayName = `${primary} ${kana}`;
+  kanaMap.set(code, { ...mapping, code, displayName });
+  kanaLegends.set(displayName, { primary, kana });
+}
+for (const [letters, kana] of [
+  ["QWERTYUIOP", "たていすかんなにらせ"],
+  ["ASDFGHJKL", "ちとしはきくまのり"],
+  ["ZXCVBNM", "つさそひこみも"],
+]) {
+  [...letters].forEach((letter, i) =>
+    addKana(0x04 + letter.charCodeAt(0) - 65, kana[i], letter),
+  );
+}
+[..."ぬふあうえおやゆよわ"].forEach((kana, i) =>
+  addKana(0x1e + i, kana, ["1!", '2"', "3#", "4$", "5%"][i]),
+);
+addKana(0x2d, "ほ");
+addKana(0x2e, "へ");
+addKana(0x89, "ー");
+addKana(0x2f, "゛");
+addKana(0x30, "゜");
+addKana(0x33, "れ");
+addKana(0x34, "け");
+addKana(0x32, "む");
+addKana(0x36, "ね", ",<");
+addKana(0x37, "る", ".>");
+addKana(0x38, "め", "/?");
+addKana(0x87, "ろ");
+layoutMappings.set("JIS_KANA", kanaMap);
+
+export function getKanaLegend(displayName: string) {
+  return kanaLegends.get(displayName);
+}
+
 const usJpMap = new Map<number, KeycodeLayoutMapping>();
 US_FOR_JP_LAYOUT_MAPPINGS.forEach((mapping) => {
   usJpMap.set(mapping.code, mapping);

@@ -162,6 +162,25 @@ it("uses the JIS physical layout and JIS key labels in key-layout mode", () => {
   ).not.toBeInTheDocument();
 });
 
+it("shows kana on JIS keys without changing the selected HID usage", async () => {
+  const user = userEvent.setup();
+  const onChange = jest.fn();
+  render(
+    <KeycodeValueSelector
+      compact
+      value={0x70014}
+      onChange={onChange}
+      keyboardLayout="JIS_KANA"
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Enter" })).toHaveAttribute(
+    "data-key-shape",
+    "iso-enter",
+  );
+  await user.click(screen.getByRole("button", { name: "A ち" }));
+  expect(onChange).toHaveBeenCalledWith(0x70004);
+});
+
 it("uses US for JP labels without changing the ANSI key layout", async () => {
   const user = userEvent.setup();
   render(

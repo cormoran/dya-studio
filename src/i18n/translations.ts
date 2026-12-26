@@ -693,6 +693,8 @@ const ja: Record<string, string> = {
   "Physical Layout": "物理レイアウト",
   "Layout {{id}}": "レイアウト {{id}}",
   "OS Layout": "OS 配列",
+  "JIS Romaji": "JIS ローマ字",
+  "JIS Kana": "JIS かな",
   "Choose OS's keyboard layout setting": "OS のキーボード配列設定を選択",
   "This setting only affects the visual key labels in DYA Studio web UI.":
     "この設定は DYA Studio Web UI 上のキー表示にのみ影響します。",
@@ -2552,6 +2554,8 @@ const zh: Record<string, string> = {
   "Physical Layout": "物理布局",
   "Layout {{id}}": "布局 {{id}}",
   "OS Layout": "操作系统布局",
+  "JIS Romaji": "JIS 罗马字",
+  "JIS Kana": "JIS 假名",
   "Choose OS's keyboard layout setting": "选择操作系统的键盘布局设置",
   "This setting only affects the visual key labels in DYA Studio web UI.":
     "此设置仅影响 DYA Studio 网页界面中的按键标签显示。",

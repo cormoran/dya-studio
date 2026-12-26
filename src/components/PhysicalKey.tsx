@@ -18,6 +18,7 @@ import {
   IconLink,
 } from "@tabler/icons-react";
 import type { KeyPhysicalAttrs, BehaviorBinding } from "../hooks/useKeymap";
+import { getKanaLegend } from "../lib/keyboardLayouts";
 import { useLanguage } from "../hooks/useLanguage";
 
 // Base unit size for 1U key in pixels at scale 1.0
@@ -127,6 +128,8 @@ export function PhysicalKey({
           : undefined,
     };
   }, [attrs, scale]);
+
+  const legend = getKanaLegend(displayName);
 
   // Calculate dynamic font size based on scale
   const fontSize = useMemo(() => {
@@ -250,7 +253,18 @@ export function PhysicalKey({
           ref={labelContentRef}
           className="inline-block align-middle [&_svg]:inline-block [&_svg]:align-middle"
         >
-          {iconReplace(displayName) || "—"}
+          {legend ? (
+            <span className="inline-flex items-center gap-[0.22em] leading-none">
+              <span className="-translate-y-[0.18em] font-semibold">
+                {legend.primary}
+              </span>
+              <span className="translate-y-[0.3em] text-[0.9em] opacity-85">
+                {legend.kana}
+              </span>
+            </span>
+          ) : (
+            iconReplace(displayName) || "—"
+          )}
         </span>
       </span>
 

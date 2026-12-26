@@ -102,6 +102,13 @@ export function KeymapPage({
   const { t } = useLanguage();
   const connection = useContext(ConnectionContext);
   const keyboardLayoutContext = useContext(KeyboardLayoutContext);
+  const osLayoutLabel = t(getLayoutLabel(keyboardLayoutContext.layout));
+  const shortOsLayoutLabel =
+    keyboardLayoutContext.layout === "US_JP"
+      ? "US (JP)"
+      : keyboardLayoutContext.layout === "US"
+        ? "US"
+        : osLayoutLabel;
   const keymap = useKeymap();
   const physicalLayoutModules = usePhysicalLayoutModules();
   const encoderRef = useRef<EncoderEditor | null>(null);
@@ -1329,7 +1336,7 @@ export function KeymapPage({
                         <button
                           type="button"
                           aria-label={t("Layout and display")}
-                          aria-description={`${t("Physical Layout")}: ${currentLayout.name || t("Physical Layout")}; ${t("OS Layout")}: ${getLayoutLabel(keyboardLayoutContext.layout)}`}
+                          aria-description={`${t("Physical Layout")}: ${currentLayout.name || t("Physical Layout")}; ${t("OS Layout")}: ${osLayoutLabel}`}
                           className="flex h-9 max-w-full items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 text-xs text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-electric)]/50 hover:text-[var(--color-text)] data-[state=open]:border-[var(--color-electric)]/50 sm:h-7 sm:gap-2 sm:px-2.5"
                         >
                           <IconKeyboard
@@ -1351,9 +1358,7 @@ export function KeymapPage({
                               <span className="text-[var(--color-text-muted)]">
                                 OS{" "}
                               </span>
-                              {keyboardLayoutContext.layout === "US_JP"
-                                ? "US (JP)"
-                                : keyboardLayoutContext.layout}
+                              {shortOsLayoutLabel}
                             </span>
                           </span>
                           <IconChevronDown
@@ -1429,7 +1434,7 @@ export function KeymapPage({
                               >
                                 {getAvailableLayouts().map((layoutType) => (
                                   <option key={layoutType} value={layoutType}>
-                                    {getLayoutLabel(layoutType)}
+                                    {t(getLayoutLabel(layoutType))}
                                   </option>
                                 ))}
                               </select>
