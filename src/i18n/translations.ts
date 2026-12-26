@@ -101,6 +101,34 @@ const ja: Record<string, string> = {
   "Settings changed. Try again.": "設定が変わりました。再度送信してください。",
   "Could not process the AI response": "AI の応答を処理できませんでした",
   "No compatible public settings": "対応する公開設定がありません",
+  "Create AI firmware prompt": "AI 用ファームウェア作成プロンプト",
+  "Paste this prompt into Codex Work or Claude Cowork to build UF2 firmware for your keyboard.":
+    "Codex Work や Claude Cowork にこのプロンプトを貼り付けると、キーボードに書き込む UF2 ファイルの作成を依頼できます。",
+  "Flash AI-generated firmware at your own risk. It could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
+    "AI が生成したファームウェアの書き込みは自己責任です。キーボードが故障するおそれがあり、キーマップ、マクロ、Bluetooth のペアリングなどの保存済み設定は消える可能性が高いです。",
+  "Back up your settings and keep the original firmware before flashing.":
+    "書き込む前に設定をバックアップし、元のファームウェアを確保してください。",
+  "Current zmk-config repository": "現在の zmk-config リポジトリ",
+  "Enter an HTTPS GitHub repository URL, such as https://github.com/owner/zmk-config.":
+    "https://github.com/owner/zmk-config のような GitHub リポジトリの HTTPS URL を入力してください。",
+  "Use your own config if you have one. Any prefilled link is the keyboard maker’s reference repository.":
+    "自分の設定リポジトリがあれば、その URL を入力してください。自動入力された URL はキーボード作者の公式リポジトリです。",
+  "Features ({{selected}} of {{total}} selected)":
+    "対応させる機能（{{total}} 件中 {{selected}} 件選択）",
+  "Firmware prompt": "ファームウェア作成プロンプト",
+  "Copy prompt": "プロンプトをコピー",
+  "Select at least one feature to copy the prompt.":
+    "コピーするには、対応させる機能を 1 つ以上選択してください。",
+  "Prompt copied.": "プロンプトをコピーしました。",
+  "Clipboard access failed. Select and copy the prompt manually.":
+    "クリップボードにアクセスできませんでした。プロンプトを選択して手動でコピーしてください。",
+  "Keypress Preview": "キー押下プレビュー",
+  "Physical Layout Module Preview": "物理レイアウトの拡張モジュール表示",
+  "Input Processor Settings": "入力プロセッサー設定",
+  "PMW3610 Settings and Diagnostics": "PMW3610 の設定と診断",
+  "BLE Profile Management": "BLE プロファイル管理",
+  "Default Layers": "デフォルトレイヤー",
+  "OS Detection": "OS 検出",
   "Not supported": "未対応",
   "Changes are applied to memory immediately, but are not saved permanently until you press Save.":
     "変更はすぐにメモリへ反映されますが、保存ボタンを押すまで永続化されません。",
@@ -2039,6 +2067,34 @@ const zh: Record<string, string> = {
   "Settings changed. Try again.": "设置已改变，请重试。",
   "Could not process the AI response": "无法处理 AI 响应",
   "No compatible public settings": "没有兼容的公开设置",
+  "Create AI firmware prompt": "生成 AI 固件构建提示词",
+  "Paste this prompt into Codex Work or Claude Cowork to build UF2 firmware for your keyboard.":
+    "将此提示词粘贴到 Codex Work 或 Claude Cowork，为键盘构建可刷写的 UF2 固件。",
+  "Flash AI-generated firmware at your own risk. It could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
+    "刷写 AI 生成的固件风险自负。键盘可能损坏，键位、宏和蓝牙配对等已保存的设置很可能丢失。",
+  "Back up your settings and keep the original firmware before flashing.":
+    "刷写前请备份设置并保留原始固件。",
+  "Current zmk-config repository": "当前 zmk-config 仓库",
+  "Enter an HTTPS GitHub repository URL, such as https://github.com/owner/zmk-config.":
+    "请输入 GitHub 仓库的 HTTPS 地址，例如 https://github.com/owner/zmk-config。",
+  "Use your own config if you have one. Any prefilled link is the keyboard maker’s reference repository.":
+    "如果有自己的配置仓库，请使用其地址。自动填写的地址是键盘作者的官方参考仓库。",
+  "Features ({{selected}} of {{total}} selected)":
+    "所需功能（已选 {{selected}} / {{total}} 项）",
+  "Firmware prompt": "固件构建提示词",
+  "Copy prompt": "复制提示词",
+  "Select at least one feature to copy the prompt.":
+    "请至少选择一项功能后再复制提示词。",
+  "Prompt copied.": "已复制提示词。",
+  "Clipboard access failed. Select and copy the prompt manually.":
+    "无法访问剪贴板。请选择提示词并手动复制。",
+  "Keypress Preview": "按键预览",
+  "Physical Layout Module Preview": "物理布局模块预览",
+  "Input Processor Settings": "输入处理器设置",
+  "PMW3610 Settings and Diagnostics": "PMW3610 设置和诊断",
+  "BLE Profile Management": "BLE 配置管理",
+  "Default Layers": "默认层",
+  "OS Detection": "操作系统检测",
   "Not supported": "不支持",
   "Changes are applied to memory immediately, but are not saved permanently until you press Save.":
     "更改会立即应用到内存，点击保存后才会永久保存。",

@@ -1,5 +1,6 @@
 import { useImperativeHandle } from "react";
 import type { AiConnection } from "../lib/aiDevice";
+import { FirmwarePromptLink } from "../components/firmware/FirmwarePromptLink";
 import { ResponsiveButton } from "../components/ResponsiveButton";
 import { useState, useContext, useMemo } from "react";
 import {
@@ -274,6 +275,8 @@ export function ConnectionPage({
               >
                 cormoran/zmk-module-ble-management
               </a>
+              <br />
+              <FirmwarePromptLink />
             </p>
           </div>
         )}
@@ -852,6 +855,8 @@ export function ConnectionPage({
                 >
                   cormoran/zmk-feature-os-detection
                 </a>
+                <br />
+                <FirmwarePromptLink />
               </p>
             )}
             <div className="space-y-3">
@@ -911,6 +916,8 @@ export function ConnectionPage({
               >
                 cormoran/zmk-feature-default-layer
               </a>
+              <br />
+              <FirmwarePromptLink />
             </p>
           </div>
         )}

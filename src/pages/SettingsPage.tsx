@@ -1,3 +1,4 @@
+import { FirmwarePromptLink } from "../components/firmware/FirmwarePromptLink";
 import { ResponsiveButton } from "../components/ResponsiveButton";
 import {
   useState,
@@ -591,6 +592,8 @@ function SettingsSessionPage({ settings }: { settings: UseSettingsReturn }) {
               >
                 cormoran/zmk-module-settings-rpc
               </a>
+              <br />
+              <FirmwarePromptLink />
             </p>
           </div>
         )}

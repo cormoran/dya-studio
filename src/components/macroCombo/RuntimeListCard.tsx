@@ -1,3 +1,4 @@
+import { FirmwarePromptLink } from "../firmware/FirmwarePromptLink";
 import { useId, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -37,6 +38,9 @@ export function UnsupportedFeatureCard({
           </span>
         </span>
       </h2>
+      <div className="mt-2 text-sm">
+        <FirmwarePromptLink />
+      </div>
     </section>
   );
 }

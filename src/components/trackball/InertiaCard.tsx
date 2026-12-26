@@ -1,3 +1,4 @@
+import { FirmwarePromptLink } from "../firmware/FirmwarePromptLink";
 import { useState } from "react";
 import { inertiaFields, type InertiaSetting } from "../../lib/inputInertia";
 import type {
@@ -110,6 +111,8 @@ export function InertiaCard({
       {!processor.inertia ? (
         <p className="text-sm text-[var(--color-text-muted)]">
           {t("Inertia is not supported by this device")}
+          <br />
+          <FirmwarePromptLink />
         </p>
       ) : (
         <>

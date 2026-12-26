@@ -1,3 +1,4 @@
+import { FirmwarePromptLink } from "./firmware/FirmwarePromptLink";
 import { ResponsiveButton } from "./ResponsiveButton";
 import {
   useEffect,
@@ -1613,6 +1614,8 @@ export function AdvancedSettingsSection() {
               {t(
                 "Custom settings subsystem is not available for this keyboard.",
               )}
+              <br />
+              <FirmwarePromptLink />
             </p>
           ) : customSettings.isLoading &&
             customSettings.sections.length === 0 ? (

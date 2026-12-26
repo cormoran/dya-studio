@@ -1,3 +1,4 @@
+import { FirmwarePromptLink } from "../firmware/FirmwarePromptLink";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   IconAlertTriangleFilled,
@@ -140,6 +141,8 @@ export function NotAvailableNotice({
         >
           {module}
         </a>
+        <br />
+        <FirmwarePromptLink />
       </p>
     </div>
   );
