@@ -866,7 +866,8 @@ export function SettingsAi({
                     "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”",
                   )}
                 </p>
-                <div className="mt-auto space-y-3 text-xs leading-relaxed">
+                <div className="mt-auto space-y-1 text-xs leading-relaxed">
+                  <h3 className="font-semibold">{t("Information sent")}</h3>
                   <ul className="list-disc space-y-1 pl-4 text-[var(--color-text-muted)]">
                     <li>
                       {SETTINGS_AI_CODEX
@@ -886,7 +887,7 @@ export function SettingsAi({
                     )}
                   </ul>
                   {AI_SITE_KEY && (
-                    <div className="space-y-1">
+                    <div className="space-y-1 pt-2">
                       <label className="flex cursor-pointer items-start gap-2">
                         <input
                           type="checkbox"

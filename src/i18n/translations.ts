@@ -68,6 +68,7 @@ const ja: Record<string, string> = {
     "キーが見つからないか、複数あります。レイヤーとキー位置を指定してください。",
   "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
     "どんな設定にしますか？\n「A と S を入れ替えて」\n「ESCと１のコンボでバッククォートを入力」\n「トラックボールの速さを２倍に」",
+  "Information sent": "送信される情報",
   "Anonymous statistics such as usage and error counts help improve DYA Studio.":
     "使用量やエラー件数などの匿名統計情報は DYA Studio の開発のために利用されます",
   "Share error details": "エラー内容を共有する",
@@ -2067,6 +2068,7 @@ const zh: Record<string, string> = {
     "找不到按键或匹配多个按键。请指定层和按键位置。",
   "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
     "想调整什么设置？比如：\n“交换 A 和 S”\n“同时按 Esc 和 1 输入反引号”\n“把轨迹球速度调到原来的两倍”",
+  "Information sent": "发送的信息",
   "Anonymous statistics such as usage and error counts help improve DYA Studio.":
     "使用量、错误次数等匿名统计信息会用于 DYA Studio 的开发。",
   "Share error details": "分享错误详情",
