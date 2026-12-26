@@ -10,7 +10,7 @@ export type Turn = {
 export type AiChat = {
   session: string;
   conversation: AiConversation;
-  history: (Turn | "compaction")[];
+  history: (Turn | "compaction" | "refresh")[];
   usage?: AiUsage;
 };
 
@@ -125,6 +125,7 @@ export function restoreChat(key?: string): AiChat | undefined {
       !history.every(
         (row) =>
           row === "compaction" ||
+          row === "refresh" ||
           (typeof row?.request === "string" &&
             typeof row.reply === "string" &&
             (row.error === undefined || typeof row.error === "string") &&

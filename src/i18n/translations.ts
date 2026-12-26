@@ -1,6 +1,7 @@
 import { BUILD_LABEL } from "../lib/viteEnv";
 
-export type Language = "en" | "ja" | "zh";
+import type { Language } from "./languages";
+export type { Language };
 
 export type TranslationParams = Record<string, string | number>;
 
@@ -65,8 +66,8 @@ const ja: Record<string, string> = {
     "キーボードの設定に関するご依頼のみお手伝いできます。",
   "Key not found or ambiguous. Specify the layer and key position.":
     "キーが見つからないか、複数あります。レイヤーとキー位置を指定してください。",
-  "Try swapping A and S, remapping a key, or adjusting combo timing.":
-    "A と S を入れ替えたり、キーの割り当てやコンボの判定時間を変えたりできます。",
+  "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
+    "どんな設定にしますか？\n「A と S を入れ替えて」\n「ESCと１のコンボでバッククォートを入力」\n「トラックボールの速さを２倍に」",
   "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.":
     "入力内容とキーボードの設定は、処理のためサーバーに送信されます。どちらもAIの学習には使用されません。",
   "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.":
@@ -82,6 +83,10 @@ const ja: Record<string, string> = {
   "Listening…": "音声入力中…",
   "Waiting for AI response…": "AI の応答を待っています…",
   "Conversation context compacted": "会話のコンテキストを圧縮しました",
+  "Latest page data sent at AI request":
+    "AI の要求で最新のページ情報を送信しました",
+  "The AI still could not verify the latest page data. Clarify your request and try again.":
+    "AI が最新のページ情報を確認できませんでした。対象や依頼内容を具体的にして、もう一度お試しください。",
   "Resize chat": "チャットのサイズを変更",
   "Voice input failed. Try again or type your request.":
     "音声を認識できませんでした。もう一度話すか、文字で入力してください。",
@@ -742,6 +747,8 @@ const ja: Record<string, string> = {
   "PMW3610 Drivers": "PMW3610 ドライバー",
   "This driver is no longer available.":
     "このドライバーは利用できなくなりました。",
+  "Active on layer {{layer}}": "{{layer}} レイヤーで有効",
+  "Active on other layers": "他のレイヤーで有効",
   "Active on layer": "有効なレイヤー",
   "Temp layer": "一時レイヤー",
   "{{layer}} — active": "{{layer}} — 有効",
@@ -1219,7 +1226,7 @@ const ja: Record<string, string> = {
   "What's new in DYA Studio": "DYA Studio の新機能",
   Back: "戻る",
   Upcoming: "次回リリース予定",
-  "No upcoming changes yet.": "次回リリース予定の変更はまだありません。",
+  "Changes to try in beta": "ベータ版で試せる変更",
   "No changes recorded for this release.":
     "このリリースに記録された変更はありません。",
   Major: "メジャー",
@@ -1391,6 +1398,14 @@ const ja: Record<string, string> = {
     "現在、値は選択時にリアルタイムで保存されます。",
   "Rotary Encoder": "ロータリーエンコーダー",
   "Sensor {{id}}": "センサー {{id}}",
+  "Physical layout module unavailable.":
+    "物理レイアウトモジュールが利用できません。",
+  "No matching encoder in the physical layout.":
+    "物理レイアウトに対応するエンコーダーがありません。",
+  "No matching sensor for this encoder.":
+    "このエンコーダーに対応するセンサーが見つかりません。",
+  "No matching trackball processor.":
+    "対応するトラックボールのプロセッサーが見つかりません。",
   "Counter-clockwise": "反時計回り",
   Clockwise: "時計回り",
   "Tap Time": "タップ時間",
@@ -2045,8 +2060,8 @@ const zh: Record<string, string> = {
   "I can only help with keyboard settings.": "我只能协助设置键盘。",
   "Key not found or ambiguous. Specify the layer and key position.":
     "找不到按键或匹配多个按键。请指定层和按键位置。",
-  "Try swapping A and S, remapping a key, or adjusting combo timing.":
-    "试试交换 A 和 S、重新映射按键或调整组合键时间。",
+  "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”":
+    "想调整什么设置？比如：\n“交换 A 和 S”\n“同时按 Esc 和 1 输入反引号”\n“把轨迹球速度调到原来的两倍”",
   "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.":
     "输入内容和键盘设置会发送到服务器进行处理，不会用于训练 AI 模型。",
   "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.":
@@ -2061,6 +2076,9 @@ const zh: Record<string, string> = {
   "Listening…": "正在听取…",
   "Waiting for AI response…": "正在等待 AI 回复…",
   "Conversation context compacted": "已压缩对话上下文",
+  "Latest page data sent at AI request": "已按 AI 请求发送最新页面数据",
+  "The AI still could not verify the latest page data. Clarify your request and try again.":
+    "AI 仍无法确认最新页面数据。请明确您的请求后重试。",
   "Resize chat": "调整聊天窗口大小",
   "Voice input failed. Try again or type your request.":
     "语音识别失败。请重试或手动输入。",
@@ -2601,6 +2619,8 @@ const zh: Record<string, string> = {
   "Loading...": "加载中...",
   "PMW3610 Drivers": "PMW3610 驱动",
   "This driver is no longer available.": "此驱动已不可用。",
+  "Active on layer {{layer}}": "在 {{layer}} 层生效",
+  "Active on other layers": "在其他层生效",
   "Active on layer": "在层上激活",
   "Temp layer": "临时层",
   "{{layer}} — active": "{{layer}} — 已激活",
@@ -3049,7 +3069,7 @@ const zh: Record<string, string> = {
   "What's new in DYA Studio": "DYA Studio 的新功能",
   Back: "返回",
   Upcoming: "即将发布",
-  "No upcoming changes yet.": "暂无即将发布的更改。",
+  "Changes to try in beta": "Beta 版中可试用的更改",
   "No changes recorded for this release.": "本次发布没有记录任何更改。",
   Major: "主要",
   Minor: "次要",
@@ -3214,6 +3234,10 @@ const zh: Record<string, string> = {
     "目前，选中后值会实时保存。",
   "Rotary Encoder": "旋转编码器",
   "Sensor {{id}}": "传感器 {{id}}",
+  "Physical layout module unavailable.": "物理布局模块不可用。",
+  "No matching encoder in the physical layout.": "物理布局中没有对应的编码器。",
+  "No matching sensor for this encoder.": "未找到此编码器对应的传感器。",
+  "No matching trackball processor.": "未找到对应的轨迹球处理器。",
   "Counter-clockwise": "逆时针",
   Clockwise: "顺时针",
   "Tap Time": "点击时间",

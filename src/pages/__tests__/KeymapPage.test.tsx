@@ -384,6 +384,28 @@ describe("KeymapPage", () => {
     });
   });
 
+  const editingBehaviors = new Map([
+    [
+      1,
+      {
+        id: 1,
+        displayName: "Key Press",
+        metadata: [
+          {
+            param1: [
+              {
+                name: "Key",
+                hidUsage: { keyboardMax: 255, consumerMax: 4095 },
+              },
+            ],
+            param2: [],
+          },
+        ],
+      },
+    ],
+    [2, { id: 2, displayName: "Transparent", metadata: [] }],
+  ]);
+
   describe("Floating binding editor", () => {
     const setup = async (setBinding = jest.fn().mockResolvedValue(true)) => {
       const user = userEvent.setup();
@@ -392,27 +414,7 @@ describe("KeymapPage", () => {
         {
           keymap: mockKeymap,
           physicalLayouts: mockPhysicalLayouts,
-          behaviors: new Map([
-            [
-              1,
-              {
-                id: 1,
-                displayName: "Key Press",
-                metadata: [
-                  {
-                    param1: [
-                      {
-                        name: "Key",
-                        hidUsage: { keyboardMax: 255, consumerMax: 4095 },
-                      },
-                    ],
-                    param2: [],
-                  },
-                ],
-              },
-            ],
-            [2, { id: 2, displayName: "Transparent", metadata: [] }],
-          ]),
+          behaviors: editingBehaviors,
           setBinding,
         },
       );
@@ -1581,6 +1583,120 @@ describe("KeymapPage", () => {
 
       const saveButton = screen.getByText("Save").closest("button");
       expect(saveButton).not.toBeDisabled();
+    });
+
+    it("shares floating mode with encoder directions and closes on layer changes", async () => {
+      const user = userEvent.setup();
+      const sensor = {
+        ...jest.mocked(useRuntimeSensorRotate)(),
+        isAvailable: true,
+        sensors: [{ index: 1, name: "Dial" }],
+      };
+      jest.mocked(useRuntimeSensorRotate).mockReturnValue(sensor);
+      renderComponent(
+        { isConnected: true },
+        {
+          keymap: mockKeymap,
+          physicalLayouts: mockPhysicalLayouts,
+          behaviors: mockBehaviors,
+        },
+      );
+      const clockwise = screen.getByRole("button", {
+        name: /Dial .* Clockwise:/,
+      });
+      await user.click(clockwise);
+      await user.click(screen.getByRole("button", { name: "Floating mode" }));
+      expect(screen.getByRole("dialog")).toHaveAttribute(
+        "data-presentation",
+        "floating",
+      );
+      await user.click(
+        screen.getByRole("button", { name: /Dial .* Counter-clockwise:/ }),
+      );
+      expect(screen.getByTestId("binding-editor-target")).toHaveTextContent(
+        "Dial · Sensor 1 · Layer 0: Base · Counter-clockwise",
+      );
+      await user.click(
+        screen.getAllByRole("button", { name: /Key position 0:/ })[0],
+      );
+      expect(screen.getByTestId("binding-editor-target")).toHaveTextContent(
+        "Key position 0",
+      );
+      await user.click(clockwise);
+      expect(screen.getByRole("dialog")).toHaveAttribute(
+        "data-presentation",
+        "floating",
+      );
+      expect(screen.getByTestId("binding-editor-target")).toHaveTextContent(
+        "Dial · Sensor 1 · Layer 0: Base · Clockwise",
+      );
+      await user.click(screen.getByRole("button", { name: "Lower" }));
+      expect(
+        screen.queryByTestId("binding-editor-target"),
+      ).not.toBeInTheDocument();
+      expect(sensor.setLayerCwBindings).not.toHaveBeenCalled();
+      expect(sensor.setLayerCcwBindings).not.toHaveBeenCalled();
+    });
+
+    it("keeps a newer direction open when the last encoder write finishes", async () => {
+      const user = userEvent.setup();
+      localStorage.setItem("keymapSelectorMode", "floating");
+      let finish!: (success: boolean) => void;
+      const pending = new Promise<boolean>((resolve) => {
+        finish = resolve;
+      });
+      const sensor = {
+        ...jest.mocked(useRuntimeSensorRotate)(),
+        isAvailable: true,
+        sensors: [{ index: 1, name: "Dial" }],
+        getAllLayerBindings: jest.fn().mockResolvedValue([
+          {
+            layer: 0,
+            cwBinding: { behaviorId: 1, param1: 4, param2: 0, tapMs: 12 },
+          },
+        ]),
+        setLayerCwBindings: jest.fn().mockReturnValue(pending),
+      };
+      jest.mocked(useRuntimeSensorRotate).mockReturnValue(sensor);
+      renderComponent(
+        { isConnected: true },
+        {
+          keymap: mockKeymap,
+          physicalLayouts: mockPhysicalLayouts,
+          behaviors: editingBehaviors,
+        },
+      );
+      await user.click(
+        await screen.findByRole("button", { name: /Dial .* Clockwise: A/ }),
+      );
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "B",
+          exact: true,
+        }),
+      );
+      expect(sensor.setLayerCwBindings).toHaveBeenCalledWith(
+        1,
+        0,
+        expect.objectContaining({ tapMs: 12, behaviorId: 1 }),
+      );
+      expect(
+        screen.queryByTestId("binding-editor-target"),
+      ).not.toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: /Dial .* Counter-clockwise:/ }),
+      );
+      await act(async () => {
+        finish(true);
+        await pending;
+      });
+      expect(screen.getByTestId("binding-editor-target")).toHaveTextContent(
+        "Counter-clockwise",
+      );
+      expect(
+        screen.getByRole("button", { name: /Dial .* Clockwise: B/ }),
+      ).toBeVisible();
+      expect(sensor.setLayerCcwBindings).not.toHaveBeenCalled();
     });
 
     it("should render physical layout modules in the preview", () => {

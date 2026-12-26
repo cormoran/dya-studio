@@ -17,6 +17,10 @@ export class PhysicalLayoutsHandler {
               enabled: true,
               links: [
                 {
+                  deviceIdentifier: "trackpad",
+                  subsystemIdentifier: "cormoran_rip",
+                },
+                {
                   deviceIdentifier: "trackball_sensor",
                   subsystemIdentifier: "zmk__trackball",
                 },

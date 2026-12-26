@@ -319,7 +319,10 @@ test("approved versions use only the trusted proxy, never PR Worker code", () =>
   assert.doesNotMatch(config, /TURNSTILE_SECRET|durable_objects|\[ai\]/);
   assert.match(config, /main = "scripts\/previewProxy.ts"/);
   assert.match(config, /binding = "DEV", service = "dya-studio-dev"/);
-  assert.match(config, /run_worker_first = \["\/api\/\*"\]/);
+  assert.match(
+    config,
+    /run_worker_first = \["\/api\/\*", "\/release-notes\/\*"\]/,
+  );
   assert.match(
     yaml,
     /ref: \$\{\{ github.workflow_sha \}\}[\s\S]*\/scripts\/previewProxy.ts\s+\/src\/lib\/settingsAiSiteKey.ts/,

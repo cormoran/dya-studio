@@ -80,7 +80,7 @@ HIST-013: メニュー入口の tooltip はボタン名の繰返しではなく�
 
 IndexedDB open/transaction/list/add error は console warning に留め、tab 本体を失敗させない。IDB 非対応/open failure は default memory backend へ fallback するが、既に選ばれた IndexedDB backend の transaction failureをその場で memory へ移し替える実装ではない。collect/apply error は modal error（または console warning）となり再試行/Cancellation が可能。restore は複数 RPC の逐次処理で transaction/rollback がなく、途中 failure は混合 state を残し得るため read/diff で復帰状態を確認する。
 
-ここで modal error になるのは apply が例外を投げた場合。Settings の `setActivitySettings` は失敗時に `false` を返すが adapter は戻り値を検査しない。他 consumer も hook が error state に変換する場合があるため、modal が閉じただけでは restore 成功を証明できない。page alert と Refresh/Reload 後の差分を確認する（不具合候補、受け入れ根拠なし）。
+ここで modal error になるのは apply が例外を投げた場合。HIST-011 の AML 有効化・対象レイヤーは、書き込み応答または読み戻し照合に失敗するとその時点で復元を中断し、modal error を表示する。Settings の `setActivitySettings` は失敗時に `false` を返すが adapter は戻り値を検査しない。他 consumer も hook が error state に変換する場合があるため、modal が閉じただけでは restore 成功を証明できない。page alert と Refresh/Reload 後の差分を確認する（不具合候補、受け入れ根拠なし）。
 
 ## 探索の観点
 

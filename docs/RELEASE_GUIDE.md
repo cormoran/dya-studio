@@ -138,6 +138,18 @@ the PR. Publication independently checks the approval, the latest hardware
 result and CI for that exact head. Later main changes do not invalidate
 the result because the merge commit is never built for publication.
 
+## Highlight changes available in beta
+
+For a feature people can try on Dev, add a short English, Japanese and Simplified
+Chinese entry to [betaNotes.json](../src/i18n/betaNotes.json). Set `baseVersion`
+to the latest published version. When that version changes, replace the old
+entries. Keep the most useful five first. These highlights are optional and do
+not replace release preparation.
+
+The Dev build publishes `/beta-notes.json` with text only. Prepared `upcoming`
+notes take precedence. The release site only shows highlights matching its own
+version. Shared URLs never load this feed.
+
 ## Prepare release notes once before a release
 
 **Do not edit `src/i18n/releaseNotes.json` in individual feature or fix PRs.**

@@ -151,4 +151,43 @@ cd e2e/renode
 npx playwright test --config playwright.demo.config.ts
 ```
 
-**Author firmware compatibility** rotates through five pinned product configurations. Corne Wireless uses Auto Shift, so its check verifies the 36-position layout after connecting. Lily58 exercises the Q binding through save and reload. Halcyon Kyria and moNa2 v2 check the device name, unlock prompt and cancellation in Renode, without the wireless halves or keymap edits. The moNa2 central uses a simulated PMW3610 with its own CS and IRQ wiring. This does not verify pointer motion. DYA Dash V3 verifies the firmware build only. The workflow archives both the requested west revisions and their resolved commits with the ELF. It reuses a build for the same model, build scripts and container digest only after checking moving branches and tags against the frozen commits. A missing or unverifiable dependency triggers a fresh build. It never flashes a device.
+### Author firmware compatibility
+
+[Author firmware compatibility](https://github.com/cormoran/dya-studio/actions/workflows/author-config.yml) runs one scheduled profile daily. Changes to its workflow or build scripts also run the automatic profiles and the existing Corne Wireless, Lily58 and Kyria Renode cases. The scheduled rotation includes the existing cases and the DYA Dash V3 build.
+
+Select a specific `model` in **Run workflow** to build that profile on demand. The [profile catalog](../scripts/author-config/profiles.json) pins the author's revision and records the central build target. A build checks that the firmware compiles with Studio enabled. Renode results verify the app interaction listed below. These runs never flash a device.
+
+| Connection name  | Author firmware                                                                                                                  | Workflow model         | Coverage                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------ |
+| Aerogu34         | [t-ogura/zmk-keyboard-aerogu34](https://github.com/t-ogura/zmk-keyboard-aerogu34)                                                | `aerogu34`             | On-demand build          |
+| AKKB46           | [`zmk-config-akkb46` mentioned by amgskobo](https://github.com/amgskobo/zmk-iqs7211e-driver/pull/17) (public source unavailable) | —                      | Manual device check      |
+| CLine38          | [takamaru-fpv/zmk_config_CLine38](https://github.com/takamaru-fpv/zmk_config_CLine38)                                            | `cline38`              | On-demand build          |
+| CLine46          | [takamaru-fpv/zmk_config_CLine46](https://github.com/takamaru-fpv/zmk_config_CLine46)                                            | `cline46`              | Automatic build          |
+| DYA2             | [cormoran/zmk-keyboard-dya2](https://github.com/cormoran/zmk-keyboard-dya2)                                                      | `dya2`                 | Automatic build          |
+| E_Solfe-Dongle   | [a741725193/zmk-sofle-dongle](https://github.com/a741725193/zmk-sofle-dongle)                                                    | `eyelash-sofle-dongle` | On-demand build          |
+| Eyelash Corne    | [a741725193/zmk-new_corne](https://github.com/a741725193/zmk-new_corne)                                                          | `eyelash-corne`        | Automatic build + Renode |
+| Eyelash Sofle    | [a741725193/zmk-sofle](https://github.com/a741725193/zmk-sofle)                                                                  | `eyelash-sofle`        | Automatic build + Renode |
+| Eyelash Solfe    | [a741725193/zmk-sofle-oled](https://github.com/a741725193/zmk-sofle-oled)                                                        | `eyelash-solfe`        | On-demand build          |
+| FrostOrtho       | [imo00o/zmk-config-FrostOrtho](https://github.com/imo00o/zmk-config-FrostOrtho)                                                  | `frostortho`           | On-demand build          |
+| LiNEA40          | [keyfreaks/zmk-config-LiNEA40](https://github.com/keyfreaks/zmk-config-LiNEA40)                                                  | `linea40`              | Automatic build          |
+| LisM             | [4mplelab/zmk-config-LisM](https://github.com/4mplelab/zmk-config-LisM)                                                          | `lism`                 | Automatic build          |
+| MeKaBu           | [te9no/zmk-config-MKB2](https://github.com/te9no/zmk-config-MKB2)                                                                | `mekabu`               | On-demand build          |
+| mona2 (moNa2 v2) | [sayu-hub/zmk-config-moNa2-v2](https://github.com/sayu-hub/zmk-config-moNa2-v2)                                                  | `mona2`                | Automatic build + Renode |
+| offsetkey        | [a741725193/zmk-config-offsetkey](https://github.com/a741725193/zmk-config-offsetkey)                                            | `offsetkey`            | On-demand build          |
+| roBa             | [kumamuk-git/zmk-config-roBa](https://github.com/kumamuk-git/zmk-config-roBa)                                                    | `roba`                 | Automatic build          |
+| torabo-tsuki     | [sekigon-gonnoc/zmk-keyboard-torabo-tsuki](https://github.com/sekigon-gonnoc/zmk-keyboard-torabo-tsuki)                          | `torabo-tsuki`         | Automatic build          |
+| Velvet46         | [a741725193/zmk-config-elashvelvet](https://github.com/a741725193/zmk-config-elashvelvet)                                        | `velvet46`             | Automatic build          |
+
+The [original Sofle project by Josef Adamcik](https://github.com/josefadamcik/SofleKeyboard) documents QMK. For the Eyelash Sofle variant, the [retailer’s product page](https://metakeebs.com/products/eyelash-low-profile-sofle-split-keyboard) and [seller’s ZMK manual](https://ae01.alicdn.com/kf/Sbc83135157ca4947ae3bbaf22d9c07fbM.pdf#page=1) point to the `a741725193/zmk-sofle` fork. The firmware connection name `Eyelash Solfe` matches the separate OLED configuration. The seller’s manual lists `zmk-sofle-dongle` for the dongle-central model. The torabo-tsuki profile uses the author's experimental ZMK port with the right half as central.
+
+To check AKKB46, connect a device with its installed firmware to Studio over its supported transport. Record the firmware version when available, the name shown in Studio, whether the keymap loads and whether Studio can reconnect after disconnecting. If editing is supported, change a single binding, save, reconnect, verify the binding and then restore it. Record a missing device, unavailable transport or missing editing capability with the result.
+
+Eyelash Sofle and Eyelash Corne check the Studio USB connection and keymap display in Renode. The Velvet46 build passes. Its USB CDC did not enumerate in two startup attempts on the current nice!nano platform, so its profile reports build coverage. Corne Wireless checks the 36-position layout after connecting. Lily58 checks a Q binding through save and reload. Halcyon Kyria and moNa2 v2 check the device name, unlock prompt and cancellation. The moNa2 central uses a simulated PMW3610 with its own CS and IRQ wiring. Split radio, pointer motion and physical switches require separate verification.
+
+Each artifact contains the ELF, device name, author SHA, requested west revisions and resolved commits. The workflow reuses a build for the same model, catalog, scripts and container digest after checking moving refs against the frozen commits. A missing or unverifiable dependency triggers a fresh build.
+
+#### CI isolation
+
+Author firmware jobs use disposable GitHub-hosted runners with `contents: read`. The workflow passes no repository or deployment secrets and disables persisted checkout credentials. GitHub’s artifact and cache actions run outside the author-code containers.
+
+The dependency container fetches public Git repositories over HTTPS. The compilation and Renode containers have no external network. Playwright, the serial bridge and Renode communicate over loopback inside the test container. All three containers run as a non-root UID with a read-only root filesystem, dropped capabilities and explicit mounts. They receive no runner command files, checkout credentials, Docker socket or hardware devices. The runner only exports the expected firmware files and regular failure videos from the staging mounts. This isolates the author inputs from CI credentials within the limits of container isolation on an ephemeral runner.

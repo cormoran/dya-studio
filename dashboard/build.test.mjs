@@ -119,6 +119,8 @@ test("author firmware reports build-only and requires an executed Renode step", 
   const result = {};
   collectAuthorJobs(result, run, [
     { name: "firmware (dya-dash)", conclusion: "success" },
+    { name: "firmware (cline46)", conclusion: "success" },
+    { name: "firmware (frostortho)", conclusion: "failure" },
     { name: "firmware (mona2)", conclusion: "success" },
     { name: "firmware (kyria)", conclusion: "success" },
     {
@@ -139,6 +141,8 @@ test("author firmware reports build-only and requires an executed Renode step", 
     },
   ]);
   assert.equal(result["dya-dash"].scope, "build");
+  assert.equal(result.cline46.scope, "build");
+  assert(!result.frostortho);
   assert(!result.mona2);
   assert(!result.kyria);
   collectAuthorJobs(result, run, [

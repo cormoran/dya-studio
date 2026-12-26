@@ -1,3 +1,5 @@
+import type { ProcessorTarget } from "./contexts/ModulePreviewContext";
+import { sharedRelease } from "./lib/releaseShare";
 import { aiChatKey, expireSavedChats } from "./lib/aiChatSession";
 import { ZMKAppContext } from "@cormoran/zmk-studio-react-hook";
 import type { AiConnection, AiTrackball } from "./lib/aiDevice";
@@ -160,10 +162,21 @@ function AppContent() {
   if (!connection.isConnected && prepareAi) setPrepareAi(false);
   const trackball = useRef<AiTrackball | null>(null);
   const aiConnection = useRef<AiConnection | null>(null);
+  const [processorTarget, setProcessorTarget] = useState<ProcessorTarget>();
+  if (processorTarget && (!connection.isConnected || urlTab !== "trackball"))
+    setProcessorTarget(undefined);
   const tabs = getTabs(
     t,
-    <KeymapPage aiRef={aiRef} prepareAi={prepareAi} />,
-    <TrackballPage aiRef={trackball} />,
+    <KeymapPage
+      openProcessor={(target) => {
+        setProcessorTarget(target);
+        trackPageView(t("Trackball"), pathnameFromTabId("trackball"));
+        navigateToTab("trackball");
+      }}
+      aiRef={aiRef}
+      prepareAi={prepareAi}
+    />,
+    <TrackballPage processorTarget={processorTarget} aiRef={trackball} />,
     <ConnectionPage aiRef={aiConnection} />,
   );
   const { isAvailable: isDevtoolAvailable } = useDevtool();
@@ -189,7 +202,8 @@ function AppContent() {
     window.history.replaceState(null, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, []);
-  const onReleaseNotes = pathname === RELEASE_NOTES_PATH;
+  const shared = sharedRelease(pathname);
+  const onReleaseNotes = pathname === RELEASE_NOTES_PATH || !!shared;
   const onOauthCallback = pathname === OAUTH_CALLBACK_PATH;
 
   useEffect(() => {
@@ -246,7 +260,13 @@ function AppContent() {
   }
 
   if (onReleaseNotes) {
-    return <ReleaseNotesPage onBack={() => navigatePath("/")} />;
+    return (
+      <ReleaseNotesPage
+        key={shared?.release.version ?? RELEASE_NOTES_PATH}
+        selected={shared?.release}
+        onBack={() => navigatePath(shared ? RELEASE_NOTES_PATH : "/")}
+      />
+    );
   }
 
   return (
@@ -303,29 +323,30 @@ function AppContent() {
         </motion.div>
       )}
 
-      {(IS_LOCAL_DEVELOPMENT || AI_SITE_KEY) && connection.isConnected && (
-        <SettingsAi
-          key={chatKey}
-          storageKey={chatKey}
-          activeTab={activeTab}
-          navigate={setActiveTabWithTracking}
-          keyboard={aiRef}
-          pages={{ trackball, connection: aiConnection }}
-          onOpen={() => setPrepareAi(true)}
-        />
-      )}
+      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
+        {(IS_LOCAL_DEVELOPMENT || AI_SITE_KEY) && connection.isConnected && (
+          <SettingsAi
+            key={chatKey}
+            storageKey={chatKey}
+            activeTab={activeTab}
+            navigate={setActiveTabWithTracking}
+            keyboard={aiRef}
+            pages={{ trackball, connection: aiConnection }}
+            onOpen={() => setPrepareAi(true)}
+          />
+        )}
 
-      {connection.isConnected && isDevtoolAvailable && (
-        <button
-          className="fixed bottom-5 right-5 z-40 h-8 px-3 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:border-[var(--color-electric)] hover:shadow-glow-electric-sm transition-all duration-200 flex items-center justify-center text-[10px] font-sans font-medium tracking-wide"
-          onClick={() => setDevtoolOpen((v) => !v)}
-          title={t("Debug Tool")}
-          aria-label={t("Debug Tool")}
-        >
-          {t("Debug Tool")}
-        </button>
-      )}
-
+        {connection.isConnected && isDevtoolAvailable && (
+          <button
+            className="h-8 px-3 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:border-[var(--color-electric)] hover:shadow-glow-electric-sm transition-all duration-200 flex items-center justify-center text-[10px] font-sans font-medium tracking-wide"
+            onClick={() => setDevtoolOpen((v) => !v)}
+            title={t("Debug Tool")}
+            aria-label={t("Debug Tool")}
+          >
+            {t("Debug Tool")}
+          </button>
+        )}
+      </div>
       {connection.isConnected && isDevtoolAvailable && devtoolOpen && (
         <DevtoolWindow onClose={() => setDevtoolOpen(false)} />
       )}

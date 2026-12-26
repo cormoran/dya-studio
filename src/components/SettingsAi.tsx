@@ -103,6 +103,7 @@ async function requestPlan(
   rejected?: boolean;
   tab?: AiTab;
   continue?: boolean;
+  refresh?: true;
 }> {
   const response = await fetch("/api/settings-ai", {
     method: "POST",
@@ -328,9 +329,10 @@ export function SettingsAi({
     let destination: AiTab | undefined;
     let operations: unknown;
     let historyReply: string | undefined;
+    let refresh: "available" | "pending" | "used" = "available";
     const notApplied = new Set<string>();
     try {
-      for (let pass = 0; pass < 2; pass++) {
+      while (true) {
         const current = currentTab.current;
         if (!isAiTab(current))
           throw new ChatError(t("Settings changed. Try again."));
@@ -353,7 +355,7 @@ export function SettingsAi({
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
         const local =
-          tab === "keymap" && keyboard.current
+          refresh !== "pending" && tab === "keymap" && keyboard.current
             ? localSwap(request, keyboard.current.selectedLayerIndex)
             : undefined;
         const custom = tab === "trackball" || tab === "settings";
@@ -386,7 +388,10 @@ export function SettingsAi({
           ),
         ].map((index) => ({ index, name: names[index] }));
         const state = tabState(tab, layout, settings, pages, dirtySections);
-        const expected = conversation.user(tab, state, request, pass > 0);
+        const expected = conversation.user(tab, state, request, {
+          continuation: destination !== undefined,
+          refreshed: refresh === "pending",
+        });
         const plan: Awaited<ReturnType<typeof requestPlan>> =
           local ??
           (await requestPlan(
@@ -412,6 +417,28 @@ export function SettingsAi({
               setChat(updated);
             },
           ));
+        signal.throwIfAborted();
+        if (refresh === "pending") {
+          updated = { ...updated, history: [...updated.history, "refresh"] };
+          setChat(updated);
+          refresh = "used";
+        }
+        if (plan.refresh) {
+          if (currentTab.current !== tab)
+            throw new ChatError(t("Settings changed. Try again."));
+          operations = { refresh: true };
+          historyReply = "";
+          if (refresh === "used")
+            throw new ChatError(
+              t(
+                "The AI still could not verify the latest page data. Clarify your request and try again.",
+              ),
+            );
+          refresh = "pending";
+          conversation.assistant({ operations });
+          operations = undefined;
+          continue;
+        }
         historyReply = plan.rejected ? "" : plan.message;
         operations = plan.rejected
           ? null
@@ -434,7 +461,7 @@ export function SettingsAi({
         checkScope(tab, plan.edits, plan.changes, plan.tab);
         if (plan.tab !== undefined) {
           if (
-            pass ||
+            destination ||
             plan.tab === tab ||
             (typeof plan.continue !== "boolean" && plan.continue !== undefined)
           )
@@ -722,7 +749,7 @@ export function SettingsAi({
         type="button"
         aria-expanded={open}
         onClick={() => changeWindowOpen(!open)}
-        className="fixed right-5 bottom-15 z-40 flex h-8 items-center gap-1.5 rounded-full border border-[var(--color-electric)] bg-[var(--color-surface-elevated)] px-4 text-xs font-semibold text-[var(--color-electric)] hover:shadow-glow-electric-sm"
+        className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--color-electric)] bg-[var(--color-surface-elevated)] px-4 text-xs font-semibold text-[var(--color-electric)] hover:shadow-glow-electric-sm"
       >
         <IconSparkles size={15} />
         AI
@@ -730,15 +757,22 @@ export function SettingsAi({
       {open && (
         <div
           ref={floating.ref}
-          style={{
-            ...floating.style,
-            ...(position && size),
-            maxWidth: position ? "calc(100vw - 12px)" : undefined,
-            maxHeight: position ? "calc(100dvh - 12px)" : undefined,
-          }}
+          style={
+            {
+              // Match the centered page card, leaving a 1rem gap beside it.
+              "--card-width":
+                activeTab === "keymap" || activeTab === "trackball"
+                  ? "var(--container-6xl)"
+                  : "var(--container-4xl)",
+              ...floating.style,
+              ...(position && size),
+              maxWidth: position ? "calc(100vw - 12px)" : undefined,
+              maxHeight: position ? "calc(100dvh - 12px)" : undefined,
+            } as React.CSSProperties
+          }
           role="dialog"
           aria-label={t("AI settings")}
-          className="fixed bottom-0 right-0 sm:bottom-26 sm:right-5 z-[41] flex flex-col w-full h-[50dvh] max-h-dvh sm:w-96 sm:h-[min(29rem,calc(100dvh-7rem))] sm:max-h-[calc(100dvh-7rem)] rounded-t-2xl sm:rounded-b-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl text-[var(--color-text)] text-sm overflow-hidden"
+          className="fixed bottom-0 right-0 sm:bottom-16 sm:right-[max(1.25rem,calc((100%_-_var(--card-width))_/_2_-_25rem))] z-[41] flex flex-col w-full h-[50dvh] max-h-dvh sm:w-96 sm:h-[min(29rem,calc(100dvh-7rem))] sm:max-h-[calc(100dvh-7rem)] rounded-t-2xl sm:rounded-b-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl text-[var(--color-text)] text-sm overflow-hidden"
         >
           <header
             {...floating.handleProps}
@@ -816,7 +850,7 @@ export function SettingsAi({
               <div className="space-y-1">
                 <p>
                   {t(
-                    "Try swapping A and S, remapping a key, or adjusting combo timing.",
+                    "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”",
                   )}
                 </p>
                 <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
@@ -831,7 +865,7 @@ export function SettingsAi({
               </div>
             )}
             {history.map((entry, i) => {
-              if (entry === "compaction")
+              if (typeof entry === "string")
                 return (
                   <div
                     key={i}
@@ -841,7 +875,9 @@ export function SettingsAi({
                       aria-hidden="true"
                       className="h-px flex-1 bg-[var(--color-border)]"
                     />
-                    {t("Conversation context compacted")}
+                    {entry === "compaction"
+                      ? t("Conversation context compacted")
+                      : t("Latest page data sent at AI request")}
                     <span
                       aria-hidden="true"
                       className="h-px flex-1 bg-[var(--color-border)]"

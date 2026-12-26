@@ -35,6 +35,8 @@ UI の数値範囲は scaling 0.01–10、rotation -180–180°、temporary laye
 
 ## 現行の機能仕様
 
+TRACK-019（ユーザー要求）: [Keymap](keymap.md) の有効なトラックボールの詳細では、cormoran_rip のリンク先と名前が完全一致する一意の processor ごとに小さな移動ボタンを表示する。Keymap の選択 layer で有効なものを上段、それ以外を下段に分け、小さい見出し「{{layer}} レイヤーで有効」（空の名前は番号）と「他のレイヤーで有効」の下に processor 名のボタンを横並びにする。空の段は省き、幅が足りなければ折り返す。activeLayers が 0 なら全 layer、それ以外は layer ID のビットで判定する。他 layer 用の processor にも移動できる。該当なし、取得失敗時は対応不明を表示する。ボタンを押すと [App](../../../src/App.tsx) が Trackball を開き、通知が届き次第 ID と名前が一致する processor を一度選択する。driver 表示中も processor 表示に切り替え、その後の手動選択を優先する。選択は保存せず、通常のタブ移動で再適用しない。
+
 入力プロセッサー、慣性、PMW3610 用の Custom Settings の未対応案内から [AI 用ファームウェア作成プロンプト](../modules/firmware-prompt.md) を開ける（FWPR-001）。
 
 ページタイトル直下の説明文と主操作の狭幅配置は[共通画面 SHELL-022](../modules/app-shell.md)に従う。幅640px未満では説明文を非表示にし、操作はタイトル行から配置して必要な分だけ折り返す。
@@ -49,7 +51,7 @@ UI の数値範囲は scaling 0.01–10、rotation -180–180°、temporary laye
 | TRACK-002 | scaling slider、`-`/`+`、数値 input                             | 0.01–10.00 の対数 slider、表示値は fraction へ変換                                                                      | debounce 後に processor ID の multiplier/divisor RPC。fraction は約分                                                    | S1/S2 |
 | TRACK-003 | Rotation switch、`-`/`+`、degree input                          | OFF は 0°、ON は -180–180° の input                                                                                     | debounce write。OFF 前の非0 rotation を復元する state はない                                                             | S1    |
 | TRACK-004 | Active on Layers を All / Specific にし layer checkbox を変える | bitmask 0 は All、各 layer の active cell が変化                                                                        | debounce write。layer ID bit 演算は 32-bit 範囲に依存                                                                    | S1/S2 |
-| TRACK-005 | Temporary Layer、activation/deactivation delay を変更           | enable、target layer、ms controls                                                                                       | debounce write。入力値の firmware validation は UI だけでは保証しない                                                    | S1/S2 |
+| TRACK-005 | Temporary Layer、activation/deactivation delay を変更           | enable、target layer、ms controls                                                                                       | enable / target は即時送信と読戻し照合。delay は debounce write                                                          | S1/S2 |
 | TRACK-006 | Axis snap の switch/mode/threshold/timeout を変更               | enable 時既定 Y、mode X/Y、数値 controls                                                                                | debounce write。OFF は NONE                                                                                              | S1/S2 |
 | TRACK-007 | X invert、Y invert、XY to scroll、XY swap を toggle             | switch の checked state が変わる                                                                                        | debounce write。複数 toggle の原子性はない                                                                               | S1/S2 |
 | TRACK-008 | PMW3610 driver row を選ぶ                                       | `CustomSettingsSectionCard` の当該 custom subsystem section                                                             | custom-settings subsystem が無い/section 0 の場合は編集不能。個別 field の保存契約は S4                                  | S1/S4 |
@@ -119,9 +121,10 @@ TRACK-003〜007 の processor switch は、表示中の設定名と選択中 pro
 
 ## エラーと復帰
 
+- TRACK-005 の AML スイッチと対象レイヤーは即時送信し、応答待ちの間は編集を無効にする。書き込み拒否・応答欠落・読戻し不一致は赤いアラートに表示する。不一致の場合は読戻した機器の値を表示する。機器の現在値は `Reload processors` で再取得できる。遅延時間は従来の debounce を使う。
 - input processor `error` は red alert。RPC error は optimistic display の後でも起こり得るので `Reload processors` で current notification を確認する（S1/S2）。
 - PMW3610 custom settings は unavailable/no section/loading/error を別表示にする。driver write の失敗復帰は S4 の契約で、Trackball 固有に保証しない。
-- `Versions` restore 中は busy/disabled。restore failure と device partial state の UX は version history の未検証事項。
+- `Versions` restore 中は busy/disabled。AML の有効化・対象レイヤーで書き込みまたは読戻し照合に失敗すると復元を中断し、ダイアログにエラーを表示する。[履歴復元](../modules/version-history.md) の手順で機器の状態を確認する。
 
 ## 探索の観点
 

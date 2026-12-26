@@ -1,3 +1,6 @@
+import { languages } from "../i18n/languages";
+import { usePathname } from "../hooks/useUrlTab";
+import { sharedRelease, releaseCard } from "../lib/releaseShare";
 import {
   useCallback,
   useEffect,
@@ -13,7 +16,6 @@ import {
 import { LanguageContext } from "./language";
 
 const STORAGE_KEY = "dya-studio-language";
-const LANGUAGE_CYCLE: Language[] = ["en", "ja", "zh"];
 
 function isLanguage(value: string | null): value is Language {
   return value === "en" || value === "ja" || value === "zh";
@@ -52,26 +54,32 @@ function getInitialLanguage(): Language {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(getInitialLanguage);
+  const [preferred, setLanguageState] = useState<Language>(getInitialLanguage);
+  const shared = sharedRelease(usePathname());
+  const language = shared?.language ?? preferred;
 
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
 
   const setLanguage = useCallback((newLanguage: Language) => {
+    const current = sharedRelease(window.location.pathname);
+    if (current) {
+      window.history.replaceState(
+        null,
+        "",
+        releaseCard(current.release, newLanguage).path,
+      );
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
     localStorage.setItem(STORAGE_KEY, newLanguage);
     setLanguageState(newLanguage);
   }, []);
 
   const toggleLanguage = useCallback(() => {
-    setLanguageState((current) => {
-      const index = LANGUAGE_CYCLE.indexOf(current);
-      const next =
-        LANGUAGE_CYCLE[(index === -1 ? 0 : index + 1) % LANGUAGE_CYCLE.length];
-      localStorage.setItem(STORAGE_KEY, next);
-      return next;
-    });
-  }, []);
+    const index = languages.indexOf(language);
+    setLanguage(languages[(index + 1) % languages.length]);
+  }, [language, setLanguage]);
 
   const t = useCallback(
     (key: string, params?: TranslationParams) =>

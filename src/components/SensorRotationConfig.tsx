@@ -4,6 +4,7 @@
  * Displays and configures rotary encoder sensor bindings for the selected layer.
  * Shows multiple sensors horizontally with wrapping.
  */
+import { BindingPreviewTooltip } from "./BindingPreviewTooltip";
 import {
   useImperativeHandle,
   useState,
@@ -13,9 +14,8 @@ import {
   useRef,
 } from "react";
 import {
-  IconRotateClockwise,
-  IconRotateClockwise2,
   IconLoader2,
+  IconInfoCircle,
   IconInfoTriangle,
 } from "@tabler/icons-react";
 import { useRuntimeSensorRotate } from "../hooks/useRuntimeSensorRotate";
@@ -28,6 +28,15 @@ import { formatBehaviorBinding } from "../lib/behaviorMetadata";
 import type { KeyboardLayoutType } from "../lib/keyboardLayouts";
 import { useLanguage } from "../hooks/useLanguage";
 
+import {
+  ModulePreviewContext,
+  type ProcessorTarget,
+} from "../contexts/ModulePreviewContext";
+import type { UsePhysicalLayoutModulesReturn } from "../hooks/usePhysicalLayoutModules";
+import { RotationArrow } from "./RotationArrow";
+import { EditorTooltip } from "./EditorTooltip";
+import { UnsupportedFeatureCard } from "./macroCombo/RuntimeListCard";
+
 export interface EncoderEditor {
   busy: boolean;
   sensors: { index: number; name: string }[];
@@ -39,7 +48,26 @@ export interface EncoderEditor {
     binding: Binding,
   ) => Promise<boolean>;
 }
+export interface EncoderTarget {
+  sensorIndex: number;
+  direction: "clockwise" | "counterClockwise";
+  currentBinding: Binding | null;
+}
 interface SensorRotationConfigProps {
+  selector?: {
+    target: EncoderTarget | null;
+    onChange: (target: EncoderTarget | null) => void;
+  } & Pick<
+    React.ComponentProps<typeof KeycodeSelector>,
+    | "presentation"
+    | "floatingAnchorRef"
+    | "floatingPosition"
+    | "onFloatingPositionChange"
+    | "toolbar"
+  >;
+  children?: React.ReactNode;
+  physicalLayout?: UsePhysicalLayoutModulesReturn;
+  openProcessor?: (target: ProcessorTarget) => void;
   aiRef?: React.RefObject<EncoderEditor | null>;
   selectedLayerId: number;
   behaviors: Map<number, BehaviorDefinition>;
@@ -48,6 +76,10 @@ interface SensorRotationConfigProps {
 }
 
 export function SensorRotationConfig({
+  children,
+  selector,
+  physicalLayout,
+  openProcessor,
   aiRef,
   selectedLayerId,
   behaviors,
@@ -62,13 +94,9 @@ export function SensorRotationConfig({
     Map<number, LayerBindings[]>
   >(new Map());
 
-  // State for behavior selector dialog
-  const [showBehaviorSelector, setShowBehaviorSelector] = useState(false);
-  const [editingConfig, setEditingConfig] = useState<{
-    sensorIndex: number;
-    direction: "clockwise" | "counterClockwise";
-    currentBinding: Binding | null;
-  } | null>(null);
+  const [localTarget, setLocalTarget] = useState<EncoderTarget | null>(null);
+  const editingConfig = selector ? selector.target : localTarget;
+  const setEditingConfig = selector?.onChange ?? setLocalTarget;
 
   // Debounced tap time state per sensor
   const [pendingTapTimes, setPendingTapTimes] = useState<Map<number, number>>(
@@ -93,16 +121,20 @@ export function SensorRotationConfig({
       return;
     }
 
+    let cancelled = false;
     const loadAllBindings = async () => {
       const allBindings = new Map<number, LayerBindings[]>();
       for (const sensor of sensorRotate.sensors) {
         const bindings = await sensorRotate.getAllLayerBindings(sensor.index);
-        allBindings.set(sensor.index, bindings);
+        if (cancelled) return;
+        if (bindings) allBindings.set(sensor.index, bindings);
       }
       setSensorBindings(allBindings);
     };
-    console.log("Loading all sensor bindings");
-    loadAllBindings();
+    void loadAllBindings();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     sensorRotate.sensors,
@@ -122,7 +154,7 @@ export function SensorRotationConfig({
 
   useImperativeHandle(aiRef, () => ({
     busy:
-      showBehaviorSelector ||
+      editingConfig !== null ||
       pendingTapTimes.size > 0 ||
       sensorRotate.isLoading,
     sensors: sensorRotate.sensors,
@@ -165,9 +197,8 @@ export function SensorRotationConfig({
         direction,
         currentBinding,
       });
-      setShowBehaviorSelector(true);
     },
-    [getBindingsForLayer, selectedLayerId],
+    [getBindingsForLayer, selectedLayerId, setEditingConfig],
   );
 
   // Handle behavior selection from the dialog
@@ -175,6 +206,8 @@ export function SensorRotationConfig({
     async (binding: BehaviorBinding) => {
       if (!editingConfig) return;
 
+      // Close this target before the RPC so its response cannot close a newer editor.
+      setEditingConfig(null);
       const { sensorIndex, direction } = editingConfig;
       const layerBindings = getBindingsForLayer(sensorIndex, selectedLayerId);
 
@@ -212,27 +245,33 @@ export function SensorRotationConfig({
         setSensorBindings((prev) => {
           const newBindings = new Map(prev);
           const sensorBindingsList = newBindings.get(sensorIndex) ?? [];
+          const latest = sensorBindingsList.find(
+            (row) => row.layer === selectedLayerId,
+          );
           const updatedBindings = sensorBindingsList.filter(
             (b) => b.layer !== selectedLayerId,
           );
           updatedBindings.push({
             layer: selectedLayerId,
             cwBinding:
-              direction === "clockwise" ? newBinding : layerBindings?.cwBinding,
+              direction === "clockwise" ? newBinding : latest?.cwBinding,
             ccwBinding:
               direction === "counterClockwise"
                 ? newBinding
-                : layerBindings?.ccwBinding,
+                : latest?.ccwBinding,
           });
           newBindings.set(sensorIndex, updatedBindings);
           return newBindings;
         });
       }
-
-      setShowBehaviorSelector(false);
-      setEditingConfig(null);
     },
-    [editingConfig, getBindingsForLayer, selectedLayerId, sensorRotate],
+    [
+      editingConfig,
+      getBindingsForLayer,
+      selectedLayerId,
+      sensorRotate,
+      setEditingConfig,
+    ],
   );
 
   // Handle tap time change with debouncing
@@ -363,9 +402,46 @@ export function SensorRotationConfig({
     return `${sensorLabel} · ${sensorIdentifier} · ${selectedLayerLabel} · ${direction}`;
   }, [editingConfig, selectedLayerLabel, sensorRotate.sensors, t]);
 
+  function encoder(index: number) {
+    const sensor = sensorRotate.sensors.find((s) => s.index === index);
+    if (!sensorRotate.isAvailable || !sensor || !sensorBindings.has(index))
+      return;
+    const bindings = getBindingsForLayer(index, selectedLayerId);
+    return {
+      name: sensor.name || t("Sensor {{id}}", { id: index }),
+      label: [
+        sensor.name,
+        t("Sensor {{id}}", { id: index }),
+        selectedLayerLabel,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      cw: getBindingDisplayName(bindings?.cwBinding),
+      ccw: getBindingDisplayName(bindings?.ccwBinding),
+      edit: (direction: "clockwise" | "counterClockwise") =>
+        handleBindingClick(index, direction),
+    };
+  }
+
+  const preview = (
+    <ModulePreviewContext.Provider
+      value={{ encoder, openProcessor, loadingSensors: sensorRotate.isLoading }}
+    >
+      {children}
+    </ModulePreviewContext.Provider>
+  );
+  if (!sensorRotate.isAvailable)
+    return (
+      <>
+        {preview}
+        <UnsupportedFeatureCard title={t("Rotary Encoder Configuration")} />
+      </>
+    );
+
   return (
     <>
-      <div className="glass-card p-4 sm:p-6">
+      {preview}
+      <div className="glass-card mt-6 p-4 sm:p-6">
         <h3 className="text-sm font-medium text-[var(--color-text)] mb-2">
           {t("Rotary Encoder Configuration")}
         </h3>
@@ -416,6 +492,28 @@ export function SensorRotationConfig({
                       {selectedLayerLabel}
                     </p>
                   </div>
+                  {physicalLayout &&
+                    !physicalLayout.isLoading &&
+                    !physicalLayout.modules.some(
+                      (m) => m.enabled && m.sensorIndex === sensor.index,
+                    ) && (
+                      <EditorTooltip
+                        tapToOpen
+                        content={
+                          !physicalLayout.isAvailable
+                            ? t("Physical layout module unavailable.")
+                            : t("No matching encoder in the physical layout.")
+                        }
+                      >
+                        <button
+                          type="button"
+                          className="text-[var(--color-text-muted)] cursor-help"
+                          aria-label={t("Physical layout")}
+                        >
+                          <IconInfoCircle size={16} />
+                        </button>
+                      </EditorTooltip>
+                    )}
                 </div>
 
                 {/* Rotation Bindings */}
@@ -424,45 +522,48 @@ export function SensorRotationConfig({
                     {/* Counter-clockwise */}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <IconRotateClockwise2
-                          size={16}
-                          className="text-[var(--color-cyber)]"
-                          style={{ transform: "scaleX(-1)" }}
-                        />
+                        <RotationArrow clockwise={false} />
                         <span className="text-xs text-[var(--color-text-muted)]">
                           {t("Counter-clockwise")}
                         </span>
                       </div>
-                      <button
-                        className="encoder-binding-trigger w-full min-h-9 px-3 py-2 rounded-md bg-[var(--color-border)] hover:bg-[var(--color-border-hover)] text-left text-sm break-words text-[var(--color-text-secondary)] transition-colors"
-                        aria-label={`${sensorContext} · ${t("Counter-clockwise")}: ${getBindingDisplayName(ccwBinding)}`}
-                        onClick={() =>
-                          handleBindingClick(sensor.index, "counterClockwise")
-                        }
+                      <BindingPreviewTooltip
+                        context={`${sensorLabel} · ${t("Counter-clockwise")}`}
+                        value={getBindingDisplayName(ccwBinding)}
                       >
-                        {getBindingDisplayName(ccwBinding)}
-                      </button>
+                        <button
+                          className="encoder-binding-trigger w-full min-h-9 px-3 py-2 rounded-md bg-[var(--color-border)] hover:bg-[var(--color-border-hover)] text-left text-sm break-words text-[var(--color-text-secondary)] transition-colors"
+                          aria-label={`${sensorContext} · ${t("Counter-clockwise")}: ${getBindingDisplayName(ccwBinding)}`}
+                          onClick={() =>
+                            handleBindingClick(sensor.index, "counterClockwise")
+                          }
+                        >
+                          {getBindingDisplayName(ccwBinding)}
+                        </button>
+                      </BindingPreviewTooltip>
                     </div>
                     {/* Clockwise */}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <IconRotateClockwise
-                          size={16}
-                          className="text-[var(--color-neon)]"
-                        />
+                        <RotationArrow clockwise />
                         <span className="text-xs text-[var(--color-text-muted)]">
                           {t("Clockwise")}
                         </span>
                       </div>
-                      <button
-                        className="encoder-binding-trigger w-full min-h-9 px-3 py-2 rounded-md bg-[var(--color-border)] hover:bg-[var(--color-border-hover)] text-left text-sm break-words text-[var(--color-text-secondary)] transition-colors"
-                        aria-label={`${sensorContext} · ${t("Clockwise")}: ${getBindingDisplayName(cwBinding)}`}
-                        onClick={() =>
-                          handleBindingClick(sensor.index, "clockwise")
-                        }
+                      <BindingPreviewTooltip
+                        context={`${sensorLabel} · ${t("Clockwise")}`}
+                        value={getBindingDisplayName(cwBinding)}
                       >
-                        {getBindingDisplayName(cwBinding)}
-                      </button>
+                        <button
+                          className="encoder-binding-trigger w-full min-h-9 px-3 py-2 rounded-md bg-[var(--color-border)] hover:bg-[var(--color-border-hover)] text-left text-sm break-words text-[var(--color-text-secondary)] transition-colors"
+                          aria-label={`${sensorContext} · ${t("Clockwise")}: ${getBindingDisplayName(cwBinding)}`}
+                          onClick={() =>
+                            handleBindingClick(sensor.index, "clockwise")
+                          }
+                        >
+                          {getBindingDisplayName(cwBinding)}
+                        </button>
+                      </BindingPreviewTooltip>
                     </div>
                   </div>
 
@@ -555,12 +656,20 @@ export function SensorRotationConfig({
 
       {/* Behavior Selector Dialog */}
       <KeycodeSelector
-        open={showBehaviorSelector}
+        open={editingConfig !== null}
+        selectionKey={
+          editingConfig
+            ? `${selectedLayerId}:${editingConfig.sensorIndex}:${editingConfig.direction}`
+            : undefined
+        }
+        presentation={selector?.presentation}
+        modalLayer="nested"
+        toolbar={selector?.toolbar}
+        floatingAnchorRef={selector?.floatingAnchorRef}
+        floatingPosition={selector?.floatingPosition}
+        onFloatingPositionChange={selector?.onFloatingPositionChange}
         targetLabel={selectorTargetLabel}
-        onClose={() => {
-          setShowBehaviorSelector(false);
-          setEditingConfig(null);
-        }}
+        onClose={() => setEditingConfig(null)}
         onSelect={handleBehaviorSelect}
         currentBinding={currentBindingForSelector}
         behaviors={behaviors}

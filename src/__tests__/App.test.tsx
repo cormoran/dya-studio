@@ -8,6 +8,7 @@
  * "login silently does nothing". These tests pin that down.
  */
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { getLatestRelease } from "../i18n/releaseNotes";
 import App from "../App";
 import { DEVELOPER_GUIDE_PATH } from "../content/developerGuide";
 import { OAUTH_CALLBACK_PATH } from "../lib/abyss/abyssOAuth";
@@ -59,6 +60,20 @@ describe("App routing", () => {
     expect(window.location.pathname).toBe(OAUTH_CALLBACK_PATH);
     expect(window.location.search).toBe("?code=test-code&state=test-state");
     expect(replaceStateSpy).not.toHaveBeenCalledWith(null, "", "/");
+  });
+
+  it("keeps versioned links outside the connection gate", async () => {
+    const path = `/release-notes/${getLatestRelease()!.version}/zh/`;
+    goTo(path);
+    render(<App />);
+    expect(await screen.findByTestId("release-notes")).toBeInTheDocument();
+    expect(window.location.pathname).toBe(path);
+    expect(document.documentElement.lang).toBe("zh");
+    expect(
+      document
+        .querySelector('meta[property="og:image"]')
+        ?.getAttribute("content"),
+    ).toContain(path + "card.jpg");
   });
 
   it("still renders the standalone release notes route", async () => {

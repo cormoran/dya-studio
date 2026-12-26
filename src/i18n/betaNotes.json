@@ -1,0 +1,15 @@
+{
+  "baseVersion": "2026.12.25.0",
+  "changes": [
+    {
+      "en": "Use AI chat to adjust keyboard settings. You can also dictate requests in supported browsers.",
+      "ja": "AI チャットでキーボードの設定を変更できます。対応ブラウザでは音声でも入力できます。",
+      "zh": "可以通过 AI 聊天调整键盘设置。支持的浏览器还可以使用语音输入。"
+    },
+    {
+      "en": "Share release notes on X with a card in the language you choose.",
+      "ja": "選択中の言語のカードを添えて、リリースノートを X で共有できます。",
+      "zh": "可以在 X 上分享发布说明，卡片会使用当前选择的语言。"
+    }
+  ]
+}
