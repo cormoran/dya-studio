@@ -213,7 +213,7 @@ test("deployment tracks the PR SHA rather than the workflow main SHA", async () 
     BUILD_SHA: "abc",
   });
   assert.equal(calls[0].ref, "abc");
-  assert.equal(calls[0].environment, "preview-pr-233");
+  assert.equal(calls[0].environment, "pr-preview");
   assert.equal(calls[0].auto_merge, false);
   assert.deepEqual(calls[0].required_contexts, []);
   assert.equal(calls[0].transient_environment, true);
@@ -226,7 +226,10 @@ test("deployment tracks the PR SHA rather than the workflow main SHA", async () 
     PR_NUMBER: "234",
     BUILD_SHA: "def",
   });
-  assert.notEqual(other.calls[0].environment, calls[0].environment);
+  assert.equal(other.calls[0].environment, calls[0].environment);
+  assert.equal(other.calls[0].ref, "def");
+  assert.equal(calls[0].description, "Cloudflare preview for PR #233");
+  assert.equal(other.calls[0].description, "Cloudflare preview for PR #234");
 });
 
 test("successful upload records its URL without hiding other previews", async () => {
