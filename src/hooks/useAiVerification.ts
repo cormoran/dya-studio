@@ -28,24 +28,32 @@ function api() {
   return loading;
 }
 
-export function useAiVerification(open: boolean) {
+export function useAiVerification(needed: boolean) {
   const container = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"pending" | "ready" | "failed">("pending");
   const [attempt, setAttempt] = useState(0);
-  // A session may expire while the chat is hidden. Check the cookie again
-  // before enabling input, even when the previous check succeeded.
-  if (!open && state !== "pending") setState("pending");
+  // Check the cookie only while a submitted message is waiting.
+  if (!needed && state === "failed") setState("pending");
+  const ready = state === "ready";
+  const [ttlSeconds, setTtlSeconds] = useState(0);
+  useEffect(() => {
+    if (!ready) return;
+    // Expiry only invalidates readiness. No network traffic until another send.
+    const timer = window.setTimeout(
+      () => setState("pending"),
+      (ttlSeconds - 25) * 1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [ready, ttlSeconds]);
   function retry() {
     setState("pending");
     setAttempt((n) => n + 1);
   }
   useEffect(() => {
-    if (!open || !AI_SITE_KEY) return;
+    if (!needed || ready || !AI_SITE_KEY) return;
     const controller = new AbortController();
     const { signal } = controller;
-    let widget: Turnstile | undefined,
-      id: string | undefined,
-      renew: number | undefined;
+    let widget: Turnstile | undefined, id: string | undefined;
     function failed() {
       if (!signal.aborted) setState("failed");
     }
@@ -114,8 +122,8 @@ export function useAiVerification(open: boolean) {
         if (!Number.isInteger(ttl) || ttl <= 30 || ttl > 1800) throw Error();
         if (id) widget?.remove(id);
         id = undefined;
+        setTtlSeconds(ttl);
         setState("ready");
-        renew = window.setTimeout(retry, (ttl - 25) * 1000);
       } catch {
         failed();
       }
@@ -123,14 +131,14 @@ export function useAiVerification(open: boolean) {
     void verify();
     return () => {
       controller.abort();
-      window.clearTimeout(renew);
       if (id) widget?.remove(id);
     };
-  }, [open, attempt]);
+  }, [needed, attempt, ready]);
   return {
     container,
     retry,
     failed: state === "failed",
-    ready: !AI_SITE_KEY || state === "ready",
+    ready: !AI_SITE_KEY || (needed && ready),
+    checking: !!AI_SITE_KEY && needed && !ready,
   };
 }

@@ -199,6 +199,7 @@ export async function generatePlan(
   ) => Promise<
     Completion | { error: "tokens" } | { error: "quota"; retry: number }
   >,
+  observe?: (completion: Completion, invalid: boolean) => void,
 ) {
   const { messages, activeTab } = conversation;
   async function attempt(input: ChatMessage[]) {
@@ -207,8 +208,10 @@ export async function generatePlan(
     metrics.usage = accumulateUsage(metrics.usage, output.usage);
     try {
       const plan = parseResponse(JSON.parse(output.content), activeTab);
+      observe?.(output, false);
       return { plan: { ...plan, ...metrics } };
     } catch (error) {
+      observe?.(output, true);
       return {
         error: "schema" as const,
         problem:

@@ -35,7 +35,8 @@ import {
   type Write,
 } from "../lib/aiKeyboard";
 import { aiErrorMessage, settingsAiErrors } from "../lib/settingsAiErrors";
-import { BUILD_LABEL, SETTINGS_AI_CODEX } from "../lib/viteEnv";
+import { reportKey, reportingHeaders, shareErrors } from "../lib/aiReporting";
+import { AI_SITE_KEY, BUILD_LABEL, SETTINGS_AI_CODEX } from "../lib/viteEnv";
 import {
   useContext,
   useEffect,
@@ -91,6 +92,7 @@ class ChatError extends Error {}
 async function requestPlan(
   conversation: AiConversation,
   session: string,
+  reporting: Record<string, string>,
   signal: AbortSignal,
   t: ReturnType<typeof useLanguage>["t"],
   retry: () => void,
@@ -111,6 +113,7 @@ async function requestPlan(
     headers: {
       "Content-Type": "application/json",
       "x-session-affinity": session,
+      ...reporting,
     },
     signal,
     body: JSON.stringify(conversation.messages),
@@ -130,6 +133,7 @@ async function requestPlan(
       return requestPlan(
         conversation,
         session,
+        reporting,
         signal,
         t,
         retry,
@@ -254,8 +258,10 @@ export function SettingsAi({
     }
   }
 
-  const verification = useAiVerification(open);
+  const [details, setDetails] = useState(shareErrors);
+  const [storageError, setStorageError] = useState(false);
   const [pending, setPending] = useState<string[]>([]);
+  const verification = useAiVerification(open && pending.length > 0);
   const [chat, setChat] = useState(() => restoreChat(storageKey) ?? newChat());
   const { conversation, session, history, usage } = chat;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -294,11 +300,15 @@ export function SettingsAi({
   } = useCustomSettings({ autoLoad: false, broadcastMemoryWrites: true });
   useEffect(() => () => task.current?.abort(), [connection]);
   const voice = useVoiceInput(
-    open && !!connection && verification.ready,
+    open && !!connection && !verification.checking,
     connection,
   );
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (log.current)
+      log.current.scrollTop =
+        history.length || pending.length || voice.listening || voice.transcript
+          ? log.current.scrollHeight
+          : 0;
   }, [history, pending, open, voice.transcript, voice.listening]);
 
   function clearChat() {
@@ -397,6 +407,9 @@ export function SettingsAi({
           (await requestPlan(
             conversation,
             session,
+            AI_SITE_KEY
+              ? reportingHeaders(app?.state.deviceInfo?.name, details)
+              : {},
             signal,
             t,
             verification.retry,
@@ -847,21 +860,80 @@ export function SettingsAi({
             className="flex-1 overflow-y-auto p-4 space-y-3 break-words whitespace-pre-wrap"
           >
             {!history.length && !pending.length && (
-              <div className="space-y-1">
+              <div className="flex min-h-full flex-col gap-4">
                 <p>
                   {t(
                     "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”",
                   )}
                 </p>
-                <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-                  {SETTINGS_AI_CODEX
-                    ? t(
-                        "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.",
-                      )
-                    : t(
-                        "Your input and keyboard settings are sent to a server for processing. Neither is used to train AI models.",
+                <div className="mt-auto space-y-1 text-xs leading-relaxed">
+                  <h3 className="font-semibold">{t("Information sent")}</h3>
+                  <ul className="list-disc space-y-1 pl-4 text-[var(--color-text-muted)]">
+                    <li>
+                      {SETTINGS_AI_CODEX
+                        ? t(
+                            "Your input and keyboard settings are sent to a server for processing. Training use depends on your Codex account settings.",
+                          )
+                        : t(
+                            "Your input and keyboard settings are sent to a server. AI providers do not use inputs or outputs for training.",
+                          )}
+                    </li>
+                    {AI_SITE_KEY && (
+                      <li>
+                        {t(
+                          "Anonymous statistics such as usage and error counts help improve DYA Studio.",
+                        )}
+                      </li>
+                    )}
+                  </ul>
+                  {AI_SITE_KEY && (
+                    <div className="space-y-1 pt-2">
+                      <label className="flex cursor-pointer items-start gap-2">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          aria-describedby="ai-error-sharing-description"
+                          className="peer sr-only"
+                          checked={details}
+                          onChange={(e) => {
+                            const next = e.currentTarget.checked;
+                            try {
+                              localStorage.setItem(
+                                reportKey,
+                                next ? "ON" : "OFF",
+                              );
+                              setDetails(next);
+                              setStorageError(false);
+                            } catch {
+                              setDetails(false);
+                              setStorageError(true);
+                            }
+                          }}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 h-4 w-8 shrink-0 rounded-full bg-[var(--color-text-muted)] p-0.5 after:block after:size-3 after:rounded-full after:bg-white peer-checked:bg-[var(--color-electric)] peer-checked:after:translate-x-4 peer-focus-visible:outline-2"
+                        />
+                        {t("Share error details")}
+                      </label>
+                      <p
+                        id="ai-error-sharing-description"
+                        className="text-[var(--color-text-muted)]"
+                      >
+                        {t(
+                          "When enabled, if the AI fails to respond correctly, your last request and the AI response are used to improve DYA Studio.",
+                        )}
+                      </p>
+                      {storageError && (
+                        <p role="alert">
+                          {t(
+                            "Sharing is off for now. Could not save this preference.",
+                          )}
+                        </p>
                       )}
-                </p>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
             {history.map((entry, i) => {
@@ -948,7 +1020,7 @@ export function SettingsAi({
             ref={verification.container}
             className="shrink-0 self-center w-full max-w-[300px]"
           />
-          {!verification.ready && (
+          {verification.checking && (
             <div className="text-center text-xs p-2" role="status">
               {verification.failed ? (
                 <button
@@ -981,7 +1053,7 @@ export function SettingsAi({
                 ref={inputRef}
                 className="min-w-0 flex-1 border rounded-lg border-[var(--color-border)] p-2"
                 aria-label={t("AI settings")}
-                disabled={!connection || !verification.ready}
+                disabled={!connection || verification.checking}
                 placeholder={t("What would you like to change?")}
                 maxLength={1000}
                 value={input}
@@ -1001,7 +1073,7 @@ export function SettingsAi({
                   title={
                     voice.listening ? t("Stop voice input") : t("Voice input")
                   }
-                  disabled={!connection || !verification.ready}
+                  disabled={!connection || verification.checking}
                   onClick={() =>
                     voice.listening ? voice.cancel() : voice.start(enqueue)
                   }
@@ -1015,7 +1087,7 @@ export function SettingsAi({
               )}
               <button
                 className="p-2 text-[var(--color-electric)] disabled:opacity-40"
-                disabled={!input.trim() || !connection || !verification.ready}
+                disabled={!input.trim() || !connection || verification.checking}
                 aria-label={t("Send")}
               >
                 <IconSend size={20} />

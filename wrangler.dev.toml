@@ -1,6 +1,6 @@
 # Main branch only. Approved previews use a service binding to this Worker.
 name = "dya-studio-dev"
-main = "scripts/settingsAiWorker.ts"
+main = "scripts/settingsAiDev.ts"
 compatibility_date = "2026-06-01"
 workers_dev = true
 preview_urls = true
@@ -27,6 +27,14 @@ class_name = "AiClient"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["AiClient"]
+
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "AiStats"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AiStats"]
 
 [secrets]
 required = ["TURNSTILE_SECRET"]
