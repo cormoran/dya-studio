@@ -46,7 +46,7 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
     suggestFirmwareRepository(deviceName),
   );
   const [selected, setSelected] = useState(() =>
-    firmwareFeatures.map(({ id }) => id),
+    firmwareFeatures.filter(({ id }) => id !== "devtool").map(({ id }) => id),
   );
   const [copyResult, setCopyResult] = useState<{
     prompt: string;
@@ -71,7 +71,7 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
           <Dialog.Title className="text-lg font-semibold">
-            {t("Create AI firmware prompt")}
+            {t("AI prompt to build DYA Studio-compatible ZMK firmware")}
           </Dialog.Title>
           <Dialog.Description className="text-sm text-[var(--color-text-muted)]">
             {t(

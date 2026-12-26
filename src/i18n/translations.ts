@@ -108,7 +108,8 @@ const ja: Record<string, string> = {
   "Could not process the AI response": "AI の応答を処理できませんでした",
   "No compatible public settings": "対応する公開設定がありません",
   "Build compatible firmware": "対応ファームウェアを作る",
-  "Create AI firmware prompt": "AI 用ファームウェア作成プロンプト",
+  "AI prompt to build DYA Studio-compatible ZMK firmware":
+    "DYA Studio 対応 ZMK ファームウェア作成 AI プロンプト",
   "Paste this prompt into Codex Work, Claude Cowork, or Muse to build UF2 firmware for your keyboard.":
     "Codex Work、Claude Cowork、Muse にこのプロンプトを貼り付けると、キーボードに書き込む UF2 ファイルの作成を依頼できます。",
   "Flash AI-generated firmware at your own risk.":
@@ -2082,7 +2083,8 @@ const zh: Record<string, string> = {
   "Could not process the AI response": "无法处理 AI 响应",
   "No compatible public settings": "没有兼容的公开设置",
   "Build compatible firmware": "构建兼容固件",
-  "Create AI firmware prompt": "生成 AI 固件构建提示词",
+  "AI prompt to build DYA Studio-compatible ZMK firmware":
+    "构建兼容 DYA Studio 的 ZMK 固件的 AI 提示词",
   "Paste this prompt into Codex Work, Claude Cowork, or Muse to build UF2 firmware for your keyboard.":
     "将此提示词粘贴到 Codex Work、Claude Cowork 或 Muse，为键盘构建可刷写的 UF2 固件。",
   "Flash AI-generated firmware at your own risk.":

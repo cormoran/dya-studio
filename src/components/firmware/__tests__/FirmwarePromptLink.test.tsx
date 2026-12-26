@@ -45,9 +45,13 @@ it("copies the prompt with the edited repository and selected features, then res
   await user.clear(repository);
   await user.paste("https://github.com/example/my-config.git");
   await user.click(dialog.getByText(/^Features \(/));
-  for (const feature of dialog.getAllByRole("checkbox")) {
-    expect(feature).toBeChecked();
-  }
+  const stackUsage = dialog.getByRole("checkbox", { name: "Stack Usage" });
+  expect(dialog.getAllByRole("checkbox", { checked: false })).toEqual([
+    stackUsage,
+  ]);
+  expect(preview.value).not.toContain("zmk-module-devtool");
+  await user.click(stackUsage);
+  expect(preview.value).toContain("zmk-module-devtool");
   await user.click(dialog.getByRole("checkbox", { name: "Combos" }));
   expect(preview.value).toContain(
     "Input repository: https://github.com/example/my-config",
@@ -55,6 +59,8 @@ it("copies the prompt with the edited repository and selected features, then res
   expect(preview.value).not.toContain("zmk-feature-runtime-combo");
   expect(preview.value).toContain("west zmk-renode-test");
   expect(preview.value).toContain("UF2");
+  expect(preview.value.split("\n")[0]).toContain("Level 2");
+  expect(preview.value).not.toMatch(/Codex Work|Claude Cowork|Muse/);
 
   await user.click(dialog.getByRole("button", { name: "Copy prompt" }));
   expect(await navigator.clipboard.readText()).toBe(preview.value);
@@ -66,9 +72,10 @@ it("copies the prompt with the edited repository and selected features, then res
   expect(screen.getByLabelText("Current zmk-config repository")).toHaveValue(
     "https://github.com/cormoran/zmk-keyboard-dya-dash",
   );
-  expect(
-    screen.getByLabelText<HTMLTextAreaElement>("Firmware prompt").value,
-  ).toContain("zmk-feature-runtime-combo");
+  const reopenedPrompt =
+    screen.getByLabelText<HTMLTextAreaElement>("Firmware prompt").value;
+  expect(reopenedPrompt).toContain("zmk-feature-runtime-combo");
+  expect(reopenedPrompt).not.toContain("zmk-module-devtool");
 });
 
 it("keeps Demo unfilled and disables copy for an invalid URL or an empty selection", async () => {
@@ -88,7 +95,7 @@ it("keeps Demo unfilled and disables copy for an invalid URL or an empty selecti
   await user.paste("https://github.com/example/config");
   expect(copy).toBeEnabled();
   await user.click(screen.getByText(/^Features \(/));
-  for (const feature of screen.getAllByRole("checkbox")) {
+  for (const feature of screen.getAllByRole("checkbox", { checked: true })) {
     await user.click(feature);
   }
   expect(copy).toBeDisabled();
@@ -107,6 +114,8 @@ it.each([
       ["encoder"],
       language,
     );
+    expect(prompt.split("\n")[0]).toContain("/developer-guide/level-2");
+    expect(prompt).not.toMatch(/Codex Work|Claude Cowork|Muse/);
     expect(prompt).toContain(repository);
     expect(prompt).toContain(heading);
     expect(prompt).toContain(feature);
