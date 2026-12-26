@@ -185,3 +185,9 @@ To check AKKB46, connect a device with its installed firmware to Studio over its
 Eyelash Sofle, Eyelash Corne and Velvet46 check the Studio USB connection and keymap display in Renode. Corne Wireless checks the 36-position layout after connecting. Lily58 checks a Q binding through save and reload. Halcyon Kyria and moNa2 v2 check the device name, unlock prompt and cancellation. The moNa2 central uses a simulated PMW3610 with its own CS and IRQ wiring. Split radio, pointer motion and physical switches require separate verification.
 
 Each artifact contains the ELF, device name, author SHA, requested west revisions and resolved commits. The workflow reuses a build for the same model, catalog, scripts and container digest after checking moving refs against the frozen commits. A missing or unverifiable dependency triggers a fresh build.
+
+#### CI isolation
+
+Author firmware jobs use disposable GitHub-hosted runners with `contents: read`. The workflow passes no repository or deployment secrets and disables persisted checkout credentials. GitHub’s artifact and cache actions run outside the author-code containers.
+
+The dependency container fetches public Git repositories over HTTPS. The compilation and Renode containers have no external network. Playwright, the serial bridge and Renode communicate over loopback inside the test container. All three containers run as a non-root UID with a read-only root filesystem, dropped capabilities and explicit mounts. They receive no runner command files, checkout credentials, Docker socket or hardware devices. The runner only exports the expected firmware files and regular failure videos from the staging mounts. This isolates the author inputs from CI credentials within the limits of container isolation on an ephemeral runner.

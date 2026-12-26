@@ -28,8 +28,15 @@ def current(url, revision, commit):
 
 
 def reusable(directory):
-    for name in ("zmk.elf", "device-name", "author-revision"):
-        if not (directory / name).stat().st_size:
+    expected = {
+        "zmk.elf", "device-name", "author-revision",
+        "west-resolved.yml", "west-frozen.yml",
+    }
+    if {file.name for file in directory.iterdir()} != expected:
+        return False
+    for name in expected:
+        file = directory / name
+        if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= 67108864:
             return False
 
     def projects(filename):

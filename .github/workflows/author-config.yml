@@ -89,7 +89,6 @@ jobs:
         model: ${{ fromJSON(needs.select.outputs.matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    container: ${{ needs.select.outputs.image }}
     steps:
       - uses: actions/checkout@v4.4.0
         with:
@@ -100,7 +99,7 @@ jobs:
         env:
           IMAGE: ${{ needs.select.outputs.image }}
           MODEL: ${{ matrix.model }}
-          SCRIPTS: ${{ hashFiles('scripts/author-config/profiles.json', 'scripts/author-config/build.sh', 'scripts/author-config/check-cache.py') }}
+          SCRIPTS: ${{ hashFiles('scripts/author-config/profiles.json', 'scripts/author-config/build*.sh', 'scripts/author-config/sandbox.sh', 'scripts/author-config/check-cache.py') }}
         run: |
           test -n "$SCRIPTS"
           echo "key=author-v1-$MODEL-${IMAGE##*@}-$SCRIPTS-" >> "$GITHUB_OUTPUT"
@@ -113,8 +112,11 @@ jobs:
       - name: Check cached author firmware dependencies
         id: check
         if: steps.candidate.outputs.cache-matched-key != ''
+        env:
+          IMAGE: ${{ needs.select.outputs.image }}
+          MODEL: ${{ matrix.model }}
         run: |
-          if python3 scripts/author-config/check-cache.py author-firmware; then
+          if bash scripts/author-config/build-isolated.sh "$IMAGE" "$MODEL" check-cache; then
             echo "reuse=true" >> "$GITHUB_OUTPUT"
           else
             echo "Rebuilding with west to resolve dependencies"
@@ -124,7 +126,8 @@ jobs:
         shell: bash
         env:
           MODEL: ${{ matrix.model }}
-        run: bash scripts/author-config/build.sh "$MODEL" author-firmware
+          IMAGE: ${{ needs.select.outputs.image }}
+        run: bash scripts/author-config/build-isolated.sh "$IMAGE" "$MODEL" build
       - uses: actions/cache/save@v6.1.0
         if: steps.check.outputs.reuse != 'true'
         with:
@@ -168,40 +171,21 @@ jobs:
           path: harness
           persist-credentials: false
       - run: bash harness/scripts/lib/renode/install_renode.sh
+        env:
+          RENODE_ROOT: ${{ runner.temp }}/author-renode
       - uses: actions/download-artifact@v4.3.0
         with:
           name: author-firmware-${{ matrix.model }}
           path: fw
       - working-directory: e2e/renode
-        run: bash npm-ci.sh && npx playwright install --with-deps chromium
+        run: bash npm-ci.sh
       - name: Run author firmware in Renode
-        working-directory: e2e/renode
         env:
           MODEL: ${{ matrix.model }}
-          ZMK_WC_RENODE_LIB: ${{ github.workspace }}/harness/scripts/lib/renode
-          COMPATIBILITY_VIDEO: "1"
-        run: |
-          DEVICE_NAME=$(cat "$GITHUB_WORKSPACE/fw/device-name")
-          export DEVICE_NAME
-          case "$MODEL" in
-            corne) spec=tests/compatibility/corne-layout.spec.ts ;;
-            lily58) spec=tests/compatibility/layout.spec.ts ;;
-            mona2|kyria) spec=tests/compatibility/locked.spec.ts ;;
-            eyelash-corne|eyelash-sofle|velvet46) spec=tests/compatibility/layout-smoke.spec.ts ;;
-            *) echo "Unknown Renode profile: $MODEL" >&2; exit 2 ;;
-          esac
-          if [ "$MODEL" != lily58 ]; then
-            cp "$GITHUB_WORKSPACE/scripts/author-config/${spec##*/}" "$spec"
-          fi
-          if [ "$MODEL" = mona2 ]; then
-            python3 ../../scripts/author-config/mona2-platform.py
-            RENODE_PLATFORM=dya2 RENODE_READY_TIMEOUT=360 bash run-local.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
-          else
-            bash ../../scripts/hardware/run-nice-nano.sh "$GITHUB_WORKSPACE/fw/zmk.elf" "$spec"
-          fi
+        run: bash scripts/author-config/test-isolated.sh "$MODEL" "$RUNNER_TEMP/author-renode/1.16.1"
       - uses: actions/upload-artifact@v4.6.2
         if: failure()
         with:
           name: author-firmware-failure-${{ matrix.model }}-${{ github.run_attempt }}
-          path: e2e/renode/test-results/**/*.webm
+          path: author-test-videos/*.webm
           retention-days: 7
