@@ -24,10 +24,10 @@ jobs:
       pull-requests: read
     environment: cloudflare-release
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - name: Verify owner-approved live version and merged release PR

@@ -42,13 +42,13 @@ jobs:
       cancel-in-progress: false
     steps:
       # Only the trusted base, never PR code or dependencies.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           # Resolve the trusted main revision from this event, even on a delayed run.
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - name: Validate reviewed revision and submit signed request
@@ -58,7 +58,7 @@ jobs:
           HOOK_SECRET: ${{ secrets.HARDWARE_WEBHOOK_SECRET }}
         run: node scripts/hardware/request.mjs
       - name: Publish delivery receipt
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: hardware-receipt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/hardware-receipt.json

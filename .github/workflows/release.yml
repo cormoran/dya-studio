@@ -24,13 +24,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           ref: ${{ github.sha }}
           # Full history + tags so scripts/release.ts can resolve the next
           # increment and a rerun can recover the release commit.
           fetch-depth: 0
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - name: Install dependencies
@@ -103,7 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      - uses: actions/create-github-app-token@v3.5.0
         id: app
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
@@ -172,12 +172,12 @@ jobs:
       statuses: read
     steps:
       - name: Check out the trusted release workflow revision
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - name: Verify release source against the original dispatch
@@ -202,7 +202,7 @@ jobs:
     environment:
       name: cloudflare-release
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
@@ -217,7 +217,7 @@ jobs:
           for revision in HEAD^ HEAD; do
             test "$(git ls-tree "$revision" -- "$notes" | cut -d' ' -f1)" = 100644
           done
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - name: Install dependencies

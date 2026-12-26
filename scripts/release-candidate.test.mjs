@@ -164,8 +164,7 @@ test("release CI checks out the head for Web, Demo, Renode and overlays", () => 
   );
   for (const [workflow, count] of [
     ["test", 1],
-
-    ["renode-webserial-e2e", 2],
+    ["renode-webserial-e2e", 3],
   ]) {
     const yaml = readFileSync(`.github/workflows/${workflow}.yml`, "utf8");
     const refs = yaml

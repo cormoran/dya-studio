@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -26,9 +26,10 @@ jobs:
         run: |
           test "$(git rev-parse HEAD^2)" = "$RELEASE_SHA"
           git switch --detach HEAD^2
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
+          cache: npm
       - run: node --test scripts/hardware/*.test.mjs dashboard/*.test.mjs dashboard-worker/*.test.mjs
       - run: npm ci && npm run build
         env:
@@ -43,7 +44,7 @@ jobs:
       - working-directory: e2e/renode
         run: npx playwright test --config playwright.demo.config.ts
       # Summary and readable steps only.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: demo-timeline-${{ github.run_attempt }}
