@@ -35,6 +35,8 @@ UI の数値範囲は scaling 0.01–10、rotation -180–180°、temporary laye
 
 ## 現行の機能仕様
 
+入力プロセッサー、慣性、PMW3610 用の Custom Settings の未対応案内から [AI 用ファームウェア作成プロンプト](../modules/firmware-prompt.md) を開ける（FWPR-001）。
+
 ページタイトル直下の説明文と主操作の狭幅配置は[共通画面 SHELL-022](../modules/app-shell.md)に従う。幅640px未満では説明文を非表示にし、操作はタイトル行から配置して必要な分だけ折り返す。
 
 ページ見出し左の装飾アイコンは[共通画面 SHELL-021](../modules/app-shell.md)に従い、幅640px未満では枠ごと非表示、640px以上では表示する。

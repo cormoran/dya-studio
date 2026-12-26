@@ -1,3 +1,4 @@
+import { FirmwarePromptLink } from "../firmware/FirmwarePromptLink";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   IconAlertTriangleFilled,
@@ -126,7 +127,7 @@ export function NotAvailableNotice({
           className="text-[var(--color-text-muted)]"
         />
       </div>
-      <p className="text-sm text-[var(--color-text-muted)]">
+      <p className="min-w-0 flex-1 text-sm text-[var(--color-text-muted)]">
         <span>{t("Not available on this keyboard.")}</span>
         <br />
         {t("Make sure your firmware has the {{module}} enabled.", {
@@ -140,6 +141,7 @@ export function NotAvailableNotice({
         >
           {module}
         </a>
+        <FirmwarePromptLink />
       </p>
     </div>
   );

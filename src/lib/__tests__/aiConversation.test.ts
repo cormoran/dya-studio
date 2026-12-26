@@ -41,12 +41,35 @@ test("deletes from the end and includes added fields", () => {
   ]);
 });
 test("navigation is separate from writes and scoped to app tabs", () => {
-  checkScope("home", [], [], "settings");
+  checkScope("subsystems", [], [], "settings");
   checkScope("trackball", [["inertia"]], []);
-  expect(() => checkScope("home", [], [], "/external")).toThrow();
+  expect(() => checkScope("subsystems", [], [], "/external")).toThrow();
   expect(() => checkScope("settings", [], [1], "keymap")).toThrow();
-  expect(() => checkScope("home", [["swap"]], [])).toThrow();
+  expect(() => checkScope("subsystems", [["swap"]], [])).toThrow();
   expect(() => checkScope("keymap", [["inertia"]], [])).toThrow();
+});
+
+test("restores a legacy checkpoint with a Home turn and keeps other tab baselines", () => {
+  const chat = new AiConversation();
+  chat.user("subsystems", {}, "question");
+  chat.assistant({ message: "answer" });
+  const checkpoint = chat.checkpoint();
+  checkpoint.messages.splice(
+    0,
+    0,
+    {
+      role: "user",
+      content: JSON.stringify({ tab: "home", full: {}, request: "open" }),
+    },
+    { role: "assistant", content: JSON.stringify({ message: "ok" }) },
+  );
+  const restored = AiConversation.resume({
+    ...checkpoint,
+    snapshots: { ...checkpoint.snapshots, home: {} },
+  });
+  expect(restored.messages).toEqual(checkpoint.messages);
+  restored.user("subsystems", {}, "again");
+  expect(JSON.parse(restored.messages.at(-1)!.content).patch).toEqual([]);
 });
 
 test("compaction preserves only recent completed actions and resets every tab", () => {
@@ -56,7 +79,7 @@ test("compaction preserves only recent completed actions and resets every tab", 
     message: "proposed",
     error: "failed",
   });
-  chat.user("home", {}, "move");
+  chat.user("subsystems", {}, "move");
   chat.assistant({ destination: "keymap" });
   chat.user("keymap", { keys: ["A", "S"] }, "swap");
   chat.assistant({ applied: ["A ↔ S"] });
@@ -122,7 +145,7 @@ test("session usage keeps an estimated output total while input and context can 
 
 test("the destination request retains continuation without replaying a navigation operation", () => {
   const chat = new AiConversation();
-  chat.user("home", {}, "swap");
+  chat.user("subsystems", {}, "swap");
   chat.assistant({ message: "switching" });
   chat.user("keymap", { keys: ["A", "S"] }, "swap", true);
   expect(JSON.parse(chat.messages[2].content).continuation).toBe(true);

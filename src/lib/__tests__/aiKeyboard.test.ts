@@ -210,7 +210,7 @@ test("only confirmed writes advance the diff, including after a 413 retry", asyn
   const { keyboard, plan } = setup();
   const chat = new AiConversation();
   const view = () => ({ keyboard: keyboardCatalog(keyboard)! });
-  chat.user("home", {}, "navigate");
+  chat.user("subsystems", {}, "navigate");
   chat.assistant({
     message: "moving",
     operations: { tab: "keymap", continue: true },

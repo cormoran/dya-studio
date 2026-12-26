@@ -1,3 +1,4 @@
+import { FirmwarePromptLink } from "../firmware/FirmwarePromptLink";
 import { useId, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -21,22 +22,25 @@ export function UnsupportedFeatureCard({
   const { t } = useLanguage();
   return (
     <section className="glass-card p-4 mt-6" aria-label={title}>
-      <h2 className="flex items-center gap-2 text-sm font-medium text-[var(--color-text)]">
-        {icon && (
-          <span
-            aria-hidden="true"
-            className="shrink-0 text-[var(--color-text-muted)]"
-          >
-            {icon}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="flex items-center gap-2 text-sm font-medium text-[var(--color-text)]">
+          {icon && (
+            <span
+              aria-hidden="true"
+              className="shrink-0 text-[var(--color-text-muted)]"
+            >
+              {icon}
+            </span>
+          )}
+          <span>
+            {title}:{" "}
+            <span className="text-[var(--color-text-muted)]">
+              {t("Not supported")}
+            </span>
           </span>
-        )}
-        <span>
-          {title}:{" "}
-          <span className="text-[var(--color-text-muted)]">
-            {t("Not supported")}
-          </span>
-        </span>
-      </h2>
+        </h2>
+        <FirmwarePromptLink />
+      </div>
     </section>
   );
 }

@@ -11,6 +11,7 @@ import {
   IconShoppingCart,
 } from "@tabler/icons-react";
 import type { MouseEvent } from "react";
+import { FirmwarePromptLink } from "../components/firmware/FirmwarePromptLink";
 
 import DyaDashImg from "../assets/dya-dash/dya-dash.jpeg";
 import DyaDashImg2 from "../assets/dya-dash/dya-dash2.jpeg";
@@ -172,6 +173,141 @@ export function HomePage() {
           </div>
         </div>
 
+        {/* Developer resources */}
+        <div className="glass-card p-6 mb-6">
+          <div className="flex items-start gap-3">
+            <IconBook
+              size={22}
+              className="text-[var(--color-electric)] flex-shrink-0 mt-0.5"
+            />
+            <div>
+              <h2 className="text-sm font-medium text-[var(--color-text-secondary)]">
+                {t("Bring your keyboard to DYA Studio")}
+              </h2>
+              <p className="text-sm text-[var(--color-text-muted)] mt-2">
+                {t(
+                  "Learn how to make your ZMK keyboard work with DYA Studio, from standard keymap support to custom features.",
+                )}
+              </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4">
+                <a
+                  href="/developer-guide"
+                  onClick={(event) =>
+                    navigateWithinApp(event, "/developer-guide")
+                  }
+                  className="inline-flex items-center gap-1 underline text-sm text-[var(--color-electric)] hover:text-[var(--color-neon)] transition-colors"
+                >
+                  <IconBook size={16} />
+                  {t("Developer Guide")}
+                </a>
+                <a
+                  href="https://note.com/cormoran/n/n888c547fc99b"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline text-sm text-[var(--color-electric)] hover:text-[var(--color-neon)] transition-colors"
+                >
+                  <IconExternalLink size={16} />
+                  {t("Read the note article")}
+                </a>
+                <FirmwarePromptLink inline />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Latest release */}
+        {latestRelease && (
+          <div className="glass-card p-6 mb-6">
+            <div className="flex items-start gap-3">
+              <IconNews
+                size={22}
+                className="text-[var(--color-electric)] flex-shrink-0 mt-0.5"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="text-sm font-medium text-[var(--color-text-secondary)]">
+                    {t("Latest Release")}
+                  </h2>
+                  <span className="text-sm font-medium text-[var(--color-text)]">
+                    {latestRelease.version}
+                  </span>
+                  {latestRelease.date && (
+                    <span className="text-xs text-[var(--color-text-muted)]">
+                      {latestRelease.date}
+                    </span>
+                  )}
+                  <ReleaseShareLink release={latestRelease} />
+                </div>
+
+                {latestRelease.summary?.lead && (
+                  <p className="text-sm text-[var(--color-text)] mt-3">
+                    {localizeText(latestRelease.summary.lead, language)}
+                  </p>
+                )}
+                {latestRelease.summary?.highlights &&
+                  latestRelease.summary.highlights.length > 0 && (
+                    <ul className="list-disc pl-5 mt-2 space-y-1 text-sm text-[var(--color-text-muted)]">
+                      {latestRelease.summary.highlights.map(
+                        (highlight, index) => (
+                          <li key={index}>
+                            {localizeText(highlight, language)}
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  )}
+
+                {isEmptyRelease(latestRelease) ? (
+                  <p className="text-sm text-[var(--color-text-muted)] mt-3">
+                    {t("No changes recorded for this release.")}
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    {CHANGE_CATEGORIES.map((category) => {
+                      const changes = latestRelease.changes[category] ?? [];
+                      if (changes.length === 0) return null;
+                      return (
+                        <div key={category}>
+                          <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)] mb-1">
+                            {t(
+                              category === "major"
+                                ? "Major"
+                                : category === "minor"
+                                  ? "Minor"
+                                  : "Patch",
+                            )}
+                          </p>
+                          <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--color-text-muted)]">
+                            {changes.map((change, index) => (
+                              <li key={index}>
+                                {localizeChange(change, language)}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <a
+                  href={`/release-notes#${encodeURIComponent(latestRelease.version)}`}
+                  onClick={(event) =>
+                    navigateWithinApp(
+                      event,
+                      `/release-notes#${encodeURIComponent(latestRelease.version)}`,
+                    )
+                  }
+                  className="inline-flex items-center gap-1 underline text-sm text-[var(--color-electric)] hover:text-[var(--color-neon)] transition-colors mt-4"
+                >
+                  <IconNews size={16} />
+                  {t("View all release notes")}
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* DYA Keyboards Section */}
         <div className="glass-card p-6 mb-6">
           <h2 className="text-sm font-medium text-[var(--color-text-secondary)] mb-4">
@@ -302,140 +438,6 @@ export function HomePage() {
             </div>
           </div>
         </div>
-
-        {/* Developer resources */}
-        <div className="glass-card p-6 mb-6">
-          <div className="flex items-start gap-3">
-            <IconBook
-              size={22}
-              className="text-[var(--color-electric)] flex-shrink-0 mt-0.5"
-            />
-            <div>
-              <h2 className="text-sm font-medium text-[var(--color-text-secondary)]">
-                {t("Bring your keyboard to DYA Studio")}
-              </h2>
-              <p className="text-sm text-[var(--color-text-muted)] mt-2">
-                {t(
-                  "Learn how to make your ZMK keyboard work with DYA Studio, from standard keymap support to custom features.",
-                )}
-              </p>
-              <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4">
-                <a
-                  href="/developer-guide"
-                  onClick={(event) =>
-                    navigateWithinApp(event, "/developer-guide")
-                  }
-                  className="inline-flex items-center gap-1 underline text-sm text-[var(--color-electric)] hover:text-[var(--color-neon)] transition-colors"
-                >
-                  <IconBook size={16} />
-                  {t("Developer Guide")}
-                </a>
-                <a
-                  href="https://note.com/cormoran/n/n888c547fc99b"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 underline text-sm text-[var(--color-electric)] hover:text-[var(--color-neon)] transition-colors"
-                >
-                  <IconExternalLink size={16} />
-                  {t("Read the note article")}
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Latest release */}
-        {latestRelease && (
-          <div className="glass-card p-6 mb-6">
-            <div className="flex items-start gap-3">
-              <IconNews
-                size={22}
-                className="text-[var(--color-electric)] flex-shrink-0 mt-0.5"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h2 className="text-sm font-medium text-[var(--color-text-secondary)]">
-                    {t("Latest Release")}
-                  </h2>
-                  <span className="text-sm font-medium text-[var(--color-text)]">
-                    {latestRelease.version}
-                  </span>
-                  {latestRelease.date && (
-                    <span className="text-xs text-[var(--color-text-muted)]">
-                      {latestRelease.date}
-                    </span>
-                  )}
-                  <ReleaseShareLink release={latestRelease} />
-                </div>
-
-                {latestRelease.summary?.lead && (
-                  <p className="text-sm text-[var(--color-text)] mt-3">
-                    {localizeText(latestRelease.summary.lead, language)}
-                  </p>
-                )}
-                {latestRelease.summary?.highlights &&
-                  latestRelease.summary.highlights.length > 0 && (
-                    <ul className="list-disc pl-5 mt-2 space-y-1 text-sm text-[var(--color-text-muted)]">
-                      {latestRelease.summary.highlights.map(
-                        (highlight, index) => (
-                          <li key={index}>
-                            {localizeText(highlight, language)}
-                          </li>
-                        ),
-                      )}
-                    </ul>
-                  )}
-
-                {isEmptyRelease(latestRelease) ? (
-                  <p className="text-sm text-[var(--color-text-muted)] mt-3">
-                    {t("No changes recorded for this release.")}
-                  </p>
-                ) : (
-                  <div className="mt-3 space-y-3">
-                    {CHANGE_CATEGORIES.map((category) => {
-                      const changes = latestRelease.changes[category] ?? [];
-                      if (changes.length === 0) return null;
-                      return (
-                        <div key={category}>
-                          <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)] mb-1">
-                            {t(
-                              category === "major"
-                                ? "Major"
-                                : category === "minor"
-                                  ? "Minor"
-                                  : "Patch",
-                            )}
-                          </p>
-                          <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--color-text-muted)]">
-                            {changes.map((change, index) => (
-                              <li key={index}>
-                                {localizeChange(change, language)}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <a
-                  href={`/release-notes#${encodeURIComponent(latestRelease.version)}`}
-                  onClick={(event) =>
-                    navigateWithinApp(
-                      event,
-                      `/release-notes#${encodeURIComponent(latestRelease.version)}`,
-                    )
-                  }
-                  className="inline-flex items-center gap-1 underline text-sm text-[var(--color-electric)] hover:text-[var(--color-neon)] transition-colors mt-4"
-                >
-                  <IconNews size={16} />
-                  {t("View all release notes")}
-                </a>
-              </div>
-            </div>
-          </div>
-        )}
 
         <div className="glass-card p-6">
           <h2 className="text-sm font-medium text-[var(--color-text-secondary)] mb-4">

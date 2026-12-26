@@ -31,9 +31,10 @@ DYA Studio は ZMK キーボードに USB/Bluetooth または擬似デバイス�
 | `/oauth/callback`                  | [OAuth callback](pages/oauth-callback.md)                                 | keyboard 接続不要、認証フローの状態は別途必要                    |
 | `/release-notes`                   | [リリースノート](pages/release-notes.md)（版・言語別 URL を含む）         | 不要                                                             |
 | `/developer-guide` と配下 10 route | [開発者ガイド・全 route 一覧](pages/developer-guide.md)                   | 不要                                                             |
-| AI ボタン（有効時）                | [AI 設定](pages/settings-ai.md)                                           | 接続または Demo、変更対象は機能別                                |
+| AI ボタン（有効時）                | [AI 設定](pages/settings-ai.md)                                           | 接続または Demo の対応タブ、変更対象は機能別                     |
 | 接続中の Debug Tool ボタン         | [Debug Tool](pages/debug-tool.md)                                         | devtool capability                                               |
 | 独立サイト `/`・`/history.html`    | [テストダッシュボード](pages/test-dashboard.md)                           | 不要                                                             |
+| Home・未対応案内のリンク           | [AI 用ファームウェア作成プロンプト](modules/firmware-prompt.md)           | 接続または Demo、未対応案内は対象機能が未対応の場合              |
 
 入口の母集団は [App.tsx](../../src/App.tsx) の `getTabs` と `AppRouter` / `AppContent` の独立ルート、開発者ガイドは [route 定義](../../src/content/developerGuide.ts)。新しい入口を追加したらこの表とページ仕様を同時に更新する。
 

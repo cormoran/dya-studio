@@ -13,7 +13,7 @@ import {
   accumulateUsage,
   compactAt,
   type AiUsage,
-  assertTab,
+  isAiTab,
   checkScope,
   type AiTab,
 } from "../lib/aiConversation";
@@ -236,7 +236,9 @@ export function SettingsAi({
   const { t } = useLanguage();
   const app = useContext(ZMKAppContext);
   const connection = app?.state.connection;
-  const [open, setOpen] = useState(initialWindowOpen);
+  const [windowOpen, setOpen] = useState(initialWindowOpen);
+  const available = isAiTab(activeTab);
+  const open = available && windowOpen;
   const prepareKeyboard = useEffectEvent(onOpen);
   useEffect(() => {
     if (open) prepareKeyboard();
@@ -315,6 +317,8 @@ export function SettingsAi({
   // Serialize both speech and typed requests. The next turn reads the
   // committed editor state and tab after the previous turn has finished.
   const send = useEffectEvent(async (request: string) => {
+    const originTab = currentTab.current;
+    if (!isAiTab(originTab)) return;
     const controller = new AbortController();
     task.current = controller;
     const { signal } = controller;
@@ -327,8 +331,10 @@ export function SettingsAi({
     const notApplied = new Set<string>();
     try {
       for (let pass = 0; pass < 2; pass++) {
-        assertTab(currentTab.current);
-        const tab = currentTab.current;
+        const current = currentTab.current;
+        if (!isAiTab(current))
+          throw new ChatError(t("Settings changed. Try again."));
+        const tab = current;
         const deadline = Date.now() + 30000;
         while (
           ((tab === "keymap" || tab === "trackball") &&
@@ -674,7 +680,7 @@ export function SettingsAi({
         if (conversation.messages.at(-1)?.role !== "user") {
           conversation.messages.push({
             role: "user",
-            content: JSON.stringify({ tab: currentTab.current, request }),
+            content: JSON.stringify({ tab: originTab, request }),
           });
         }
         conversation.assistant({
@@ -700,9 +706,16 @@ export function SettingsAi({
     }
   });
   useEffect(() => {
-    if (pending.length && !task.current && connection && verification.ready)
+    if (
+      available &&
+      pending.length &&
+      !task.current &&
+      connection &&
+      verification.ready
+    )
       void send(pending[0]);
-  }, [pending, connection, verification.ready]);
+  }, [available, pending, connection, verification.ready]);
+  if (!available) return null;
   return (
     <>
       <button
