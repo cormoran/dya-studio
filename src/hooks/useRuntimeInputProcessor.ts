@@ -13,6 +13,7 @@ import {
   Notification,
   LayerInfo,
   AxisSnapMode,
+  WriteMode,
 } from "../proto/zmk/runtime_input_processor/runtime_input_processor";
 
 // Re-export AxisSnapMode for convenience
@@ -91,6 +92,7 @@ export interface UseRuntimeInputProcessorReturn {
     id: number,
     key: InertiaSetting,
     value: number | boolean,
+    writeMode?: WriteMode,
   ) => Promise<void>;
   setInertiaNotifications: (id: number, enabled: boolean) => Promise<void>;
   isAvailable: boolean;
@@ -104,23 +106,46 @@ export interface UseRuntimeInputProcessorReturn {
     id: number,
     multiplier: number,
     divisor: number,
-  ) => Promise<void>;
-  setRotation: (id: number, degrees: number) => Promise<void>;
-  setTempLayerEnabled: (id: number, enabled: boolean) => Promise<void>;
-  setTempLayerLayer: (id: number, layer: number) => Promise<void>;
-  setTempLayerActivationDelay: (id: number, delayMs: number) => Promise<void>;
-  setTempLayerDeactivationDelay: (id: number, delayMs: number) => Promise<void>;
-  setActiveLayers: (id: number, layersBitmask: number) => Promise<void>;
-  setAxisSnapMode: (id: number, mode: AxisSnapMode) => Promise<void>;
-  setAxisSnapThreshold: (id: number, threshold: number) => Promise<void>;
-  setAxisSnapTimeout: (id: number, timeoutMs: number) => Promise<void>;
-  setXInvert: (id: number, invert: boolean) => Promise<void>;
-  setYInvert: (id: number, invert: boolean) => Promise<void>;
-  setXyToScrollEnabled: (id: number, enabled: boolean) => Promise<void>;
-  setXySwapEnabled: (id: number, enabled: boolean) => Promise<void>;
+  ) => Promise<boolean | void>;
+  setRotation: (id: number, degrees: number) => Promise<boolean | void>;
+  setTempLayerEnabled: (
+    id: number,
+    enabled: boolean,
+  ) => Promise<boolean | void>;
+  setTempLayerLayer: (id: number, layer: number) => Promise<boolean | void>;
+  setTempLayerActivationDelay: (
+    id: number,
+    delayMs: number,
+  ) => Promise<boolean | void>;
+  setTempLayerDeactivationDelay: (
+    id: number,
+    delayMs: number,
+  ) => Promise<boolean | void>;
+  setActiveLayers: (
+    id: number,
+    layersBitmask: number,
+  ) => Promise<boolean | void>;
+  setAxisSnapMode: (id: number, mode: AxisSnapMode) => Promise<boolean | void>;
+  setAxisSnapThreshold: (
+    id: number,
+    threshold: number,
+  ) => Promise<boolean | void>;
+  setAxisSnapTimeout: (
+    id: number,
+    timeoutMs: number,
+  ) => Promise<boolean | void>;
+  setXInvert: (id: number, invert: boolean) => Promise<boolean | void>;
+  setYInvert: (id: number, invert: boolean) => Promise<boolean | void>;
+  setXyToScrollEnabled: (
+    id: number,
+    enabled: boolean,
+  ) => Promise<boolean | void>;
+  setXySwapEnabled: (id: number, enabled: boolean) => Promise<boolean | void>;
 }
 
-export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
+export function useRuntimeInputProcessor(
+  autoLoad = true,
+): UseRuntimeInputProcessorReturn {
   const zmkApp = useContext(ZMKAppContext);
   const {
     subsystem,
@@ -315,12 +340,11 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
           }),
         );
 
-        if (multiplierResponse) {
-          if (multiplierResponse.error) {
-            setError(multiplierResponse.error.message);
-            return;
-          }
+        if (multiplierResponse?.error) {
+          setError(multiplierResponse.error.message);
+          return false;
         }
+        if (!multiplierResponse?.setScaleMultiplier) return false;
 
         updateProcessorOptimistically(id, {
           scaleMultiplier: simplified.multiplier,
@@ -340,6 +364,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!divisorResponse?.setScaleDivisor;
       } catch (err) {
         console.error("Failed to set scaling:", err);
         setError(
@@ -377,6 +402,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setRotation;
       } catch (err) {
         console.error("Failed to set rotation:", err);
         setError(
@@ -414,6 +440,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setTempLayerEnabled;
       } catch (err) {
         console.error("Failed to set temp layer enabled:", err);
         setError(
@@ -451,6 +478,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setTempLayerLayer;
       } catch (err) {
         console.error("Failed to set temp layer:", err);
         setError(
@@ -490,6 +518,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setTempLayerActivationDelay;
       } catch (err) {
         console.error("Failed to set temp layer activation delay:", err);
         setError(
@@ -529,6 +558,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setTempLayerDeactivationDelay;
       } catch (err) {
         console.error("Failed to set temp layer deactivation delay:", err);
         setError(
@@ -566,6 +596,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setActiveLayers;
       } catch (err) {
         console.error("Failed to set active layers:", err);
         setError(
@@ -603,6 +634,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setAxisSnapMode;
       } catch (err) {
         console.error("Failed to set axis snap mode:", err);
         setError(
@@ -640,6 +672,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setAxisSnapThreshold;
       } catch (err) {
         console.error("Failed to set axis snap threshold:", err);
         setError(
@@ -677,6 +710,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setAxisSnapTimeout;
       } catch (err) {
         console.error("Failed to set axis snap timeout:", err);
         setError(
@@ -714,6 +748,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setXInvert;
       } catch (err) {
         console.error("Failed to set X invert:", err);
         setError(
@@ -751,6 +786,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setYInvert;
       } catch (err) {
         console.error("Failed to set Y invert:", err);
         setError(
@@ -788,6 +824,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setXyToScrollEnabled;
       } catch (err) {
         console.error("Failed to set XY to scroll enabled:", err);
         setError(
@@ -825,6 +862,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
             return;
           }
         }
+        return !!resp?.setXySwapEnabled;
       } catch (err) {
         console.error("Failed to set XY swap enabled:", err);
         setError(
@@ -838,7 +876,12 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
   );
 
   const setInertia = useCallback(
-    async (id: number, key: InertiaSetting, value: number | boolean) => {
+    async (
+      id: number,
+      key: InertiaSetting,
+      value: number | boolean,
+      writeMode: WriteMode = WriteMode.WRITE_MODE_PERSIST,
+    ) => {
       if (!ready || !processors.find((p) => p.id === id)?.inertia)
         throw new Error("Inertia is not supported by this device");
       const field = inertiaFields.find((field) => field.key === key);
@@ -853,7 +896,7 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
       setError(null);
       try {
         const response = await call(
-          Request.create(inertiaRequest(id, key, value)),
+          Request.create(inertiaRequest(id, key, value, writeMode)),
         );
         if (!response || response.error)
           throw new Error(
@@ -948,11 +991,11 @@ export function useRuntimeInputProcessor(): UseRuntimeInputProcessorReturn {
 
   // Load processors and layers when connection or subsystem changes
   useEffect(() => {
-    if (ready) {
+    if (ready && autoLoad) {
       loadProcessors();
       loadLayers();
     }
-  }, [ready, loadProcessors, loadLayers]);
+  }, [autoLoad, ready, loadProcessors, loadLayers]);
 
   return {
     setInertia,

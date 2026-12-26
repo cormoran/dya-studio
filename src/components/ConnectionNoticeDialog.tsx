@@ -85,11 +85,36 @@ export function ConnectionNoticeDialog({
                 />
                 {t("Data Collection Notice")}
               </h4>
-              <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
-                {t(
-                  "DYA Studio collects your keyboard name and anonymous usage data — such as which features you use, how you connect, and connection errors — for usage analysis. No keymaps, settings, or other keyboard configuration data is ever sent; everything is handled locally on your device.",
-                )}
-              </p>
+              <div className="space-y-2 text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                <p>
+                  {t(
+                    "DYA Studio collects your keyboard name and anonymous usage data (features used, connection methods and errors) for analytics. This data excludes keymaps and settings.",
+                  )}
+                </p>
+                <p className="text-[var(--color-text)]">
+                  {t(
+                    "Your keyboard settings are sent to a server when you use the following features.",
+                  )}
+                </p>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>
+                    <strong className="block text-[var(--color-text)]">
+                      {t("Keyboard Abyss integration")}
+                    </strong>
+                    {t(
+                      "When you save or update a keymap, the keymap and related settings are sent to the Keyboard Abyss server.",
+                    )}
+                  </li>
+                  <li>
+                    <strong className="block text-[var(--color-text)]">
+                      {t("AI support")}
+                    </strong>
+                    {t(
+                      "When you send a message, your input and relevant keyboard settings are sent to the server for processing.",
+                    )}
+                  </li>
+                </ul>
+              </div>
             </div>
           )}
 

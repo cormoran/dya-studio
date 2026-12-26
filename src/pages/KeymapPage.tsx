@@ -1,3 +1,4 @@
+import type { AiKeyboard } from "../lib/aiKeyboard";
 import {
   MacroItemPreview,
   TapDanceItemPreview,
@@ -8,6 +9,7 @@ import { KeymapSharingMenu } from "../components/importExport/KeymapSharingMenu"
 import { ResponsiveButton } from "../components/ResponsiveButton";
 import {
   createElement,
+  useImperativeHandle,
   useState,
   useContext,
   useCallback,
@@ -59,7 +61,10 @@ import {
   type RuntimeView,
 } from "../components/macroCombo/RuntimeEditors";
 import { useRuntimeTapDance } from "../hooks/useRuntimeTapDance";
-import { SensorRotationConfig } from "../components/SensorRotationConfig";
+import {
+  SensorRotationConfig,
+  type EncoderEditor,
+} from "../components/SensorRotationConfig";
 import { LoadingIndicator } from "../components/LoadingIndicator";
 import { useKeymap, getKeymapLoadingLabel } from "../hooks/useKeymap";
 import { usePhysicalLayoutModules } from "../hooks/usePhysicalLayoutModules";
@@ -90,12 +95,16 @@ import { useIsTabActive } from "../hooks/useIsTabActive";
 import type { FloatingWindowPosition } from "../hooks/useFloatingWindow";
 import "./keymap.css";
 
-export function KeymapPage() {
+export function KeymapPage({
+  aiRef,
+  prepareAi = false,
+}: { aiRef?: React.RefObject<AiKeyboard | null>; prepareAi?: boolean } = {}) {
   const { t } = useLanguage();
   const connection = useContext(ConnectionContext);
   const keyboardLayoutContext = useContext(KeyboardLayoutContext);
   const keymap = useKeymap();
   const physicalLayoutModules = usePhysicalLayoutModules();
+  const encoderRef = useRef<EncoderEditor | null>(null);
   const sensorRotate = useRuntimeSensorRotate();
   // Defer macro loading (see the effect below): the macro list is only needed
   // to label macro keys, not to paint the preview, so we don't let its RPCs
@@ -110,7 +119,7 @@ export function KeymapPage() {
   const versionHistory = useKeymapVersionHistory(keymap, t);
   const isTabActive = useIsTabActive();
   const runtimeTapDance = useRuntimeTapDance(
-    isTabActive && keymap.isFullyLoaded,
+    (isTabActive || prepareAi) && keymap.isFullyLoaded,
   );
   const [runtimeActionBusy, setRuntimeActionBusy] = useState(false);
   const [runtimeView, setRuntimeView] = useState<RuntimeView | null>(null);
@@ -455,7 +464,7 @@ export function KeymapPage() {
 
   // Flush queued RAM writes before persisting each changed domain.
   const handleSave = useCallback(async () => {
-    if (isSaving || runtimeSaveBlocked || !requireUnlocked()) return;
+    if (isSaving || runtimeSaveBlocked || !requireUnlocked()) return false;
     setIsSaving(true);
     setRuntimeStatus(null);
     const macroChanged = hasMacroChanges;
@@ -463,23 +472,23 @@ export function KeymapPage() {
     const tapDanceChanged = runtimeTapDance.hasUnsavedChanges;
     let comboCount = 0;
     try {
-      if (!(await macroEditor.flushPendingWrites())) return;
-      if ((await comboEditor.flushPendingWrites()) === false) return;
+      if (!(await macroEditor.flushPendingWrites())) return false;
+      if ((await comboEditor.flushPendingWrites()) === false) return false;
       if (hasMacroChanges) {
-        if (!(await runtimeMacro.saveMacros())) return;
+        if (!(await runtimeMacro.saveMacros())) return false;
         macroEditor.clearGlobalModified();
       }
       if (
         runtimeTapDance.hasUnsavedChanges &&
         !(await runtimeTapDance.saveChanges())
       )
-        return;
+        return false;
       if (keymap.hasUnsavedChanges) {
-        if (!(await keymap.saveChanges())) return;
+        if (!(await keymap.saveChanges())) return false;
       }
       if (isComboAvailable && hasComboChanges) {
         const status = await runtimeCombo.saveChanges();
-        if (!status) return;
+        if (!status) return false;
         comboEditor.clearModified();
         comboCount = status.affectedCount;
       }
@@ -498,6 +507,7 @@ export function KeymapPage() {
         );
       if (tapDanceChanged) messages.push(t("Saved runtime tapdance changes."));
       setRuntimeStatus(messages.join(" ") || null);
+      return true;
     } finally {
       setIsSaving(false);
     }
@@ -526,49 +536,59 @@ export function KeymapPage() {
   }, [keymap]);
 
   // Discard restores each editing domain to its last flash-saved values.
-  const handleDiscard = useCallback(async () => {
-    if (!confirm(t("Are you sure you want to discard all changes?"))) return;
-    setIsDiscarding(true);
-    setRuntimeStatus(null);
-    try {
-      comboEditor.cancelPendingWrites();
-      macroEditor.cancelPendingWrites();
-      if (runtimeMacro.isAvailable) {
-        if (!(await runtimeMacro.discardMacros())) return;
-        macroEditor.clearGlobalModified();
-        await macroEditor.reloadLoadedMacro();
-      }
+  const handleDiscard = useCallback(
+    async (confirmed = false) => {
       if (
-        runtimeTapDance.isAvailable &&
-        !(await runtimeTapDance.discardChanges())
+        !confirmed &&
+        !confirm(t("Are you sure you want to discard all changes?"))
       )
-        return;
-      closeRuntimeEditor();
-      await Promise.all([
-        keymap.hasUnsavedChanges
-          ? keymap.discardChanges()
-          : Promise.resolve(true),
-        isComboAvailable && hasComboChanges
-          ? runtimeCombo.discardChanges()
-          : Promise.resolve(null),
-      ]);
-      comboEditor.clearModified();
-      setShowComboEditor(false);
-      setShowComboBindingSelector(false);
-    } finally {
-      setIsDiscarding(false);
-    }
-  }, [
-    comboEditor,
-    hasComboChanges,
-    isComboAvailable,
-    keymap,
-    runtimeCombo,
-    t,
-    macroEditor,
-    runtimeMacro,
-    runtimeTapDance,
-  ]);
+        return false;
+      setIsDiscarding(true);
+      setRuntimeStatus(null);
+      try {
+        comboEditor.cancelPendingWrites();
+        macroEditor.cancelPendingWrites();
+        if (runtimeMacro.isAvailable) {
+          if (!(await runtimeMacro.discardMacros())) return false;
+          macroEditor.clearGlobalModified();
+          await macroEditor.reloadLoadedMacro();
+        }
+        if (
+          runtimeTapDance.isAvailable &&
+          !(await runtimeTapDance.discardChanges())
+        )
+          return false;
+        closeRuntimeEditor();
+        const [keys, combos] = await Promise.all([
+          keymap.hasUnsavedChanges
+            ? keymap.discardChanges()
+            : Promise.resolve(true),
+          isComboAvailable && hasComboChanges
+            ? runtimeCombo.discardChanges()
+            : Promise.resolve(null),
+        ]);
+        if (!keys || (isComboAvailable && hasComboChanges && !combos))
+          return false;
+        comboEditor.clearModified();
+        setShowComboEditor(false);
+        setShowComboBindingSelector(false);
+        return true;
+      } finally {
+        setIsDiscarding(false);
+      }
+    },
+    [
+      comboEditor,
+      hasComboChanges,
+      isComboAvailable,
+      keymap,
+      runtimeCombo,
+      t,
+      macroEditor,
+      runtimeMacro,
+      runtimeTapDance,
+    ],
+  );
 
   // Reset combines the keymap's built-in defaults with every currently known
   // runtime-combo slot, then persists both domains to flash.
@@ -642,6 +662,35 @@ export function KeymapPage() {
       }),
     [keymap, withUnlock],
   );
+
+  useImperativeHandle(aiRef, () => ({
+    get encoders() {
+      return encoderRef.current;
+    },
+    keymap,
+    hasUnsavedChanges,
+    selectLayer: setSelectedLayerIndex,
+    saveKeymap: handleSave,
+    discardKeymap: () => handleDiscard(true),
+    selectedLayerIndex,
+    macro: runtimeMacro,
+    combo: runtimeCombo,
+    dance: runtimeTapDance,
+    busy:
+      isSaving ||
+      isDiscarding ||
+      isResetting ||
+      versionHistory.isBusy ||
+      isApplyingBinding ||
+      isRenaming ||
+      runtimeActionBusy ||
+      macroEditor.isMemoryWritePending ||
+      comboEditor.hasPendingWrites ||
+      runtimeMacro.isLoading ||
+      runtimeCombo.isLoading ||
+      runtimeTapDance.busy,
+    editing: !!runtimeView || showComboEditor || showRenameDialog,
+  }));
 
   // Handle delete layer
   const handleDeleteLayer = useCallback(
@@ -1508,6 +1557,7 @@ export function KeymapPage() {
             {sensorRotate.isAvailable && currentLayer && (
               <div className="mt-6">
                 <SensorRotationConfig
+                  aiRef={encoderRef}
                   selectedLayerId={currentLayer.id}
                   behaviors={keymap.behaviors}
                   layers={layersForSelector}

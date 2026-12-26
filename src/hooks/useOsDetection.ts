@@ -27,7 +27,7 @@ export interface UseOsDetectionReturn {
   isLoading: boolean;
   error: string | null;
   load: () => Promise<void>;
-  setBleOverride: (profileIndex: number, os: Os) => Promise<void>;
+  setBleOverride: (profileIndex: number, os: Os) => Promise<boolean | void>;
 }
 
 export function useOsDetection(): UseOsDetectionReturn {
@@ -92,6 +92,7 @@ export function useOsDetection(): UseOsDetectionReturn {
             // Response only contains the single updated profile; refetch
             // the full state so the rest of the UI stays consistent.
             await load();
+            return true;
           } else if (resp.error) {
             setError(resp.error.message);
           }

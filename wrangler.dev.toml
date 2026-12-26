@@ -1,0 +1,25 @@
+# Main branch only. PR previews and releases use the static wrangler.toml.
+name = "dya-studio-dev"
+main = "scripts/settingsAiWorker.ts"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = true
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/settings-ai", "/api/settings-ai/*"]
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "CLIENTS"
+class_name = "AiClient"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AiClient"]
+
+[secrets]
+required = ["TURNSTILE_SECRET"]

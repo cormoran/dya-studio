@@ -31,3 +31,8 @@ coverage
 _codeql_detected_source_root
 original_img
 *.code-workspace
+
+dist-ai-dev/
+.wrangler/
+
+.dev.vars*

@@ -45,6 +45,8 @@ jobs:
           # Dev and PR preview deployments keep RPC debug logging on; the
           # production release build (release.yml) leaves this unset.
           VITE_ENABLE_RPC_LOG: "true"
+          # Public widget key. AI is enabled only in the main-branch Dev build.
+          VITE_SETTINGS_AI_TURNSTILE_SITE_KEY: "0x4AAAAAAHBhpsCb-jFzmBJ4"
           # Header badge marking a non-production build: "PullRequest" for
           # pull-request preview deployments, "Dev" for the main-branch dev
           # deployment. The production release build (release.yml) leaves this
@@ -90,11 +92,14 @@ jobs:
           name: dist
           path: dist
 
+      - name: Install Worker bundling dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Deploy to Cloudflare Workers (dev)
         id: deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy --env dev
-          wranglerVersion: "4.58.0"
+          command: deploy --config wrangler.dev.toml --minify --keep-vars
+          wranglerVersion: "4.177.0"

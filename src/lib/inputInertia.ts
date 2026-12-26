@@ -1,4 +1,7 @@
-import type { Request } from "../proto/zmk/runtime_input_processor/runtime_input_processor";
+import {
+  type Request,
+  WriteMode,
+} from "../proto/zmk/runtime_input_processor/runtime_input_processor";
 
 export const inertiaFields = [
   {
@@ -74,9 +77,10 @@ export function inertiaRequest(
   id: number,
   key: InertiaSetting,
   value: number | boolean,
+  writeMode: WriteMode = WriteMode.WRITE_MODE_PERSIST,
 ): Partial<Request> {
   if (key === "inertiaEnabled")
-    return { setInertiaEnabled: { id, enabled: Boolean(value), writeMode: 0 } };
+    return { setInertiaEnabled: { id, enabled: Boolean(value), writeMode } };
   const field = inertiaFields.find((field) => field.key === key)!;
-  return { [field.request]: { id, [field.value]: value, writeMode: 0 } };
+  return { [field.request]: { id, [field.value]: value, writeMode } };
 }

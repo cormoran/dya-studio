@@ -55,3 +55,12 @@ export const ABYSS_CLIENT_ID: string =
  */
 export const ABYSS_BASE_URL: string =
   (import.meta.env.VITE_ABYSS_BASE_URL as string | undefined) || "";
+
+export const SETTINGS_AI_CODEX =
+  import.meta.env.VITE_SETTINGS_AI_PROVIDER === "codex";
+
+// The dev Worker serves AI only on its canonical origin. PR previews are static.
+export const AI_SITE_KEY: string =
+  import.meta.env.VITE_BUILD_LABEL === "Dev"
+    ? import.meta.env.VITE_SETTINGS_AI_TURNSTILE_SITE_KEY || ""
+    : "";

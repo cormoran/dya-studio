@@ -1,5 +1,7 @@
 # Connection
 
+開発時の [AI 設定](settings-ai.md) AISET-034 の操作はこの画面の hook を使い、書込み前に確認する。
+
 ## 範囲・根拠
 
 - 種別: 接続済みキーボードの BLE profile、出力優先度、default layer、OS detection を表示・変更するページ。入口は [App](../../../src/App.tsx) の `getTabs` の `connection`。

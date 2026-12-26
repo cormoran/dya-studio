@@ -343,6 +343,14 @@
   filter: none !important;
 }
 
+:root.pop .ai-chat-request {
+  background-color: var(--pop-soft);
+}
+
+:root.pop .ai-chat-composer {
+  background-color: var(--glass-bg);
+}
+
 /* Raw editor inputs share the same blue frame as the common form fields. */
 :root.pop
   input.border:not([type="range"]):not([type="checkbox"]):not(

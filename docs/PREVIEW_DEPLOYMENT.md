@@ -21,7 +21,7 @@ PR 更新前の run は対象外。承認待ちの間に更新・close された
 
 デプロイ側は実行中の trusted workflow commit の `wrangler.toml` だけを checkout し、PR の source/config/package.json を checkout しない。静的 `dist` を checkout/tooling と別の `${{ runner.temp }}/preview-assets` にダウンロードし、symlink/特殊ファイルを拒否する。Wrangler には `--assets` でこの静的ディレクトリを明示する。Wrangler は runner の一時ディレクトリに固定バージョンで `--ignore-scripts` インストールする。Cloudflare secrets は upload step のみへ渡し、PR の build/dependency/lifecycle script を実行しない。preview の内容自体はレビュー対象の PR が作成したものである。
 
-`versions upload --env dev` は開発用 Worker の version preview を作り、稼働 version へ deploy しない。main push の dev deploy と release deployment は既存の workflow を維持する。
+`versions upload --env preview` は静的プレビュー専用の `dya-studio-pr` に version preview を作り、稼働版は変更しない。初回だけ管理者が空の案内ページを `wrangler deploy --env preview --assets <案内ページのディレクトリ>` で配置する。main push 時のみ `wrangler.dev.toml` から AI API を含む Worker をデプロイする。PR preview は引き続き静的な `wrangler.toml` を使用し、AI は提供しない。Cloudflare は直近のアップロードからシークレットを継承するため、静的プレビューと dev を別の Worker にする。dev の TURNSTILE_SECRET は必須。初回または欠落時は dev 管理者が `--secrets-file` で安全に設定する。
 
 fork の build には `VITE_ABYSS_CLIENT_ID_DEV` secret も渡されないため、Import/Export tab は引き続き非表示になり得る。これは既存の build 条件であり、この変更では OAuth 設定を変更しない。
 

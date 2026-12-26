@@ -270,3 +270,19 @@ test("failed, skipped, or cancelled uploads do not publish a successful preview"
     /if: \$\{\{ always\(\) && steps\.deployment\.outputs\.id != '' \}\}/,
   );
 });
+
+test("static PR versions cannot displace dev Worker bindings", () => {
+  const config = readFileSync(
+    new URL("../wrangler.toml", import.meta.url),
+    "utf8",
+  );
+  const dev = readFileSync(
+    new URL("../wrangler.dev.toml", import.meta.url),
+    "utf8",
+  );
+  assert.match(yaml, /versions upload --env preview --assets/);
+  assert.match(config, /\[env\.preview\]\s+name = "dya-studio-pr"/);
+  assert.doesNotMatch(config, /\bmain\s*=|TURNSTILE_SECRET|durable_objects/);
+  assert.match(dev, /name = "dya-studio-dev"/);
+  assert.match(dev, /required = \["TURNSTILE_SECRET"\]/);
+});

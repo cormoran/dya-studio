@@ -165,7 +165,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          "$RUNNER_TEMP/preview-tooling/node_modules/.bin/wrangler" versions upload --env dev --assets "$RUNNER_TEMP/preview-assets" | tee "$RUNNER_TEMP/preview-upload.log"
+          "$RUNNER_TEMP/preview-tooling/node_modules/.bin/wrangler" versions upload --env preview --assets "$RUNNER_TEMP/preview-assets" | tee "$RUNNER_TEMP/preview-upload.log"
           url=$(sed -n 's/^.*Version Preview URL: *\(https:\/\/[^ ]*\).*$/\1/p' "$RUNNER_TEMP/preview-upload.log" | tail -n 1)
           if [ -z "$url" ]; then
             echo 'Wrangler did not return a version preview URL' >&2

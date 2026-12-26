@@ -1,9 +1,11 @@
 compatibility_date = "2024-06-11"
 assets = { directory = "./dist", not_found_handling = "single-page-application" }
 
-[env.dev]
-
-name = "dya-studio-dev"
+# Static PR uploads must never become the source for dev secret inheritance.
+[env.preview]
+name = "dya-studio-pr"
+workers_dev = true
+preview_urls = true
 
 [env.release]
 

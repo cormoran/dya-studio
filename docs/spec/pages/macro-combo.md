@@ -38,6 +38,8 @@ macro step と combo behavior の keycode 表示は [binding editor BIND-024](..
 
 ## 前提・状態
 
+開発時の [AI 設定](settings-ai.md) AISET-010 は同じ runtime hooks で RAM 更新し、共通 Save / Discard（AISET-032）の対象となる。例外として tapdance 削除は TD-007 と同様に確認後すぐ確定する。
+
 - 未接続・初回 keymap loading は Keymap の gate に従う。未対応 subsystem も通常色のカードに `<title>: Not supported` と表示し、操作は出さない（KM-029）。対応しているが空の場合は空一覧を表示する。macro/tapdance 読込中は Loading、追加無効。旧API tapdance は更新案内を出して書込まない。
 - locked は Keymap の Locked button と共有 unlock gate に従う。dirty はカードの緑色と StatusDot。Save の条件は KM-030。macro の blur RAM write が進行中でも Save は flush barrier を待つ。
 - RPC エラーと容量/文字列変換エラーは対応カードの alert。tapdance editor には内部 alert も表示する。再試行はページ Reload または再編集。実機 flash / 電源断耐性は Demo から推測しない。

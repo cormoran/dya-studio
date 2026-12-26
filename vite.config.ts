@@ -1,3 +1,4 @@
+import { settingsAiPlugin } from "./scripts/settingsAiPlugin";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
@@ -37,6 +38,7 @@ export default defineConfig(({ mode }) => {
     base: env.VITE_BASE || "./",
     resolve: { alias: ZMK_STUDIO_CLIENT_ALIAS },
     plugins: [
+      settingsAiPlugin(mode),
       tailwindcss(),
       react({
         babel: {

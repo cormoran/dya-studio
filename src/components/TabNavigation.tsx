@@ -13,12 +13,14 @@ export interface TabItem {
 
 interface TabNavigationProps {
   tabs: TabItem[];
+  preloadTab?: string;
   activeTab: string;
   onTabChange: (tabId: string) => void;
 }
 
 export function TabNavigation({
   tabs,
+  preloadTab,
   activeTab,
   onTabChange,
 }: TabNavigationProps) {
@@ -62,7 +64,7 @@ export function TabNavigation({
       {/* Tab Content */}
       <div className="app-tab-panels min-h-0 min-w-0 flex-1 overflow-hidden">
         {tabs
-          .filter((tab) => visitedTabs.has(tab.id))
+          .filter((tab) => visitedTabs.has(tab.id) || tab.id === preloadTab)
           .map((tab) => (
             <Tabs.Content
               key={tab.id}

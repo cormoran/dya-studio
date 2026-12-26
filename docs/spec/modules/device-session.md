@@ -60,6 +60,8 @@ PopのsplashではUSBをスカイブルー、BLEをミント、Demoをクリー�
 
 接続前の splash 右上にも Theme dropdown を表示し、言語と独立して配色を選択できる。選択肢・即時反映・localStorage 保存は [SHELL-005](app-shell.md) に従う。接続操作は発生しない。
 
+- SESSION-017: USB / BLE の接続時に表示する[データ収集のお知らせ](../../../src/components/ConnectionNoticeDialog.tsx)は、分析用データにキーマップや設定を含めないことを明記する。本文は見出しより小さくし、設定をサーバーに送信する旨を箇条書きの直前に示す。[Keyboard Abyss 連携](../pages/import-export.md) の保存・更新時はキーマップと関連設定、[AI サポート](../pages/settings-ai.md) のメッセージ送信時は入力内容と対象設定をサーバーに送ることを箇条書きで区別する。[旧版の承諾](../../../src/lib/connectionNoticeStorage.ts)では次の手動接続時に省略しない。新版で非表示を選んで同意した場合は接続方式別に記憶する（ユーザー指定、S4）。
+
 - SESSION-016: splash の開発者ガイド・リリースノートは、それぞれ `/developer-guide`・`/release-notes` の `href` を持つ通常リンクとして表示する。通常の左クリックのみ既存 SPA navigation を使い、Ctrl / Command / Shift / Alt を伴うクリックと中クリックは browser の標準動作を妨げない。リンク先のコピー・別タブ表示ができる。表示順・テーマのクラス・接続処理は SESSION-013 のまま。根拠: ユーザー明示要求（2026-10-18）、[issue #303](https://github.com/cormoran/dya-studio/issues/303)、S4 `navigateLink`。検索メタ情報は [SHELL-018–020](app-shell.md) を参照する。
 
 ## 代表ユーザーフロー

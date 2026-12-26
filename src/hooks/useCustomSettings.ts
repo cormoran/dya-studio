@@ -17,6 +17,15 @@ import {
 } from "../lib/customSettingsChunkedValue";
 import { useLanguage } from "./useLanguage";
 
+// Keep mounted editors in sync after a successful RAM write from another editor.
+type MemoryListener = (
+  origin: unknown,
+  setting: Setting,
+  value: SettingValue,
+) => void;
+const listeners = new Set<MemoryListener>();
+const sectionListeners = new Set<(origin: unknown, rows: Setting[]) => void>();
+
 export const CUSTOM_SETTINGS_IDENTIFIER = "cormoran_custom_settings";
 
 const CODEC = {
@@ -112,6 +121,7 @@ async function withTimeout<T>(
 }
 
 export interface UseCustomSettingsOptions {
+  broadcastMemoryWrites?: boolean;
   // When false, settings are not fetched on mount; the caller drives the
   // initial load by calling loadSettings() (e.g. when a collapsed section is
   // expanded). Defaults to true.
@@ -126,7 +136,11 @@ export interface UseCustomSettingsOptions {
 export function useCustomSettings(
   options?: UseCustomSettingsOptions,
 ): UseCustomSettingsReturn {
-  const { autoLoad = true, subsystemIdentifier } = options ?? {};
+  const {
+    autoLoad = true,
+    subsystemIdentifier,
+    broadcastMemoryWrites = false,
+  } = options ?? {};
   const { t } = useLanguage();
   const zmkApp = useContext(ZMKAppContext);
   const { subsystem, ready, call } = useCustomSubsystem(
@@ -324,6 +338,34 @@ export function useCustomSettings(
     }
   }, [collectListSettings, ready, t]);
 
+  const connection = zmkApp?.state.connection;
+  useEffect(() => {
+    if (broadcastMemoryWrites) return;
+    const update: MemoryListener = (origin, setting, value) => {
+      if (connection !== origin) return;
+      setSettings((prev) =>
+        prev.map((candidate) =>
+          settingIdentity(candidate) === settingIdentity(setting)
+            ? { ...candidate, value, hasUnsavedValue: true }
+            : candidate,
+        ),
+      );
+    };
+    const refresh = (origin: unknown, rows: Setting[]) => {
+      if (connection !== origin) return;
+      const byId = new Map(rows.map((row) => [settingIdentity(row), row]));
+      setSettings((previous) =>
+        previous.map((row) => byId.get(settingIdentity(row)) ?? row),
+      );
+    };
+    sectionListeners.add(refresh);
+    listeners.add(update);
+    return () => {
+      sectionListeners.delete(refresh);
+      listeners.delete(update);
+    };
+  }, [connection, broadcastMemoryWrites]);
+
   const writeSettingToMemory = useCallback(
     async (setting: Setting, value: SettingValue): Promise<boolean> => {
       const nextValue = valueWithArrayShape(setting, value);
@@ -378,6 +420,8 @@ export function useCustomSettings(
             }),
           );
         }
+        if (broadcastMemoryWrites)
+          listeners.forEach((update) => update(connection, setting, nextValue));
         setError(null);
         return true;
       } catch (err) {
@@ -391,7 +435,7 @@ export function useCustomSettings(
         return false;
       }
     },
-    [callCustomRequest, loadSettings, t],
+    [broadcastMemoryWrites, callCustomRequest, connection, loadSettings, t],
   );
 
   const createSetting = useCallback(
@@ -443,7 +487,9 @@ export function useCustomSettings(
             },
           }),
         );
-        await loadSettings();
+        const rows = await loadSettings();
+        if (broadcastMemoryWrites)
+          sectionListeners.forEach((refresh) => refresh(connection, rows));
         return true;
       } catch (err) {
         console.error(`Failed to ${type}:`, err);
@@ -459,7 +505,7 @@ export function useCustomSettings(
         setIsLoading(false);
       }
     },
-    [callCustomRequest, loadSettings, t],
+    [callCustomRequest, loadSettings, t, broadcastMemoryWrites, connection],
   );
 
   const sections = useMemo(() => {
