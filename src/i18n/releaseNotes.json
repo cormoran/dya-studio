@@ -4,6 +4,15 @@
       "version": "upcoming",
       "date": null,
       "changes": {
+        "major": [],
+        "minor": [],
+        "patch": []
+      }
+    },
+    {
+      "version": "2026.12.25.0",
+      "date": "2026-12-25",
+      "changes": {
         "major": [
           {
             "en": "Macros and combos have moved from the Macro&Combo tab to Keymap, where you can save them together with key assignments.",
