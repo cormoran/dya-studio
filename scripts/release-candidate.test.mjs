@@ -178,3 +178,27 @@ test("release CI checks out the head for Web, Demo, Renode and overlays", () => 
       );
   }
 });
+
+test("release stages only the public widget key and keeps the AI API separate", () => {
+  const yaml = readFileSync(".github/workflows/release.yml", "utf8");
+  assert.match(
+    yaml,
+    /VITE_SETTINGS_AI_RELEASE_SITE_KEY: \$\{\{ vars\.SETTINGS_AI_RELEASE_SITE_KEY \}\}/,
+  );
+  assert.doesNotMatch(
+    yaml,
+    /TURNSTILE_SECRET|OPENROUTER_API_KEY|VITE_SETTINGS_AI_TURNSTILE_SITE_KEY/,
+  );
+  const api = readFileSync("wrangler.ai-release.toml", "utf8");
+  assert.doesNotMatch(api, /\[assets\]|dya-studio-dev/);
+  assert.match(api, /workers_dev = false/);
+  assert.match(api, /preview_urls = false/);
+  assert.match(api, /required = \["TURNSTILE_SECRET"\]/);
+  assert.match(api, /SETTINGS_AI_GATEWAY = "dya-studio-release"/);
+  const origin = "https://studio.dya.cormoran.works";
+  assert.ok(api.includes('SETTINGS_AI_ORIGIN = "' + origin + '"'));
+  assert.deepEqual(
+    JSON.parse(api.match(/routes = (\[[^\]]*\])/)[1].replace(/,\s*\]/, "]")),
+    [origin + "/api/settings-ai", origin + "/api/settings-ai/session"],
+  );
+});

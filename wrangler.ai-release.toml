@@ -1,0 +1,28 @@
+# Owner-managed API only. The gated release service publishes the static site.
+name = "dya-studio-settings-ai"
+main = "scripts/settingsAiWorker.ts"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+routes = [
+  "https://studio.dya.cormoran.works/api/settings-ai",
+  "https://studio.dya.cormoran.works/api/settings-ai/session",
+]
+
+[vars]
+SETTINGS_AI_ORIGIN = "https://studio.dya.cormoran.works"
+SETTINGS_AI_GATEWAY = "dya-studio-release"
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "CLIENTS"
+class_name = "AiClient"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AiClient"]
+
+[secrets]
+required = ["TURNSTILE_SECRET"]

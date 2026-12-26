@@ -1,3 +1,5 @@
+import { settingsAiSiteKey } from "./settingsAiSiteKey";
+
 /**
  * Build-time flag for RPC debug logging, isolated in its own module.
  *
@@ -59,8 +61,10 @@ export const ABYSS_BASE_URL: string =
 export const SETTINGS_AI_CODEX =
   import.meta.env.VITE_SETTINGS_AI_PROVIDER === "codex";
 
-// The dev Worker serves AI only on its canonical origin. PR previews are static.
-export const AI_SITE_KEY: string =
-  import.meta.env.VITE_BUILD_LABEL === "Dev"
-    ? import.meta.env.VITE_SETTINGS_AI_TURNSTILE_SITE_KEY || ""
-    : "";
+// A staged release is served at a different origin until owner approval.
+export const AI_SITE_KEY = settingsAiSiteKey(
+  globalThis.location?.origin,
+  BUILD_LABEL,
+  import.meta.env.VITE_SETTINGS_AI_TURNSTILE_SITE_KEY,
+  import.meta.env.VITE_SETTINGS_AI_RELEASE_SITE_KEY,
+);

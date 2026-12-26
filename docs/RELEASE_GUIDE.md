@@ -11,6 +11,14 @@ for each additional release on the same day (e.g. `2026.04.01.0`,
 `2026.04.01.1`). The version is decided by the release CI at dispatch time — you
 never set it by hand.
 
+## Optional AI support
+
+Follow the [production AI setup guide](SETTINGS_AI_RELEASE.md) for the
+reviewed release revision. The owner deploys the two API routes separately.
+Set the public `SETTINGS_AI_RELEASE_SITE_KEY` variable in the
+`cloudflare-release` environment before staging to enable AI on the live
+site. An empty variable leaves AI disabled. The review URL does not run AI.
+
 ## How a release happens
 
 First complete and merge the dedicated release-notes PR described below. Then

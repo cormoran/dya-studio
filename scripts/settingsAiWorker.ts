@@ -15,11 +15,12 @@ import {
 } from "./settingsAiBackend";
 import type { PublicAiError } from "../src/lib/settingsAiErrors";
 
-const origin = "https://dya-studio-dev.cormoran707.workers.dev";
 const api = "/api/settings-ai";
 const duration = 1800;
 const cookie = "__Host-dya-ai";
 type Env = {
+  SETTINGS_AI_ORIGIN: string;
+  SETTINGS_AI_GATEWAY: string;
   TURNSTILE_SECRET?: string;
   CLIENTS: {
     idFromName(name: string): unknown;
@@ -56,7 +57,7 @@ export default {
     const url = new URL(request.url);
     const ip = request.headers.get("CF-Connecting-IP");
     if (
-      url.origin !== origin ||
+      url.origin !== env.SETTINGS_AI_ORIGIN ||
       ![api, api + "/session"].includes(url.pathname) ||
       request.method !== "POST" ||
       !ip ||
@@ -66,7 +67,8 @@ export default {
         "application/json"
     )
       return fail("verification", 403);
-    if (!env.TURNSTILE_SECRET) return fail("verification", 503);
+    if (!env.TURNSTILE_SECRET || !env.SETTINGS_AI_GATEWAY)
+      return fail("verification", 503);
     return env.CLIENTS.get(env.CLIENTS.idFromName(ip)).fetch(request);
   },
 };
@@ -230,7 +232,9 @@ export class AiClient {
           if (!allowance.ok) throw Error();
           const global = (await allowance.json()) as { retry: number };
           if (global.retry) return { error: "quota", retry: global.retry };
-          const response = await this.env.AI.gateway("dya-studio-dev").run(
+          const response = await this.env.AI.gateway(
+            this.env.SETTINGS_AI_GATEWAY,
+          ).run(
             {
               provider: "openrouter",
               endpoint: "chat/completions",

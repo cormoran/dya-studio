@@ -38,9 +38,12 @@ function setup() {
       },
     };
   }
+  const gateway = jest.fn(() => ({ run: provider }));
   const env = {
+    SETTINGS_AI_ORIGIN: origin,
+    SETTINGS_AI_GATEWAY: "dya-studio-dev",
     TURNSTILE_SECRET: "test-secret",
-    AI: { gateway: () => ({ run: provider }) },
+    AI: { gateway },
     CLIENTS: {
       idFromName: jest.fn((ip: string) => ip),
       get: (id: unknown): AiClient =>
@@ -155,6 +158,41 @@ test("does not serve the AI API on preview origins", async () => {
     );
   }
   expect(env.CLIENTS.idFromName).not.toHaveBeenCalled();
+});
+test("release accepts only its own host, proof and gateway", async () => {
+  const { request, env, provider } = setup();
+  const host = "studio.dya.cormoran.works";
+  const release = "https://" + host;
+  expect((await request("/session", {}, "", release, release)).status).toBe(
+    403,
+  );
+  env.SETTINGS_AI_ORIGIN = release;
+  env.SETTINGS_AI_GATEWAY = "dya-studio-release";
+  expect((await request("/session", {})).status).toBe(403);
+  expect((await request("/session", {}, "", origin, release)).status).toBe(403);
+  const verify = () =>
+    request("/session", { token: "test" }, "", release, release);
+  jest
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(valid))
+    .mockResolvedValueOnce(Response.json({ ...valid, hostname: host }));
+  expect((await verify()).status).toBe(403);
+  const cookie = (await verify()).headers.get("set-cookie")!.split(";")[0];
+  const messages = [
+    {
+      role: "user",
+      content: JSON.stringify({ tab: "home", full: {}, request: "help" }),
+    },
+  ];
+  expect((await request("", messages, cookie, release, release)).status).toBe(
+    200,
+  );
+  expect(env.AI.gateway).toHaveBeenCalledWith("dya-studio-release");
+  env.SETTINGS_AI_GATEWAY = "";
+  expect((await request("", messages, cookie, release, release)).status).toBe(
+    503,
+  );
+  expect(provider).toHaveBeenCalledTimes(1);
 });
 test("limits requests before calling Siteverify", async () => {
   const verify = jest.spyOn(globalThis, "fetch");
