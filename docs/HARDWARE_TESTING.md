@@ -41,7 +41,23 @@ When enabled, release preparation dispatches the same workflow on `main`
 after the release App opens the PR. It supplies the PR, candidate SHA and
 preparation run ID. The request job verifies the candidate and selects the
 profile from changes since the last release. Unknown or broad changes require
-the full profile.
+the full profile. For releases, quick, standard and full describe change risk
+and guide additional testing. All three require the same physical checks on
+the exact candidate and request.
+
+| Result input | Evidence required for a release                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `usb`        | Connect via USB, save a representative edit, reset the device, reconnect and read back the saved value.        |
+| `ble`        | Repeat over BLE with a fresh connection after reset. A simulated connection or USB result cannot substitute.   |
+| `split`      | Connect both halves, verify settings synchronization and confirm the expected state after restarting the pair. |
+| `restored`   | Verify restoration of the fixtures and host state after the required checks.                                   |
+
+Keep physical HID, encoder and trackball actuation, the complete firmware
+matrix, exhaustive persistence, power interruption and endurance testing in
+separate hardware reports. Record untested coverage explicitly. Missing
+extended coverage alone does not block promotion. Investigate observed
+failures before publishing. Keep failures and the original plan when scope
+changes. Never turn an unrun case into a pass.
 
 A delivered request is pending until a result is recorded. The status and the
 request run display the PR revision, request ID, and profile.
@@ -64,6 +80,11 @@ failures as incomplete. Emulator and demo checks provide separate evidence.
 The repository owner dispatches **Record hardware test result** from `main`
 with the PR number, exact head SHA, and request ID. Select the observed result.
 Select `success` and confirm restoration after every required check passes.
+For release PRs also check all three release boxes (CLI flags
+`-f usb=true -f ble=true -f split=true -f restored=true`). These are owner
+attestations. Keep the underlying evidence in the private test environment.
+A missing confirmation rejects the submission before writing a status.
+Ordinary PRs, including manual full runs, retain their existing scope.
 Use `failure` for a failed check and `error` when testing could not complete.
 A request can accept a result for eight hours. An hourly job marks overdue requests on current open PR heads as errors. Request a new run for a changed
 revision, missed deadline, or failed delivery.
@@ -125,7 +146,7 @@ Use [the typed scenario](../scripts/hardware/fixture.ts) with the [USB-only fixt
 The adapter opens the real browser chooser, verifies that the intended fixture is present and checks its installed firmware against the expected SHA-256. Record the Studio head SHA separately. Map fresh reads to the complete Base binding list in position order, including non-rendered positions. Reject missing values. Use visible Studio controls for edits, Save and Reboot. Do not accept a stale page, a simulated serial connection or a second reader.
 
 - `focused` checks the unlocked USB fixture and a fresh read of an unchanged keymap.
-- `persistence` changes only position zero from A to F, checks its neighbours, saves, reads back, waits twelve seconds, reboots and reads again after USB re-enumeration. The inverse change must survive the same cycle. The budget is two saves and two reboots. This is one scenario in a full profile.
+- `persistence` changes only position zero from A to F, checks its neighbours, saves, reads back, waits twelve seconds, reboots and reads again after USB re-enumeration. The inverse change must survive the same cycle. The budget is two saves and two reboots. This covers only the USB persistence portion of the release checks.
 
 Enforce bounded operations and a hard deadline in the private supervisor. Stop edits on any unexpected response. Verify the original fixture state independently, including after a failed test. Always close the browser, verify the original image and settings, and release the lease in that order. The scenario's return value describes only its checks. Report hardware success after all required scenarios and outer cleanup have succeeded. Keep failure traces and device identifiers private.
 
