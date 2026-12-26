@@ -3,6 +3,7 @@
  *
  * Renders a non-key physical module from the physical layouts subsystem.
  */
+import { BindingPreviewTooltip } from "./BindingPreviewTooltip";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import {
@@ -90,13 +91,12 @@ export function PhysicalLayoutModule({
     rotary && module.enabled && module.sensorIndex !== undefined
       ? encoder(module.sensorIndex)
       : undefined;
-  const inline =
-    binding &&
+  const diameter =
     (Math.min(module.attrs.width, module.attrs.height) *
       BASE_UNIT_SIZE *
       scale) /
-      100 >=
-      INLINE_ENCODER_SIZE;
+    100;
+  const inline = binding && diameter >= INLINE_ENCODER_SIZE;
   const frame = `physical-layout-module absolute border pointer-events-auto flex flex-col items-center justify-center gap-1
     ${module.enabled ? "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text)]" : "bg-[var(--color-surface)]/70 border-dashed border-[var(--color-text-muted)]/40 text-[var(--color-text-muted)] opacity-70"}
     ${isRound ? "rounded-full" : "rounded-lg"}`;
@@ -109,6 +109,13 @@ export function PhysicalLayoutModule({
         role="group"
         aria-label={binding.label}
       >
+        <span
+          aria-hidden="true"
+          className="absolute pointer-events-none top-[34%] -translate-y-1/2 w-[72%] text-center leading-[1.1] font-medium break-words line-clamp-2"
+          style={{ fontSize: Math.min(11, diameter * 0.12) }}
+        >
+          {binding.name}
+        </span>
         <Directions binding={binding} inline />
       </div>
     );
@@ -248,12 +255,11 @@ function Directions({
         const clockwise = direction === "clockwise";
         const label = t(clockwise ? "Clockwise" : "Counter-clockwise");
         const value = clockwise ? binding.cw : binding.ccw;
-        return (
+        const button = (
           <button
             key={direction}
             type="button"
             aria-label={`${binding.label} · ${label}: ${value}`}
-            title={`${label}: ${value}`}
             onClick={() => {
               close?.();
               binding.edit(direction);
@@ -274,6 +280,17 @@ function Directions({
               {value}
             </span>
           </button>
+        );
+        return inline ? (
+          <BindingPreviewTooltip
+            key={direction}
+            context={`${binding.name} · ${label}`}
+            value={value}
+          >
+            {button}
+          </BindingPreviewTooltip>
+        ) : (
+          button
         );
       })}
     </div>

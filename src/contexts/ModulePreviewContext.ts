@@ -1,6 +1,7 @@
 import { createContext } from "react";
 
 export interface EncoderPreview {
+  name: string;
   label: string;
   ccw: string;
   cw: string;

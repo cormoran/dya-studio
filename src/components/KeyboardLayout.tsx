@@ -5,9 +5,10 @@
  * Handles key selection, modification display, and interaction.
  * Responsive to window size with min/max limits.
  */
+import { BindingPreviewTooltip } from "./BindingPreviewTooltip";
 import { useMemo, useCallback, useState, useEffect, useRef } from "react";
 import { IconLink } from "@tabler/icons-react";
-import * as Tooltip from "@radix-ui/react-tooltip";
+
 import { PhysicalKey } from "./PhysicalKey";
 import { PhysicalLayoutModule } from "./PhysicalLayoutModule";
 import type {
@@ -452,70 +453,56 @@ export function KeyboardLayout({
           const center =
             drag?.index === combo.index ? drag.center : originalCenter;
           return center ? (
-            <Tooltip.Provider key={`combo-${combo.index}`} delayDuration={200}>
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <button
-                    type="button"
-                    className="absolute z-10 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-electric)] shadow-md hover:border-[var(--color-electric)]/60 hover:bg-[var(--color-surface-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-electric)]"
-                    {...comboDragHandlers(
-                      combo,
-                      originalCenter!,
-                      (BASE_UNIT_SIZE * scale) / 100,
-                    )}
-                    data-dragging={drag?.index === combo.index || undefined}
-                    style={{
-                      touchAction: onComboDrop ? "none" : undefined,
-                      userSelect: "none",
-                      cursor: onComboDrop
-                        ? drag?.index === combo.index
-                          ? "grabbing"
-                          : "grab"
-                        : undefined,
-                      outline:
-                        drag?.index === combo.index
-                          ? `2px solid var(${drag.positions.length === 2 ? "--color-electric" : "--color-warning"})`
-                          : undefined,
-                      width: BASE_UNIT_SIZE * scale * 0.5,
-                      height: BASE_UNIT_SIZE * scale * 0.5,
-                      left:
-                        (center.x / 100) * BASE_UNIT_SIZE * scale +
-                        bounds.offsetX -
-                        BASE_UNIT_SIZE * scale * 0.25,
-                      top:
-                        (center.y / 100) * BASE_UNIT_SIZE * scale +
-                        bounds.offsetY -
-                        BASE_UNIT_SIZE * scale * 0.25,
-                    }}
-                    onClick={() => onComboClick?.(combo)}
-                    aria-label={`${t("Combo")} ${combo.name || combo.index}: ${label}`}
-                  >
-                    <IconLink
-                      className="absolute left-px top-px"
-                      size={7}
-                      aria-hidden="true"
-                    />
-                    <span className="flex h-full w-full items-center justify-center truncate px-0.5 text-[10px] font-semibold leading-none">
-                      {label}
-                    </span>
-                  </button>
-                </Tooltip.Trigger>
-                <Tooltip.Portal>
-                  <Tooltip.Content
-                    className="px-3 py-2 rounded bg-[var(--color-surface-elevated)] border border-[var(--color-border)] text-xs text-[var(--color-text-secondary)] shadow-lg z-50 max-w-xs"
-                    sideOffset={5}
-                  >
-                    <span className="text-[var(--color-text-muted)]">
-                      {t("Combo")}:{" "}
-                    </span>
-                    <span>
-                      {combo.name || `${t("Combo")} ${combo.index}`} · {label}
-                    </span>
-                    <Tooltip.Arrow className="fill-[var(--color-surface-elevated)]" />
-                  </Tooltip.Content>
-                </Tooltip.Portal>
-              </Tooltip.Root>
-            </Tooltip.Provider>
+            <BindingPreviewTooltip
+              key={`combo-${combo.index}`}
+              context={t("Combo")}
+              value={`${combo.name || `${t("Combo")} ${combo.index}`} · ${label}`}
+            >
+              <button
+                type="button"
+                className="absolute z-10 rounded border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-electric)] shadow-md hover:border-[var(--color-electric)]/60 hover:bg-[var(--color-surface-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-electric)]"
+                {...comboDragHandlers(
+                  combo,
+                  originalCenter!,
+                  (BASE_UNIT_SIZE * scale) / 100,
+                )}
+                data-dragging={drag?.index === combo.index || undefined}
+                style={{
+                  touchAction: onComboDrop ? "none" : undefined,
+                  userSelect: "none",
+                  cursor: onComboDrop
+                    ? drag?.index === combo.index
+                      ? "grabbing"
+                      : "grab"
+                    : undefined,
+                  outline:
+                    drag?.index === combo.index
+                      ? `2px solid var(${drag.positions.length === 2 ? "--color-electric" : "--color-warning"})`
+                      : undefined,
+                  width: BASE_UNIT_SIZE * scale * 0.5,
+                  height: BASE_UNIT_SIZE * scale * 0.5,
+                  left:
+                    (center.x / 100) * BASE_UNIT_SIZE * scale +
+                    bounds.offsetX -
+                    BASE_UNIT_SIZE * scale * 0.25,
+                  top:
+                    (center.y / 100) * BASE_UNIT_SIZE * scale +
+                    bounds.offsetY -
+                    BASE_UNIT_SIZE * scale * 0.25,
+                }}
+                onClick={() => onComboClick?.(combo)}
+                aria-label={`${t("Combo")} ${combo.name || combo.index}: ${label}`}
+              >
+                <IconLink
+                  className="absolute left-px top-px"
+                  size={7}
+                  aria-hidden="true"
+                />
+                <span className="flex h-full w-full items-center justify-center truncate px-0.5 text-[10px] font-semibold leading-none">
+                  {label}
+                </span>
+              </button>
+            </BindingPreviewTooltip>
           ) : null;
         })}
       </div>

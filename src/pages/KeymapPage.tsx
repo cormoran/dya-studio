@@ -64,6 +64,7 @@ import { useRuntimeTapDance } from "../hooks/useRuntimeTapDance";
 import {
   SensorRotationConfig,
   type EncoderEditor,
+  type EncoderTarget,
 } from "../components/SensorRotationConfig";
 import { LoadingIndicator } from "../components/LoadingIndicator";
 import { useKeymap, getKeymapLoadingLabel } from "../hooks/useKeymap";
@@ -169,9 +170,13 @@ export function KeymapPage({
   const [isApplyingBinding, setIsApplyingBinding] = useState(false);
   const applyingBindingRef = useRef(false);
   const selectionRevision = useRef(0);
+  const [encoderTarget, setEncoderTarget] = useState<EncoderTarget | null>(
+    null,
+  );
   const closeSelector = useCallback(() => {
     selectionRevision.current += 1;
     setShowKeycodeSelector(false);
+    setEncoderTarget(null);
     setSelectedKeyPosition(null);
   }, []);
   useEffect(() => {
@@ -225,10 +230,10 @@ export function KeymapPage({
   const [sharedFloatingPosition, setSharedFloatingPosition] =
     useState<FloatingWindowPosition>();
   useEffect(() => {
-    if (!showKeycodeSelector && !showComboBindingSelector) {
+    if (!showKeycodeSelector && !showComboBindingSelector && !encoderTarget) {
       setSharedFloatingPosition(undefined);
     }
-  }, [showComboBindingSelector, showKeycodeSelector]);
+  }, [showComboBindingSelector, showKeycodeSelector, encoderTarget]);
   const comboEditor = useComboEditor({
     immediate: true,
     runtimeCombo,
@@ -370,6 +375,7 @@ export function KeymapPage({
       withUnlock(() => {
         selectionRevision.current += 1;
         setShowComboBindingSelector(false);
+        setEncoderTarget(null);
         setSelectedKeyPosition(keyPosition);
         setShowKeycodeSelector(true);
       }),
@@ -443,6 +449,7 @@ export function KeymapPage({
     closeSelector();
   }, [
     selectedLayerIndex,
+    currentLayer?.id,
     currentLayout,
     connection.isConnected,
     isTabActive,
@@ -576,6 +583,7 @@ export function KeymapPage({
           return false;
         comboEditor.clearModified();
         setShowComboEditor(false);
+        setEncoderTarget(null);
         setShowComboBindingSelector(false);
         return true;
       } finally {
@@ -878,7 +886,7 @@ export function KeymapPage({
     selectorMode === "floating" &&
     isTabActive &&
     connection.isConnected &&
-    (showKeycodeSelector || showComboBindingSelector);
+    (showKeycodeSelector || showComboBindingSelector || encoderTarget !== null);
   useLayoutEffect(() => {
     if (sheetOpen && mobile && pageRef.current) pageRef.current.scrollTop = 0;
   }, [sheetOpen, mobile]);
@@ -910,6 +918,42 @@ export function KeymapPage({
     selectedKeyPosition,
     mobile,
   ]);
+
+  const modeSwitch =
+    selectorMode === "floating" ? (
+      <EditorTooltip
+        content={t("Edit in a dialog that covers the keyboard preview")}
+      >
+        <button
+          type="button"
+          className="p-1 rounded hover:bg-[var(--color-border)]"
+          aria-label={t("Dialog mode")}
+          onClick={() => setSelectorMode("modal")}
+        >
+          <IconArrowsMaximize size={16} />
+        </button>
+      </EditorTooltip>
+    ) : (
+      <EditorTooltip
+        content={t(
+          mobile
+            ? "Edit in a bottom sheet below the keyboard preview"
+            : "Edit beside the keyboard preview while keeping it visible",
+        )}
+      >
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 p-1 sm:px-2 rounded hover:bg-[var(--color-border)]"
+          aria-label={t(mobile ? "Sheet mode" : "Floating mode")}
+          onClick={() => setSelectorMode("floating")}
+        >
+          <IconAppWindow size={16} />
+          <span className="hidden whitespace-nowrap text-xs sm:inline">
+            {t("Floating mode")}
+          </span>
+        </button>
+      </EditorTooltip>
+    );
 
   return createElement(
     RuntimeBehaviorContext.Provider,
@@ -1264,6 +1308,21 @@ export function KeymapPage({
             {currentLayer && (
               <SensorRotationConfig
                 aiRef={encoderRef}
+                selector={{
+                  target: isTabActive ? encoderTarget : null,
+                  onChange: (target) => {
+                    if (target) {
+                      closeSelector();
+                      setShowComboBindingSelector(false);
+                    }
+                    setEncoderTarget(target);
+                  },
+                  presentation: selectorMode,
+                  toolbar: modeSwitch,
+                  floatingAnchorRef: keymapContentAnchorRef,
+                  floatingPosition: sharedFloatingPosition,
+                  onFloatingPositionChange: setSharedFloatingPosition,
+                }}
                 selectedLayerId={currentLayer.id}
                 behaviors={keymap.behaviors}
                 layers={layersForSelector}
@@ -2024,40 +2083,7 @@ export function KeymapPage({
                 <IconLink size={16} />
               </button>
             </EditorTooltip>
-            {selectorMode === "floating" ? (
-              <EditorTooltip
-                content={t("Edit in a dialog that covers the keyboard preview")}
-              >
-                <button
-                  type="button"
-                  className="p-1 rounded hover:bg-[var(--color-border)]"
-                  aria-label={t("Dialog mode")}
-                  onClick={() => setSelectorMode("modal")}
-                >
-                  <IconArrowsMaximize size={16} />
-                </button>
-              </EditorTooltip>
-            ) : (
-              <EditorTooltip
-                content={t(
-                  mobile
-                    ? "Edit in a bottom sheet below the keyboard preview"
-                    : "Edit beside the keyboard preview while keeping it visible",
-                )}
-              >
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1.5 p-1 sm:px-2 rounded hover:bg-[var(--color-border)]"
-                  aria-label={t(mobile ? "Sheet mode" : "Floating mode")}
-                  onClick={() => setSelectorMode("floating")}
-                >
-                  <IconAppWindow size={16} />
-                  <span className="hidden whitespace-nowrap text-xs sm:inline">
-                    {t("Floating mode")}
-                  </span>
-                </button>
-              </EditorTooltip>
-            )}
+            {modeSwitch}
           </div>
         }
       />

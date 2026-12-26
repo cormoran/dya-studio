@@ -191,6 +191,28 @@ describe("SensorRotationConfig", () => {
     },
   );
 
+  test("shows the encoder name and the full directional binding tooltip", async () => {
+    const [module] = rotaryEncoderPresentation(
+      { enabled: true, attrs: { size: 150, x: 0, y: 0 } },
+      1,
+    );
+    const { user } = await setupSensors(
+      2,
+      <div data-testid="preview">
+        <PhysicalLayoutModule module={module} />
+      </div>,
+    );
+    const preview = within(screen.getByTestId("preview"));
+    expect(await preview.findByText("Encoder 2")).toBeVisible();
+    const cw = preview.getByRole("button", { name: /Clockwise: A/ });
+    expect(cw).not.toHaveAttribute("title");
+    await user.hover(cw);
+    await advanceTime(250);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Encoder 2 · Clockwise: A",
+    );
+  });
+
   test.each([1, 0.5])(
     "opens the matching preview direction at scale %s",
     async (scale) => {
