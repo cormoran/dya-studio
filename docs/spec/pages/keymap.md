@@ -190,6 +190,7 @@ Rename の失敗変形: Demo で ASCII 32文字（advertised max length）を入
 - KM-I01: 別の layer/position に binding を誤適用しない。前後 2 キーと別 layer を比較（KM-R01、S1）。
 - KM-I02: floating の失敗時は選択を進めない。先行 RPC 完了で後から選んだキーを移動させない。二重適用を抑止する（S1 applyingBindingRef/selectionRevision、S4）。通常 Demo の即時応答だけでは検証できない。
 - KM-I03: mode 切替・矢印・floating の Escape だけで draft を書き込まない（S4）。modal は変更済み draft を Close/Escape で適用するが、無変更 Close/Escape では書き込まない（S3 handleOpenChange）。
+- KM-013（2026-12-26 ユーザー要求）: OS 配列の「JIS ローマ字」(JIS Romaji) は既存の保存値 `JIS` を引き継ぐ。「JIS かな」(JIS Kana) は `JIS_KANA` としてブラウザに保存し、再読込後も維持する。プレビューの通常キーは英字などを左上、かなを右下に併記する（例 A と ち）。別のキー位置へ移しても割当の文字に追従する。根拠は [keyboardLayouts](../../../src/lib/keyboardLayouts.ts)、[PhysicalKey](../../../src/components/PhysicalKey.tsx)。
 - KM-I04: OS Layout の変更だけで device binding を変更しない（S1 の説明、表示用 context）。
 - KM-I05: editor header の layer/position/binding は現在選択中のキーと一致し、同じ binding の別キーを区別できる（KM-R04/KM-019）。
 - KM-I06: combo preview の対象と editor slot は一致し、非隣接 badge はキー binding のクリック対象を奪わない。combo の番号は card と preview で同じ slot順の 1 始まり、header Save/Discard は keymap と combo のどちらかが dirty なら両方を扱う（KM-007/008/020〜022）。

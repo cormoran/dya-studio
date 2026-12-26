@@ -1140,12 +1140,14 @@ describe("KeymapPage", () => {
         within(dropdown).getByLabelText("OS Layout"),
         "JIS",
       );
-      expect(trigger).toHaveTextContent("OS JIS");
+      expect(trigger).toHaveTextContent("OS JIS Romaji");
       expect(dropdown).toBeInTheDocument();
       await user.keyboard("{Escape}");
       expect(trigger).toHaveFocus();
       await user.click(trigger);
       expect(screen.getByLabelText("OS Layout")).toHaveValue("JIS");
+      await user.selectOptions(screen.getByLabelText("OS Layout"), "JIS_KANA");
+      expect(trigger).toHaveTextContent("OS JIS Kana");
       await user.selectOptions(screen.getByLabelText("OS Layout"), "US");
       expect(mockUseKeymap().setBinding).not.toHaveBeenCalled();
       expect(setActiveLayout).toHaveBeenCalledTimes(1);

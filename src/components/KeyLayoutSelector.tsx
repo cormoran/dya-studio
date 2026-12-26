@@ -13,7 +13,11 @@ import {
   type KeyLayoutItem,
 } from "../lib/keyLayout";
 import { getKeycodeByCode } from "../lib/keycodes";
-import { mapToLayout, type KeyboardLayoutType } from "../lib/keyboardLayouts";
+import {
+  getKanaLegend,
+  mapToLayout,
+  type KeyboardLayoutType,
+} from "../lib/keyboardLayouts";
 import { useLanguage } from "../hooks/useLanguage";
 
 interface KeyLayoutSelectorProps {
@@ -35,7 +39,9 @@ export function KeyLayoutSelector({
 }: KeyLayoutSelectorProps) {
   const { t } = useLanguage();
   const keyLayout =
-    keyboardLayout === "JIS" ? KEY_LAYOUT_70_JIS : KEY_LAYOUT_70;
+    keyboardLayout === "JIS" || keyboardLayout === "JIS_KANA"
+      ? KEY_LAYOUT_70_JIS
+      : KEY_LAYOUT_70;
 
   const renderKey = (item: KeyLayoutItem, index: number) => {
     if (isSpacer(item)) {
@@ -54,7 +60,8 @@ export function KeyLayoutSelector({
     const keycode = getKeycodeByCode(item.code);
     const mapped = keycode ? mapToLayout(keycode, keyboardLayout) : undefined;
     const label = mapped?.displayName ?? `0x${item.code.toString(16)}`;
-    const name = mapped?.name ?? label;
+    const legend = getKanaLegend(label);
+    const name = legend ? label : (mapped?.name ?? label);
     const isSelected = selectedCode === item.code;
 
     return (
@@ -109,7 +116,16 @@ export function KeyLayoutSelector({
           <span
             className={`relative truncate text-[10px] font-medium leading-tight tablet:text-xs ${isIsoEnter ? "ml-[16.666667%]" : ""}`}
           >
-            {label}
+            {legend ? (
+              <>
+                {legend.primary}
+                <span className="block text-[0.9em] opacity-85">
+                  {legend.kana}
+                </span>
+              </>
+            ) : (
+              label
+            )}
           </span>
         </button>
       </div>

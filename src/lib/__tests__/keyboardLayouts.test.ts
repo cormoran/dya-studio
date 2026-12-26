@@ -20,15 +20,27 @@ describe("keyboardLayouts", () => {
   describe("getAvailableLayouts", () => {
     it("should return all layouts", () => {
       const layouts = getAvailableLayouts();
-      expect(layouts).toEqual(["US", "JIS", "US_JP"]);
+      expect(layouts).toEqual(["US", "JIS", "JIS_KANA", "US_JP"]);
     });
   });
 
   describe("getLayoutLabel", () => {
     it("should return correct labels for layouts", () => {
       expect(getLayoutLabel("US")).toBe("US (ANSI)");
-      expect(getLayoutLabel("JIS")).toBe("JIS (Japanese)");
+      expect(getLayoutLabel("JIS")).toBe("JIS Romaji");
+      expect(getLayoutLabel("JIS_KANA")).toBe("JIS Kana");
     });
+  });
+
+  it("persists kana independently and retains JIS special keys", () => {
+    saveKeyboardLayout("JIS_KANA");
+    expect(getSavedKeyboardLayout()).toBe("JIS_KANA");
+    expect(getLayoutDisplayName(0x04, "JIS_KANA")).toBe("A ち");
+    expect(getLayoutDisplayName(0x14, "JIS_KANA")).toBe("Q た");
+    expect(getLayoutDisplayName(0x1d, "JIS_KANA")).toBe("Z つ");
+    expect(getLayoutDisplayName(0x1e, "JIS_KANA")).toBe("1! ぬ");
+    expect(getLayoutDisplayName(0x87, "JIS_KANA")).toBe("\\_ ろ");
+    expect(getLayoutDisplayName(0x35, "JIS_KANA")).toBe("半/全");
   });
 
   describe("getLayoutDisplayName", () => {

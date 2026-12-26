@@ -27,7 +27,7 @@ describe("page-aware binding formatting", () => {
     [0x0101006f, "LC(0x1006F)"],
     [0x7ffff, "0x7FFFF"],
   ])("formats %s without aliasing another HID page", (value, expected) => {
-    for (const keyboardLayout of ["US", "JIS", "US_JP"] as const) {
+    for (const keyboardLayout of ["US", "JIS", "JIS_KANA", "US_JP"] as const) {
       expect(
         formatBehaviorBinding(binding(value), behavior, { keyboardLayout }),
       ).toBe(expected);
