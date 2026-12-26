@@ -110,8 +110,8 @@ const ja: Record<string, string> = {
   "Build compatible firmware": "対応ファームウェアを作る",
   "AI prompt to build DYA Studio-compatible ZMK firmware":
     "DYA Studio 対応 ZMK ファームウェア作成 AI プロンプト",
-  "Paste this prompt into Codex Work, Claude Cowork, or Muse to build UF2 firmware for your keyboard.":
-    "Codex Work、Claude Cowork、Muse にこのプロンプトを貼り付けると、キーボードに書き込む UF2 ファイルの作成を依頼できます。",
+  "Paste into Codex Work, Claude Cowork, or Muse to build a UF2.":
+    "Codex Work・Claude Cowork・Muse に貼り付けて UF2 を作成できます。",
   "Flash AI-generated firmware at your own risk.":
     "AI が生成したファームウェアの書き込みは自己責任です。",
   "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
@@ -121,8 +121,10 @@ const ja: Record<string, string> = {
   "Current zmk-config repository": "現在の zmk-config リポジトリ",
   "Enter an HTTPS GitHub repository URL, such as https://github.com/owner/zmk-config.":
     "https://github.com/owner/zmk-config のような GitHub リポジトリの HTTPS URL を入力してください。",
-  "Use your own config if you have one. Any prefilled link is the keyboard maker’s reference repository.":
-    "自分の設定リポジトリがあれば、その URL を入力してください。自動入力された URL はキーボード作者の公式リポジトリです。",
+  "Enter the URL of your own config if you have one.":
+    "自分の設定リポジトリがあれば、その URL を入力してください。",
+  "The prefilled URL is the keyboard maker’s official repository.":
+    "自動入力された URL はキーボード作者の公式リポジトリです。",
   "Features ({{selected}} of {{total}} selected)":
     "対応させる機能（{{total}} 件中 {{selected}} 件選択）",
   "Firmware prompt": "ファームウェア作成プロンプト",
@@ -2085,8 +2087,8 @@ const zh: Record<string, string> = {
   "Build compatible firmware": "构建兼容固件",
   "AI prompt to build DYA Studio-compatible ZMK firmware":
     "构建兼容 DYA Studio 的 ZMK 固件的 AI 提示词",
-  "Paste this prompt into Codex Work, Claude Cowork, or Muse to build UF2 firmware for your keyboard.":
-    "将此提示词粘贴到 Codex Work、Claude Cowork 或 Muse，为键盘构建可刷写的 UF2 固件。",
+  "Paste into Codex Work, Claude Cowork, or Muse to build a UF2.":
+    "粘贴到 Codex Work、Claude Cowork 或 Muse 即可构建 UF2。",
   "Flash AI-generated firmware at your own risk.":
     "刷写 AI 生成的固件风险自负。",
   "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
@@ -2096,8 +2098,10 @@ const zh: Record<string, string> = {
   "Current zmk-config repository": "当前 zmk-config 仓库",
   "Enter an HTTPS GitHub repository URL, such as https://github.com/owner/zmk-config.":
     "请输入 GitHub 仓库的 HTTPS 地址，例如 https://github.com/owner/zmk-config。",
-  "Use your own config if you have one. Any prefilled link is the keyboard maker’s reference repository.":
-    "如果有自己的配置仓库，请使用其地址。自动填写的地址是键盘作者的官方参考仓库。",
+  "Enter the URL of your own config if you have one.":
+    "如果有自己的配置仓库，请输入其地址。",
+  "The prefilled URL is the keyboard maker’s official repository.":
+    "自动填写的地址是键盘作者的官方仓库。",
   "Features ({{selected}} of {{total}} selected)":
     "所需功能（已选 {{selected}} / {{total}} 项）",
   "Firmware prompt": "固件构建提示词",

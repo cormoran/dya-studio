@@ -1,7 +1,12 @@
 import { useContext, useId, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { IconBulb, IconCopy, IconX } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconBulb,
+  IconCopy,
+  IconX,
+} from "@tabler/icons-react";
 import { ConnectionContext } from "../../contexts/DeviceConnectionContext";
 import { useLanguage } from "../../hooks/useLanguage";
 import {
@@ -36,7 +41,7 @@ export function FirmwarePromptLink({ inline = false }: { inline?: boolean }) {
       </span>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-2xl sm:p-6">
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-2xl sm:p-6">
           <FirmwarePromptForm key={name} deviceName={name} />
         </Dialog.Content>
       </Dialog.Portal>
@@ -79,10 +84,8 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
           <Dialog.Title className="text-lg font-semibold">
             {t("AI prompt to build DYA Studio-compatible ZMK firmware")}
           </Dialog.Title>
-          <Dialog.Description className="text-sm text-[var(--color-text-muted)]">
-            {t(
-              "Paste this prompt into Codex Work, Claude Cowork, or Muse to build UF2 firmware for your keyboard.",
-            )}
+          <Dialog.Description className="text-xs leading-relaxed text-[var(--color-text-muted)]">
+            {t("Paste into Codex Work, Claude Cowork, or Muse to build a UF2.")}
           </Dialog.Description>
         </div>
         <Dialog.Close asChild>
@@ -119,13 +122,22 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
           id={`${repoId}-hint`}
           className="text-xs text-[var(--color-text-muted)]"
         >
-          {invalidRepo
-            ? t(
-                "Enter an HTTPS GitHub repository URL, such as https://github.com/owner/zmk-config.",
-              )
-            : t(
-                "Use your own config if you have one. Any prefilled link is the keyboard maker’s reference repository.",
-              )}
+          {invalidRepo ? (
+            t(
+              "Enter an HTTPS GitHub repository URL, such as https://github.com/owner/zmk-config.",
+            )
+          ) : (
+            <>
+              <span className="block">
+                {t("Enter the URL of your own config if you have one.")}
+              </span>
+              <span className="block">
+                {t(
+                  "The prefilled URL is the keyboard maker’s official repository.",
+                )}
+              </span>
+            </>
+          )}
         </p>
       </div>
 
@@ -166,28 +178,13 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
           </label>
           <button
             type="button"
-            className="btn-electric flex items-center gap-2 text-sm disabled:opacity-50"
+            className="ml-auto inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-[var(--color-electric)] transition-colors hover:bg-[var(--color-electric)]/10 focus-visible:outline-2 focus-visible:outline-[var(--color-electric)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
             disabled={!url || selected.length === 0}
             onClick={copyPrompt}
           >
-            <IconCopy size={16} aria-hidden="true" />
+            <IconCopy size={14} aria-hidden="true" />
             {t("Copy prompt")}
           </button>
-        </div>
-        <div className="space-y-0.5 text-xs leading-relaxed text-[var(--color-text-muted)]">
-          <p className="font-medium text-[var(--color-text)]">
-            {t("Flash AI-generated firmware at your own risk.")}
-          </p>
-          <p>
-            {t(
-              "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.",
-            )}
-          </p>
-          <p>
-            {t(
-              "Back up your settings and keep the original firmware before flashing.",
-            )}
-          </p>
         </div>
         <textarea
           id={promptId}
@@ -209,6 +206,29 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
                 )
             : ""}
         </p>
+      </div>
+
+      <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+        <IconAlertTriangle
+          size={13}
+          className="mt-0.5 shrink-0 text-[var(--color-warning)]"
+          aria-hidden="true"
+        />
+        <div className="space-y-0.5">
+          <p className="font-medium text-[var(--color-text)]">
+            {t("Flash AI-generated firmware at your own risk.")}
+          </p>
+          <p>
+            {t(
+              "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Back up your settings and keep the original firmware before flashing.",
+            )}
+          </p>
+        </div>
       </div>
     </div>
   );
