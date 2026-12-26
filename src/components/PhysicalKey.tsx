@@ -254,11 +254,9 @@ export function PhysicalKey({
           className="inline-block align-middle [&_svg]:inline-block [&_svg]:align-middle"
         >
           {legend ? (
-            <span className="inline-flex items-center gap-[0.22em] leading-none">
-              <span className="-translate-y-[0.18em] font-semibold">
-                {legend.primary}
-              </span>
-              <span className="translate-y-[0.3em] text-[0.9em] opacity-85">
+            <span className="inline-flex h-[1.9em] items-start gap-[0.42em] align-middle leading-none">
+              <span className="font-semibold">{legend.primary}</span>
+              <span className="self-end text-[0.9em] opacity-85">
                 {legend.kana}
               </span>
             </span>
