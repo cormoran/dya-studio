@@ -55,6 +55,7 @@ for (const path of [
   "buf.yaml",
   "proto/custom.proto",
   "public/keycodes.json",
+  ".github/workflows/actions.lock",
   ".github/workflows/renode-webserial-e2e.yml",
   "e2e/renode/tests/dya2/settings.spec.ts",
   "scripts/renode-workflow.test.mjs",

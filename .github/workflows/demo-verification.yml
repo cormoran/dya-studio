@@ -13,12 +13,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      # Keep scheduled and manual runs on the event revision. A release PR's
+      # head is the second parent of GitHub's synthetic test merge.
+      - name: Select the release candidate
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/run-')
+        env:
+          RELEASE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD^2)" = "$RELEASE_SHA"
+          git switch --detach HEAD^2
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
+          cache: npm
       - run: node --test scripts/hardware/*.test.mjs dashboard/*.test.mjs dashboard-worker/*.test.mjs
       - run: npm ci && npm run build
         env:
@@ -32,13 +43,13 @@ jobs:
             e2e/renode/playwright.demo.config.ts e2e/renode/timeline.ts
       - working-directory: e2e/renode
         run: npx playwright test --config playwright.demo.config.ts
-        env:
-          RECORD_ALL: ${{ (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dya-studio-release[bot]') && '1' || '0' }}
-      # Only synthetic Demo recordings. Never include hardware traces or logs.
-      - uses: actions/upload-artifact@v4
+      # Summary and readable steps only.
+      - uses: actions/upload-artifact@v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: demo-timeline-${{ github.run_attempt }}
-          path: e2e/renode/playwright-report/timeline
+          path: |
+            e2e/renode/playwright-report/timeline/summary.json
+            e2e/renode/playwright-report/timeline/index.html
           retention-days: 7
           if-no-files-found: error

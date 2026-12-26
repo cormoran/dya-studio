@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, appendFileSync } from "node:fs";
 import {
   checkCandidate,
+  checkPreparation,
+  checkReleaseSource,
   context,
   latestHardwareStatus,
   labelApproval,
@@ -57,11 +59,20 @@ export function getPr() {
   assert(/^[1-9]\d*$/.test(String(n)));
   return api("pulls/" + n);
 }
-export function candidate(pr) {
-  const run = api("actions/runs/" + releaseRun(pr));
+export function candidate(pr, draftRun) {
+  const run = api("actions/runs/" + (draftRun ?? releaseRun(pr)));
   const commit = api("commits/" + pr.head.sha);
-  checkCandidate(pr, run, commit);
-  return { base: run.head_sha, tree: commit.commit.tree.sha };
+  if (draftRun) checkReleaseSource(pr, run, commit);
+  else checkCandidate(pr, run, commit);
+  const jobs = api(
+    `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`,
+  ).jobs;
+  // The trusted workflow checkout is main at this stage, including after merge.
+  const history = execFileSync("git", ["rev-list", "--first-parent", "HEAD"], {
+    encoding: "utf8",
+  });
+  checkPreparation(run, jobs, history.split("\n"));
+  return { base: run.head_sha };
 }
 export function releaseProfile(base) {
   let last;

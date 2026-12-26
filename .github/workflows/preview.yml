@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Identify the open PR at the built commit
         id: pr
-        uses: actions/github-script@v7
+        uses: actions/github-script@v7.1.0
         with:
           script: |
             const run = context.payload.workflow_run;
@@ -83,7 +83,7 @@ jobs:
       url: ${{ steps.deploy.outputs.deployment-url }}
     steps:
       - name: Reject a changed or closed PR after approval
-        uses: actions/github-script@v7
+        uses: actions/github-script@v7.1.0
         env:
           PR_NUMBER: ${{ needs.identify.outputs.number }}
           BUILD_SHA: ${{ needs.identify.outputs.sha }}
@@ -98,7 +98,7 @@ jobs:
 
       - name: Register PR preview deployment
         id: deployment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v7.1.0
         env:
           PREVIEW_ENV: ${{ needs.identify.outputs.preview_env }}
           PR_NUMBER: ${{ needs.identify.outputs.number }}
@@ -126,14 +126,14 @@ jobs:
 
       # Only trusted base-repository configuration is checked out. Never run
       # PR code, dependencies, or lifecycle scripts in this privileged job.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
           sparse-checkout: wrangler.toml
           sparse-checkout-cone-mode: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         with:
           name: dist
           path: ${{ runner.temp }}/preview-assets
@@ -155,7 +155,7 @@ jobs:
                   raise SystemExit(f'Unsupported artifact entry: {path}')
           PY
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
 
@@ -178,7 +178,7 @@ jobs:
 
       - name: Record preview deployment result
         if: ${{ always() && steps.deployment.outputs.id != '' }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@v7.1.0
         env:
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
           UPLOAD_OUTCOME: ${{ steps.deploy.outcome }}
@@ -198,7 +198,7 @@ jobs:
             });
 
       - name: Comment PR with deployment URL
-        uses: actions/github-script@v7
+        uses: actions/github-script@v7.1.0
         env:
           PR_NUMBER: ${{ needs.identify.outputs.number }}
           BUILD_SHA: ${{ needs.identify.outputs.sha }}

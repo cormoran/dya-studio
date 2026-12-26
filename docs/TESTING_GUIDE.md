@@ -10,6 +10,12 @@ npm run test:watch        # Watch mode
 npm run test:coverage     # Coverage
 ```
 
+## GitHub Actions maintenance
+
+After adding a workflow or changing `uses:`, run `gh actions-lock` (install once with `gh extension install github/gh-actions-lock`). Review and commit the workflow changes and `.github/workflows/actions.lock` together. Run `gh actions-lock --verify` to reproduce the CI check.
+
+Set `retention-days: 1` for job handoffs and large artifacts. Keep reports and rolling history for at most seven days. The daily compatibility job starts a fresh rotation if its previous snapshot expires.
+
 ## Basic Pattern
 
 ```tsx
@@ -136,13 +142,13 @@ components/
 - See [hardware testing](HARDWARE_TESTING.md) for opt-in device requests. A delivery receipt alone proves no device behavior.
 - For the [test dashboard](spec/pages/test-dashboard.md), use the deployment URL from the **Deploy test dashboard** workflow. It publishes independently of Studio on main updates and after test completion. The time shown belongs to the snapshot. Check each result's SHA, including the recording source.
 - To reproduce Demo verification after installing root and e2e/renode dependencies and Chromium, run the commands below. The timeline under e2e/renode/playwright-report/timeline contains test steps linked to specification IDs. Demo checks reconnect and disconnect, idle timeout, output priority, keymap discard, save and reload, X inversion and the floating input test. Register each new spec ID in `e2e/renode/demo/spec-steps.ts`. The dashboard groups observed steps by ID and links to the exact specification revision. Observations are partial evidence. It cannot prove flash persistence.
-- Demo verification keeps synthetic videos on failure for ordinary PRs and for all trials on main, scheduled, manual and automated release runs. Only sanitized Demo timelines from trusted runs are eligible for the public dashboard. Never include real device traces or credentials. The dashboard Worker stops serving clips after seven days. The deployment environment can archive the validated main Demo report and clips in a private R2 bucket with a seven-day lifecycle. Configure `TEST_EVIDENCE_BUCKET` and object write access. Archiving runs independently of dashboard publication for matching Demo completion events. Inspect the archive step separately from the deployment.
+- Demo verification records steps only. Archive the sanitized timeline in private R2. See [hardware evidence](HARDWARE_EVIDENCE.md) for public scenario recordings and bucket setup.
 - **Keyboard compatibility** selects one upstream central half daily, oldest attempt first. Dispatch with model=auto or a specific shield. The rolling Actions artifact retains last attempt and last success, including both revisions. Missing history starts a new rotation. Failure video is retained for seven days when available. This uses an unlocked test build and emulated USB. Split radio, physical switches and post-reboot persistence remain separate checks.
 
 ```sh
 VITE_BASE=/ npm run build
 cd e2e/renode
-RECORD_ALL=1 npx playwright test --config playwright.demo.config.ts
+npx playwright test --config playwright.demo.config.ts
 ```
 
-**Author firmware compatibility** rotates through five pinned product configurations. Corne Wireless uses Auto Shift, so its check verifies the 36-position layout after connecting. Lily58 exercises the Q binding through save and reload. Halcyon Kyria and moNa2 v2 check the device name, unlock prompt and cancellation in Renode, without the wireless halves or keymap edits. The moNa2 central uses a simulated PMW3610 with its own CS and IRQ wiring. This does not verify pointer motion. DYA Dash V3 verifies the firmware build only. The workflow archives the resolved dependency manifest with the ELF. It never flashes a device.
+**Author firmware compatibility** rotates through five pinned product configurations. Corne Wireless uses Auto Shift, so its check verifies the 36-position layout after connecting. Lily58 exercises the Q binding through save and reload. Halcyon Kyria and moNa2 v2 check the device name, unlock prompt and cancellation in Renode, without the wireless halves or keymap edits. The moNa2 central uses a simulated PMW3610 with its own CS and IRQ wiring. This does not verify pointer motion. DYA Dash V3 verifies the firmware build only. The workflow archives both the requested west revisions and their resolved commits with the ELF. It reuses a build for the same model, build scripts and container digest only after checking moving branches and tags against the frozen commits. A missing or unverifiable dependency triggers a fresh build. It never flashes a device.

@@ -29,10 +29,10 @@ jobs:
     outputs:
       model: ${{ steps.pick.outputs.model }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
       - name: Find latest main snapshot
@@ -49,7 +49,7 @@ jobs:
               --jq '.artifacts[] | select(.name=="compatibility-history" and .expired==false) | .id')
             if [ -n "$match" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; break; fi
           done
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         if: steps.last.outputs.run
         with:
           name: compatibility-history
@@ -59,7 +59,7 @@ jobs:
         env:
           MODEL: ${{ inputs.model }}
         run: node scripts/hardware/compatibility.mjs select
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: compatibility-seed
           path: compatibility-history.json
@@ -73,7 +73,7 @@ jobs:
     outputs:
       device: ${{ steps.build.outputs.device }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         with:
           repository: zmkfirmware/zmk
           ref: ${{ env.FW_SHA }}
@@ -97,7 +97,7 @@ jobs:
           device=$(sed -n 's/^CONFIG_ZMK_KEYBOARD_NAME="\([^"]*\)"$/\1/p' build/zephyr/.config)
           test -n "$device"
           echo "device=$device" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: central-elf
           path: build/zephyr/zmk.elf
@@ -110,23 +110,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
+          cache: npm
       - run: bash e2e/renode/npm-ci.sh && npm run build
         env:
           VITE_BASE: /
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         with:
           repository: cormoran/zmk-west-commands
           ref: 536260056f362edb2092905f2a75317bc8cb9bc2
           path: harness
           persist-credentials: false
       - run: bash harness/scripts/lib/renode/install_renode.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         with:
           name: central-elf
           path: fw
@@ -138,7 +139,7 @@ jobs:
           DEVICE_NAME: ${{ needs.firmware.outputs.device }}
           COMPATIBILITY_VIDEO: "1"
         run: bash ../../scripts/hardware/run-nice-nano.sh "$GITHUB_WORKSPACE/fw/zmk.elf" tests/compatibility/layout.spec.ts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         if: failure()
         with:
           name: compatibility-failure-${{ github.run_attempt }}
@@ -149,23 +150,23 @@ jobs:
     if: always() && needs.choose.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         with:
           name: compatibility-seed
       - run: node scripts/hardware/compatibility.mjs record
         env:
           MODEL: ${{ needs.choose.outputs.model }}
           RESULT: ${{ needs.exercise.result == 'success' && 'success' || needs.exercise.result == 'failure' && 'failure' || 'blocked' }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         if: github.ref == 'refs/heads/main'
         with:
           name: compatibility-history
           path: compatibility-history.json
-          retention-days: 90
+          retention-days: 7
           overwrite: true

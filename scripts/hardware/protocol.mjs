@@ -9,6 +9,7 @@ export const releaseChecks = {
   "test.yml": ["build"],
   "renode-webserial-e2e.yml": [
     "e2e (official-unlocked)",
+    "e2e (dya2-unlocked)",
     "e2e (dya2-nonsplit-unlocked)",
   ],
   "demo-verification.yml": ["demo"],
@@ -29,9 +30,35 @@ export function releaseRun(pr) {
 
 export function checkCandidate(pr, run, commit) {
   assert.equal(String(run.id), releaseRun(pr));
+  checkReleaseSource(pr, run, commit);
+}
+
+export function checkPreparation(run, jobs, history) {
+  assert(Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0);
+  assert(
+    jobs.some(
+      (job) =>
+        job.name === "prepare-release" &&
+        job.run_id === run.id &&
+        job.run_attempt === run.run_attempt &&
+        job.head_sha === run.head_sha &&
+        job.conclusion === "success",
+    ),
+    "Missing successful release preparation",
+  );
+  assert(history.includes(run.head_sha), "Release base left main history");
+}
+
+export function checkReleaseSource(pr, run, commit) {
+  const repo = pr.base.repo;
+  assert.equal(pr.base.ref, "main");
+  assert.equal(pr.head.repo.id, repo.id);
+  assert.equal(run.repository.id, repo.id);
+  assert.equal(run.head_repository.id, repo.id);
+  assert.equal(run.actor?.id, repo.owner.id);
+  assert.equal(run.triggering_actor?.id, repo.owner.id);
+  assert.equal(pr.head.ref, "release/run-" + run.id);
   assert.equal(run.event, "workflow_dispatch");
-  assert.equal(run.actor?.id, pr.base.repo.owner.id);
-  assert.equal(run.triggering_actor?.id, pr.base.repo.owner.id);
   assert.equal(run.path, ".github/workflows/release.yml");
   assert.equal(run.head_branch, "main");
   assert(shaPattern.test(run.head_sha));

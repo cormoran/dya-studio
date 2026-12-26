@@ -48,7 +48,7 @@ jobs:
     outputs:
       run: ${{ steps.scope.outputs.result }}
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v7.1.0
         id: scope
         with:
           script: |
@@ -67,6 +67,7 @@ jobs:
               'e2e/renode/capture-developer-guide.sh',
             ]);
             return files.some(({ filename }) =>
+              filename === '.github/workflows/actions.lock' ||
               filename === '.github/workflows/renode-webserial-e2e.yml' ||
               filename === 'scripts/renode-workflow.test.mjs' ||
               ['package.json', 'package-lock.json', 'index.html', 'vite.config.ts',
@@ -130,10 +131,19 @@ jobs:
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     outputs:
+      image: ${{ steps.image.outputs.image }}
       duts: ${{ steps.set.outputs.duts }}
       e2e_duts: ${{ steps.set.outputs.e2e_duts }}
       nonsplit: ${{ steps.set.outputs.nonsplit }}
     steps:
+      # Resolve stable once so every DUT uses the exact toolchain in its key.
+      - id: image
+        shell: bash
+        run: |
+          repo=zmkfirmware/zmk-build-arm
+          digest=$(docker buildx imagetools inspect "$repo:stable" | awk '/^Digest:/ {print $2}')
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "image=$repo@$digest" >> "$GITHUB_OUTPUT"
       - id: set
         run: |
           cat >duts.json <<'JSON'
@@ -204,10 +214,10 @@ jobs:
       matrix:
         dut: ${{ fromJSON(needs.matrix.outputs.duts) }}
     container:
-      image: zmkfirmware/zmk-build-arm:stable
+      image: ${{ needs.matrix.outputs.image }}
     steps:
       - name: Checkout DUT config repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: ${{ matrix.dut.repo }}
           ref: ${{ matrix.dut.ref }}
@@ -218,8 +228,9 @@ jobs:
       # (via -DEXTRA_DTC_OVERLAY_FILE / -DEXTRA_CONF_FILE).
       - name: Checkout dya-studio (vendored build inputs)
         if: matrix.dut.keymap_overlay != '' || contains(matrix.dut.build, '_overlay-src')
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
+          ref: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/run-') && github.event.pull_request.head.sha || github.sha }}
           path: _overlay-src
       - name: Overlay multi-layer keymap onto renode_tester shield
         if: matrix.dut.keymap_overlay != ''
@@ -232,35 +243,102 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           west init -l . --mf ${{ matrix.dut.manifest }}
-          west update --narrow
+          west update --narrow --fetch-opt=--depth=1
           west zephyr-export
+      # Config and imported west manifests track branches. Resolve them on
+      # every run, then reuse only the final images for an exact match.
+      - name: Fingerprint resolved firmware inputs
+        id: inputs
+        shell: bash
+        env:
+          IMAGE: ${{ needs.matrix.outputs.image }}
+          BUILD: ${{ matrix.dut.build }}
+          PERIPHERAL_BUILD: ${{ matrix.dut.peripheral_build }}
+          KEYMAP: ${{ matrix.dut.keymap_overlay }}
+        run: |
+          {
+            git rev-parse HEAD
+            # west update leaves disabled groups (e.g. babblesim) uncloned.
+            west manifest --freeze --active-only
+            printf '%s\n' "$IMAGE" "$BUILD" "$PERIPHERAL_BUILD"
+            if [[ -n "$KEYMAP" ]]; then
+              sha256sum "_overlay-src/$KEYMAP"
+            fi
+            if [[ "$BUILD" == *_overlay-src* ]]; then
+              sha256sum _overlay-src/e2e/renode/firmware/dya2_nonsplit.{overlay,conf}
+            fi
+          } > /tmp/dut-inputs
+          digest=$(sha256sum /tmp/dut-inputs)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+      - name: Cache verified DUT images
+        id: firmware
+        uses: actions/cache@v6.1.0
+        with:
+          key: dut-v1-${{ matrix.dut.id }}-${{ steps.inputs.outputs.digest }}
+          path: |
+            ${{ matrix.dut.elf }}
+            ${{ matrix.dut.peripheral_elf }}
       - name: Build DUT (real studio-rpc-usb-uart image)
+        if: steps.firmware.outputs.cache-hit != 'true'
         run: ${{ matrix.dut.build }}
       - name: Verify DYA2 freeze detection is enabled
-        if: matrix.dut.platform == 'dya2'
+        if: steps.firmware.outputs.cache-hit != 'true' && matrix.dut.platform == 'dya2'
         run: grep -qx 'CONFIG_ZMK_WATCHDOG_FREEZE_DETECT=y' "$(dirname "${{ matrix.dut.elf }}")/.config"
       - name: Upload DUT ELF
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: dut-elf-${{ matrix.dut.id }}
+          if-no-files-found: error
           path: ${{ matrix.dut.elf }}
           retention-days: 1
       # Wired-split DUTs (dya2) also build a PERIPHERAL half; the e2e boots it as
       # the second machine so the central's wired-split link has a peer.
       - name: Build DUT peripheral (wired-split half)
-        if: matrix.dut.peripheral_build != ''
+        if: steps.firmware.outputs.cache-hit != 'true' && matrix.dut.peripheral_build != ''
         run: ${{ matrix.dut.peripheral_build }}
       - name: Upload DUT peripheral ELF
         if: matrix.dut.peripheral_build != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: dut-elf-${{ matrix.dut.id }}-peripheral
+          if-no-files-found: error
           path: ${{ matrix.dut.peripheral_elf }}
+          retention-days: 1
+
+  build-web:
+    needs: matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5.1.0
+        with:
+          ref: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/run-') && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install app dependencies (retry transient network failures once)
+        run: bash e2e/renode/npm-ci.sh
+      - run: npm run build
+        env:
+          VITE_BASE: /
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: renode-dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v4.6.2
+        if: ${{ !cancelled() && hashFiles('e2e/renode/install-results/**') != '' }}
+        with:
+          name: renode-web-install
+          path: e2e/renode/install-results
           retention-days: 1
 
   e2e:
     name: e2e (${{ matrix.dut.id }})
-    needs: [matrix, build-dut]
+    needs: [matrix, build-web, build-dut]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -269,20 +347,23 @@ jobs:
         dut: ${{ fromJSON(needs.matrix.outputs.e2e_duts) }}
     steps: &e2e-steps
       - name: Checkout dya-studio
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
+        with:
+          ref: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/run-') && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
-      - name: Build dya-studio dist
-        uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
-      - name: Install app dependencies (retry transient network failures once)
-        run: bash e2e/renode/npm-ci.sh
-      - run: npm run build
-        env:
-          VITE_BASE: /
+          cache: npm
+          cache-dependency-path: e2e/renode/package-lock.json
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: renode-dist
+          path: dist
 
       - name: Checkout zmk-west-commands (Renode harness)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: ${{ env.ZMK_WC_REPO }}
           ref: ${{ env.ZMK_WC_REF }}
@@ -291,13 +372,13 @@ jobs:
         run: bash zmk-west-commands/scripts/lib/renode/install_renode.sh
 
       - name: Download DUT ELF
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v4.3.0
         with:
           name: dut-elf-${{ matrix.dut.id }}
           path: fw
       - name: Download DUT peripheral ELF (wired split)
         if: matrix.dut.peripheral_build != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v4.3.0
         with:
           name: dut-elf-${{ matrix.dut.id }}-peripheral
           path: fw-peripheral
@@ -371,10 +452,10 @@ jobs:
 
       - name: Upload Playwright and Renode startup artifacts
         if: ${{ !cancelled() && (failure() || hashFiles('e2e/renode/startup-results/**', 'e2e/renode/install-results/**') != '') }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: playwright-artifacts-${{ matrix.dut.id }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
-          retention-days: 14
+          retention-days: 1
           path: |
             e2e/renode/playwright-report
             e2e/renode/test-results
@@ -388,7 +469,7 @@ jobs:
 
   nonsplit-shards:
     name: DYA2 non-split (shard ${{ matrix.shard }}/${{ matrix.total }})
-    needs: [matrix, build-dut]
+    needs: [matrix, build-web, build-dut]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -410,21 +491,21 @@ jobs:
 
   report-failure:
     name: Report failure to GitHub Issue
-    needs: [changes, matrix, build-dut, e2e, nonsplit]
+    needs: [changes, matrix, build-web, build-dut, e2e, nonsplit]
     # Run after every failed workflow, including a failure before either matrix
     # job can start. Fork and Dependabot PR tokens cannot write issues, so omit them rather
     # than turning a reporting permission restriction into another CI failure.
     if: >-
       ${{
         always() &&
-        (needs.changes.result == 'failure' || needs.matrix.result == 'failure' || needs.build-dut.result == 'failure' || needs.e2e.result == 'failure' || needs.nonsplit.result == 'failure') &&
+        (needs.changes.result == 'failure' || needs.matrix.result == 'failure' || needs.build-web.result == 'failure' || needs.build-dut.result == 'failure' || needs.e2e.result == 'failure' || needs.nonsplit.result == 'failure') &&
         (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.fork == false && github.event.pull_request.user.login != 'dependabot[bot]'))
       }}
     runs-on: ubuntu-latest
     steps:
       - name: Create or update the Renode E2E failure issue
-        uses: actions/github-script@v7
+        uses: actions/github-script@v7.1.0
         with:
           script: |
             const workflowName = 'renode-webserial-e2e';
