@@ -13,9 +13,8 @@ import {
   useRef,
 } from "react";
 import {
-  IconRotateClockwise,
-  IconRotateClockwise2,
   IconLoader2,
+  IconInfoCircle,
   IconInfoTriangle,
 } from "@tabler/icons-react";
 import { useRuntimeSensorRotate } from "../hooks/useRuntimeSensorRotate";
@@ -27,6 +26,15 @@ import { KeycodeSelector } from "./KeycodeSelector";
 import { formatBehaviorBinding } from "../lib/behaviorMetadata";
 import type { KeyboardLayoutType } from "../lib/keyboardLayouts";
 import { useLanguage } from "../hooks/useLanguage";
+
+import {
+  ModulePreviewContext,
+  type ProcessorTarget,
+} from "../contexts/ModulePreviewContext";
+import type { UsePhysicalLayoutModulesReturn } from "../hooks/usePhysicalLayoutModules";
+import { RotationArrow } from "./RotationArrow";
+import { EditorTooltip } from "./EditorTooltip";
+import { UnsupportedFeatureCard } from "./macroCombo/RuntimeListCard";
 
 export interface EncoderEditor {
   busy: boolean;
@@ -40,6 +48,9 @@ export interface EncoderEditor {
   ) => Promise<boolean>;
 }
 interface SensorRotationConfigProps {
+  children?: React.ReactNode;
+  physicalLayout?: UsePhysicalLayoutModulesReturn;
+  openProcessor?: (target: ProcessorTarget) => void;
   aiRef?: React.RefObject<EncoderEditor | null>;
   selectedLayerId: number;
   behaviors: Map<number, BehaviorDefinition>;
@@ -48,6 +59,9 @@ interface SensorRotationConfigProps {
 }
 
 export function SensorRotationConfig({
+  children,
+  physicalLayout,
+  openProcessor,
   aiRef,
   selectedLayerId,
   behaviors,
@@ -93,16 +107,20 @@ export function SensorRotationConfig({
       return;
     }
 
+    let cancelled = false;
     const loadAllBindings = async () => {
       const allBindings = new Map<number, LayerBindings[]>();
       for (const sensor of sensorRotate.sensors) {
         const bindings = await sensorRotate.getAllLayerBindings(sensor.index);
-        allBindings.set(sensor.index, bindings);
+        if (cancelled) return;
+        if (bindings) allBindings.set(sensor.index, bindings);
       }
       setSensorBindings(allBindings);
     };
-    console.log("Loading all sensor bindings");
-    loadAllBindings();
+    void loadAllBindings();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     sensorRotate.sensors,
@@ -363,9 +381,45 @@ export function SensorRotationConfig({
     return `${sensorLabel} · ${sensorIdentifier} · ${selectedLayerLabel} · ${direction}`;
   }, [editingConfig, selectedLayerLabel, sensorRotate.sensors, t]);
 
+  function encoder(index: number) {
+    const sensor = sensorRotate.sensors.find((s) => s.index === index);
+    if (!sensorRotate.isAvailable || !sensor || !sensorBindings.has(index))
+      return;
+    const bindings = getBindingsForLayer(index, selectedLayerId);
+    return {
+      label: [
+        sensor.name,
+        t("Sensor {{id}}", { id: index }),
+        selectedLayerLabel,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      cw: getBindingDisplayName(bindings?.cwBinding),
+      ccw: getBindingDisplayName(bindings?.ccwBinding),
+      edit: (direction: "clockwise" | "counterClockwise") =>
+        handleBindingClick(index, direction),
+    };
+  }
+
+  const preview = (
+    <ModulePreviewContext.Provider
+      value={{ encoder, openProcessor, loadingSensors: sensorRotate.isLoading }}
+    >
+      {children}
+    </ModulePreviewContext.Provider>
+  );
+  if (!sensorRotate.isAvailable)
+    return (
+      <>
+        {preview}
+        <UnsupportedFeatureCard title={t("Rotary Encoder Configuration")} />
+      </>
+    );
+
   return (
     <>
-      <div className="glass-card p-4 sm:p-6">
+      {preview}
+      <div className="glass-card mt-6 p-4 sm:p-6">
         <h3 className="text-sm font-medium text-[var(--color-text)] mb-2">
           {t("Rotary Encoder Configuration")}
         </h3>
@@ -416,6 +470,28 @@ export function SensorRotationConfig({
                       {selectedLayerLabel}
                     </p>
                   </div>
+                  {physicalLayout &&
+                    !physicalLayout.isLoading &&
+                    !physicalLayout.modules.some(
+                      (m) => m.enabled && m.sensorIndex === sensor.index,
+                    ) && (
+                      <EditorTooltip
+                        tapToOpen
+                        content={
+                          !physicalLayout.isAvailable
+                            ? t("Physical layout module unavailable.")
+                            : t("No matching encoder in the physical layout.")
+                        }
+                      >
+                        <button
+                          type="button"
+                          className="text-[var(--color-text-muted)] cursor-help"
+                          aria-label={t("Physical layout")}
+                        >
+                          <IconInfoCircle size={16} />
+                        </button>
+                      </EditorTooltip>
+                    )}
                 </div>
 
                 {/* Rotation Bindings */}
@@ -424,11 +500,7 @@ export function SensorRotationConfig({
                     {/* Counter-clockwise */}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <IconRotateClockwise2
-                          size={16}
-                          className="text-[var(--color-cyber)]"
-                          style={{ transform: "scaleX(-1)" }}
-                        />
+                        <RotationArrow clockwise={false} />
                         <span className="text-xs text-[var(--color-text-muted)]">
                           {t("Counter-clockwise")}
                         </span>
@@ -446,10 +518,7 @@ export function SensorRotationConfig({
                     {/* Clockwise */}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <IconRotateClockwise
-                          size={16}
-                          className="text-[var(--color-neon)]"
-                        />
+                        <RotationArrow clockwise />
                         <span className="text-xs text-[var(--color-text-muted)]">
                           {t("Clockwise")}
                         </span>

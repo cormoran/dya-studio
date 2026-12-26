@@ -50,7 +50,7 @@ export interface UseRuntimeSensorRotateReturn {
   /** Load all sensors */
   loadSensors: () => Promise<void>;
   /** Get all layer bindings for a sensor */
-  getAllLayerBindings: (sensorIndex: number) => Promise<LayerBindings[]>;
+  getAllLayerBindings: (sensorIndex: number) => Promise<LayerBindings[] | null>;
   /** Set bindings for a sensor on a specific layer */
   setLayerCwBindings: (
     sensorIndex: number,
@@ -115,10 +115,10 @@ export function useRuntimeSensorRotate(): UseRuntimeSensorRotateReturn {
   }, [ready, call]);
 
   const getAllLayerBindings = useCallback(
-    async (sensorIndex: number): Promise<LayerBindings[]> => {
+    async (sensorIndex: number): Promise<LayerBindings[] | null> => {
       if (!ready) {
         setError("Not connected to device or subsystem not found");
-        return [];
+        return null;
       }
 
       setIsLoading(true);
@@ -132,19 +132,19 @@ export function useRuntimeSensorRotate(): UseRuntimeSensorRotateReturn {
         if (resp) {
           if (resp.error) {
             setError(resp.error.message);
-            return [];
+            return null;
           }
           if (resp.getAllLayerBindings?.bindings) {
             return resp.getAllLayerBindings.bindings;
           }
         }
-        return [];
+        return null;
       } catch (err) {
         console.error("Failed to get all layer bindings:", err);
         setError(
           `Failed to get all layer bindings: ${err instanceof Error ? err.message : "Unknown error"}`,
         );
-        return [];
+        return null;
       } finally {
         setIsLoading(false);
       }

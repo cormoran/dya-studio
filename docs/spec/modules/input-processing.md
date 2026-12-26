@@ -28,6 +28,8 @@
 
 ## 現行の機能仕様
 
+[Keymap](../pages/keymap.md) の KM-034 も [ProcessorLinks](../../../src/components/PhysicalLayoutModule.tsx) で一覧通知を参照する。リンクがあるトラックボールの詳細を開いた時だけ一覧を要求し、hover だけで unlock モーダルを開かず、設定を書き込まない。移動先の選択条件は [Trackball](../pages/trackball.md) の TRACK-019 に従う。
+
 | ID        | 前提 → 操作                                                                    | 観測できる結果                                                    | 保存範囲・副作用                                                                                                   | 根拠 |
 | --------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---- |
 | INPUT-001 | ready → `loadProcessors`                                                       | list request 後の notification processor list                     | read は保存しない。response error/exception は error                                                               | S1   |

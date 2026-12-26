@@ -258,6 +258,31 @@ describe("TrackballPage", () => {
     },
   );
 
+  it("selects a linked processor on arrival and respects later manual selection", async () => {
+    const user = userEvent.setup();
+    const target = { id: 7, name: "scroll" };
+    mockUseRuntimeInputProcessor.mockReturnValue(createMockHookReturn());
+    const { rerender } = render(<TrackballPage processorTarget={target} />);
+    mockUseRuntimeInputProcessor.mockReturnValue(
+      createMockHookReturn({
+        processors: [
+          createMockProcessor({ id: 2, name: "mouse" }),
+          createMockProcessor(target),
+        ],
+      }),
+    );
+    rerender(<TrackballPage processorTarget={target} />);
+    const trigger = screen.getByRole("button", {
+      name: "Select processor or PMW3610 driver",
+    });
+    expect(trigger).toHaveTextContent("scroll");
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: "mouse" }));
+    expect(trigger).toHaveTextContent("mouse");
+    rerender(<TrackballPage processorTarget={{ ...target }} />);
+    expect(trigger).toHaveTextContent("scroll");
+  });
+
   it("switches processors from the mobile selector", async () => {
     const user = userEvent.setup();
     mockUseRuntimeInputProcessor.mockReturnValue(

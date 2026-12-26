@@ -35,6 +35,8 @@ UI の数値範囲は scaling 0.01–10、rotation -180–180°、temporary laye
 
 ## 現行の機能仕様
 
+TRACK-019（ユーザー要求）: [Keymap](keymap.md) の有効なトラックボールの詳細では、cormoran_rip のリンク先と名前が完全一致する一意の processor ごとに移動ボタンを表示する。該当なし、取得失敗時は対応不明を表示する。ボタンを押すと [App](../../../src/App.tsx) が Trackball を開き、通知が届き次第 ID と名前が一致する processor を一度選択する。driver 表示中も processor 表示に切り替え、その後の手動選択を優先する。選択は保存せず、通常のタブ移動で再適用しない。
+
 入力プロセッサー、慣性、PMW3610 用の Custom Settings の未対応案内から [AI 用ファームウェア作成プロンプト](../modules/firmware-prompt.md) を開ける（FWPR-001）。
 
 ページタイトル直下の説明文と主操作の狭幅配置は[共通画面 SHELL-022](../modules/app-shell.md)に従う。幅640px未満では説明文を非表示にし、操作はタイトル行から配置して必要な分だけ折り返す。

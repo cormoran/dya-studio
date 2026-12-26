@@ -1389,6 +1389,14 @@ const ja: Record<string, string> = {
     "現在、値は選択時にリアルタイムで保存されます。",
   "Rotary Encoder": "ロータリーエンコーダー",
   "Sensor {{id}}": "センサー {{id}}",
+  "Physical layout module unavailable.":
+    "物理レイアウトモジュールが利用できません。",
+  "No matching encoder in the physical layout.":
+    "物理レイアウトに対応するエンコーダーがありません。",
+  "No matching sensor for this encoder.":
+    "このエンコーダーに対応するセンサーが見つかりません。",
+  "No matching trackball processor.":
+    "対応するトラックボールのプロセッサーが見つかりません。",
   "Counter-clockwise": "反時計回り",
   Clockwise: "時計回り",
   "Tap Time": "タップ時間",
@@ -3210,6 +3218,10 @@ const zh: Record<string, string> = {
     "目前，选中后值会实时保存。",
   "Rotary Encoder": "旋转编码器",
   "Sensor {{id}}": "传感器 {{id}}",
+  "Physical layout module unavailable.": "物理布局模块不可用。",
+  "No matching encoder in the physical layout.": "物理布局中没有对应的编码器。",
+  "No matching sensor for this encoder.": "未找到此编码器对应的传感器。",
+  "No matching trackball processor.": "未找到对应的轨迹球处理器。",
   "Counter-clockwise": "逆时针",
   Clockwise: "顺时针",
   "Tap Time": "点击时间",
