@@ -850,7 +850,7 @@ export function SettingsAi({
               <div className="space-y-1">
                 <p>
                   {t(
-                    "What would you like to change?\n“Swap A and S”\n“Set the combo timeout to 50 ms”",
+                    "What would you like to change?\n“Swap A and S”\n“Type a backtick with Esc + 1”\n“Double the trackball speed”",
                   )}
                 </p>
                 <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
