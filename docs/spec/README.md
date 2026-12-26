@@ -33,6 +33,7 @@ DYA Studio は ZMK キーボードに USB/Bluetooth または擬似デバイス�
 | `/developer-guide` と配下 10 route | [開発者ガイド・全 route 一覧](pages/developer-guide.md)                   | 不要                                                             |
 | AI ボタン（有効時）                | [AI 設定](pages/settings-ai.md)                                           | 接続または Demo の対応タブ、変更対象は機能別                     |
 | `/api/settings-ai/admin`           | [AI 使用状況](pages/settings-ai.md)                                       | Cloudflare Access で所有者のみ                                   |
+| `/api/settings-ai/check`           | [AI 使用状況の自動検証](pages/settings-ai.md)                             | dev 専用 Service Auth                                            |
 | 接続中の Debug Tool ボタン         | [Debug Tool](pages/debug-tool.md)                                         | devtool capability                                               |
 | 独立サイト `/`・`/history.html`    | [テストダッシュボード](pages/test-dashboard.md)                           | 不要                                                             |
 | Home・未対応案内のリンク           | [AI 用ファームウェア作成プロンプト](modules/firmware-prompt.md)           | 接続または Demo、未対応案内は対象機能が未対応の場合              |

@@ -1,6 +1,6 @@
 # Main branch only. Approved previews use a service binding to this Worker.
 name = "dya-studio-dev"
-main = "scripts/settingsAiWorker.ts"
+main = "scripts/settingsAiDev.ts"
 compatibility_date = "2026-06-01"
 workers_dev = true
 preview_urls = true

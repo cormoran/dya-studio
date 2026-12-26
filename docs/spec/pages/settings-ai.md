@@ -20,8 +20,10 @@
 - S14 [機器操作と差分](../../../src/lib/aiDevice.ts)、[検証](../../../src/lib/__tests__/aiDevice.test.ts)、[Trackball](trackball.md)、[接続先](connection.md)。
 - S15 [エンコーダー](../../../src/components/SensorRotationConfig.tsx)、[キー・レイヤー操作の検証](../../../src/lib/__tests__/aiKeyboard.test.ts)。
 
+- S18 [dev エントリ](../../../scripts/settingsAiDev.ts) の fetch、[隔離テスト](../../../src/lib/__tests__/settingsAiDev.test.ts)、[自動検証](../../../e2e/renode/ai-check.mjs) の inspect。
 - S17 [共有設定](../../../src/lib/aiReporting.ts) の reportingHeaders と [集計・閲覧](../../../scripts/settingsAiStats.ts) の eventFor、AiStats、owner、[検証](../../../src/lib/__tests__/settingsAiStats.test.ts)。
 - S16 [短期保存](../../../src/lib/aiChatSession.ts) と [復元・期限・端末分離テスト](../../../src/lib/__tests__/aiChatSession.test.ts)。
+- S18 [dev エントリ](../../../scripts/settingsAiDev.ts) の fetch、[隔離テスト](../../../src/lib/__tests__/settingsAiDev.test.ts)、[自動検証](../../../e2e/renode/ai-check.mjs) の inspect。
 - S17 [本番 API](../../../wrangler.ai-release.toml)、[リリースビルド](../../../.github/workflows/release.yml)、[公開キーの選択](../../../src/lib/settingsAiSiteKey.ts) と[テスト](../../../src/lib/__tests__/settingsAiSiteKey.test.ts)。
 
 ## 機能要求
@@ -41,6 +43,7 @@
 | AISET-R11 | AI ボタンとウィンドウは Home で非表示にし、対応タブで保存済みの開閉状態または画面幅に従って表示する。                                              | ユーザー指定 |
 | AISET-R12 | 差分と AI の認識に齟齬がある場合は、現在のページの最新データを自動で再送し、履歴に小さく表示する。同じ依頼では再送を繰り返さない。                 | ユーザー指定 |
 | AISET-R13 | 推定ユーザー別とキーボード名別の利用・エラー統計を1か月保管し、エラー詳細の共有を初期 ON で選択可能にする。管理画面は所有者のパスキーで保護する。  | ユーザー指定 |
+| AISET-R14 | dev の AI 使用状況を所有者のパスキーや利用者のデータを渡さずに自動検証できる。                                                                     | ユーザー指定 |
 
 ## 前提・状態
 
@@ -157,6 +160,8 @@ AISET-012 / 037 の共通部分には端末情報、タブ選択、セッショ�
 | AISET-050 | ブラウザーごとのランダム ID（localStorage の dya-studio:ai-visitor）とキーボード名で推論回数、入出力トークン、エラー数を集計。保存領域の消去や複数端末で別人扱いになる。ID・名前なしは不明扱い。モデルに集計ヘッダーを渡さない。                                                                                                                                                                                                      | S11/S17                                                                                                                   |
 | AISET-051 | Gateway への推論単位で記録し、修正前の不正回答と通信障害も各1エラー。ON 明示時のみ失敗した推論の依頼文と取得できた回答（先頭16384文字まで）を保存。履歴全体、IP、トークン認証情報、成功時の本文は統計に含めない。認証・利用枠での拒否、機器側の適用失敗は対象外。統計の保存失敗は推論を妨げない。                                                                                                                                     | S10/S11/S17                                                                                                               |
 | AISET-052 | dev と本番の /api/settings-ai/admin は Access 所有者のみ。設定なし・アプリやメールの不一致は 403。環境、キーボード、ブラウザー別の上位500件と直近50エラーを表示。行を開くと共有内容または「詳細なし」。該当なしは空表と「なし」。30日経過分は表示せずアラームで削除する。                                                                                                                                                             | S11/S17                                                                                                                   |
+| AISET-053 | dev 限定の POST /api/settings-ai/check は専用 Access アプリの Service Auth が必要。未認証・別アプリ・設定なしは拒否。検証用資格で /admin は閲覧不可。PR プレビュー・本番からは使用できない。                                                                                                                                                                                                                                          | S11/S18                                                                                                                   |
+| AISET-054 | 検証ごとに新しい統計用オブジェクトを使用。渡されたデータは採用せず、固定の模擬推論で AISET-052 と同じ画面を返す。通常の利用統計、会話、利用枠には影響しない。検証データも30日で期限切れ。                                                                                                                                                                                                                                             | S17/S18                                                                                                                   |
 
 AISET-013 の移動先は Keymap、Trackball、Connection、Settings、Troubleshooting、Subsystems。
 
@@ -167,6 +172,8 @@ AISET-001 のタブ移動で Home に移動すると表示と音声入力を停�
 ブラウザの音声認識サービスに音声が送られる場合がある。アプリは録音を保存せず、選択先には AISET-002 のテキストを送る。
 
 ## 代表ユーザーフロー
+
+AISET-053/054 の例。[自動検証手順](../../SETTINGS_AI_RELEASE.md)で実行し、初回・再実行ともブラウザー1件、キーボード2件、推論4回、エラー2件で、共有 ON だけに詳細があることを確認する。未配信・認証設定の不備では成功扱いにせず、設定と配信版を確認してから再実行する。
 
 AISET-020/049–052 の例。空の会話で共有を OFF → 再読み込み後も OFF。最初の送信で検証に失敗したら Retry で待機中の依頼を処理する。模擬の不正回答で統計と「詳細なし」を確認。履歴をクリアし ON に変更して再試行すると新しいエラーだけに依頼文と回答が表示される。管理画面は再読み込みで更新し、未認証では Access によるログイン要求または拒否を確認する。
 

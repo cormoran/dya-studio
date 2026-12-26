@@ -58,3 +58,12 @@ npx wrangler@4.177.0 deploy --config wrangler.ai-release.toml --minify
 ## 停止と復旧
 
 緊急停止には本番用 OpenRouter キーを無効化する。通常の無効化は公開サイトキーの変数を空にし、再ビルドしたサイトを承認する。画面の非表示だけでは API は停止しない。API を廃止するなら旧画面の利用状況を確認してから対象の3ルートを解除する。サイトと API のロールバックは別々に行う。API の不具合は Cloudflare で記録済みの互換バージョンへ戻し、サイトの差し戻しは既存の承認手順に従う。
+
+## dev の管理画面を自動検証する
+
+通常の管理画面の Allow ポリシーは変更しない。dev ホストの `/api/settings-ai/check` だけを別の Self-hosted アプリとして登録する。[Service Token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/) を実行環境ごとに発行し、**Service Auth** で個別指定する。Allow、Bypass、任意のトークンを許可する条件は追加しない。この検証アプリ固有の AUD を dev Worker の secret `AI_CHECK_AUD` に登録する。所有者用の AUD と共有しない。検証が不要になったら対象トークンを失効させ、ポリシーからも除く。
+
+- Node.js 24 と `e2e/renode` のロックファイルで `npm ci --ignore-scripts`、`npx playwright install chromium --only-shell` を実行する。レビュー済みの [検証スクリプト](../e2e/renode/ai-check.mjs) と依存パッケージを PR の作業領域から隔離し、同じディレクトリに置く。
+- トークンを `{"id":"<Client ID>","secret":"<Client Secret>"}` 形式で macOS は Keychain の汎用パスワード（サービス `dya-studio-ai-check`、アカウント `dev`）、Linux は `~/.config/dya-studio/ai-check.json`（本人所有、0600）に保存する。コマンド引数、PR ジョブ、ログには入れない。有効期限前に環境ごとに更新する。
+- 信頼済みの配置先で `node ai-check.mjs` を実行する。未認証の拒否を確認後、Node が固定 URL にだけ認証ヘッダーを送り、リダイレクトは追跡しない。Playwright には検証用の HTML と表示用ヘッダーだけを渡す。
+- `light 1280 OK` と `dark 390 OK`、終了コード 0 が成功条件。実行ごとに別の Durable Object を使い、共有 ON/OFF で形式エラーと修正成功を各1回ずつ模擬する。実モデル、Turnstile、所有者本人のログインは別途確認する。403 の場合は dev の配信版、Service Auth、トークン期限、AUD を確認する。
