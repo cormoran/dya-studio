@@ -1,3 +1,4 @@
+import { betaNotesPlugin } from "./scripts/betaNotes";
 import { settingsAiPlugin } from "./scripts/settingsAiPlugin";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
@@ -41,7 +42,7 @@ const ZMK_STUDIO_CLIENT_ALIASES = [
 ];
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   return {
     // `./` lets the Electron `file://` build resolve assets; web release sets `VITE_BASE=/`.
@@ -49,6 +50,14 @@ export default defineConfig(({ mode }) => {
     resolve: { alias: ZMK_STUDIO_CLIENT_ALIASES },
     plugins: [
       settingsAiPlugin(mode),
+      env.VITE_BUILD_LABEL === "Dev" &&
+        env.VITE_BASE === "/" &&
+        betaNotesPlugin(),
+      command === "build" &&
+        env.VITE_BASE === "/" &&
+        (await import("./scripts/releaseCards")).releaseCards(
+          env.VITE_BUILD_LABEL,
+        ),
       tailwindcss(),
       react({
         babel: {
