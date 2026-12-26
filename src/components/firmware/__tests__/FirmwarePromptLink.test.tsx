@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConnectionContext } from "../../../contexts/DeviceConnectionContext";
+import { buildFirmwarePrompt } from "../../../lib/firmwarePrompt";
 import { FirmwarePromptLink } from "../FirmwarePromptLink";
 
 function renderLink(
@@ -26,7 +27,7 @@ function renderLink(
     </ConnectionContext.Provider>,
   );
   const trigger = screen.getByRole("button", {
-    name: "Create AI firmware prompt",
+    name: "Build compatible firmware",
   });
   return { user, trigger };
 }
@@ -92,3 +93,24 @@ it("keeps Demo unfilled and disables copy for an invalid URL or an empty selecti
   }
   expect(copy).toBeDisabled();
 });
+
+it.each([
+  ["ja", "対応させる機能:", "ロータリーエンコーダー設定"],
+  ["zh", "所需功能:", "旋转编码器配置"],
+] as const)(
+  "writes the generated instructions in %s",
+  (language, heading, feature) => {
+    const repository = "https://github.com/example/zmk-config";
+    const prompt = buildFirmwarePrompt(
+      repository,
+      "DYA2",
+      ["encoder"],
+      language,
+    );
+    expect(prompt).toContain(repository);
+    expect(prompt).toContain(heading);
+    expect(prompt).toContain(feature);
+    expect(prompt).toContain("west zmk-renode-test");
+    expect(prompt).not.toContain("Requested features:");
+  },
+);

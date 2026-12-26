@@ -111,7 +111,6 @@ export function InertiaCard({
       {!processor.inertia ? (
         <p className="text-sm text-[var(--color-text-muted)]">
           {t("Inertia is not supported by this device")}
-          <br />
           <FirmwarePromptLink />
         </p>
       ) : (

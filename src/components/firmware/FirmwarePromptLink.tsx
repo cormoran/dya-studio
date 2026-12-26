@@ -1,6 +1,6 @@
 import { useContext, useId, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { IconCopy, IconX } from "@tabler/icons-react";
+import { IconBulb, IconCopy, IconX } from "@tabler/icons-react";
 import { ConnectionContext } from "../../contexts/DeviceConnectionContext";
 import { useLanguage } from "../../hooks/useLanguage";
 import {
@@ -17,14 +17,17 @@ export function FirmwarePromptLink() {
 
   return (
     <Dialog.Root>
-      <Dialog.Trigger asChild>
-        <button
-          type="button"
-          className="text-[var(--color-electric)] underline underline-offset-2"
-        >
-          {t("Create AI firmware prompt")}
-        </button>
-      </Dialog.Trigger>
+      <span className="ml-auto flex justify-end">
+        <Dialog.Trigger asChild>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 rounded-sm text-xs text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--color-electric)]"
+          >
+            <IconBulb size={14} aria-hidden="true" />
+            {t("Build compatible firmware")}
+          </button>
+        </Dialog.Trigger>
+      </span>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-2xl sm:p-6">
@@ -85,15 +88,6 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
             <IconX size={20} aria-hidden="true" />
           </button>
         </Dialog.Close>
-      </div>
-
-      <div className="warning-banner rounded-lg border p-3 text-sm">
-        {t(
-          "Flash AI-generated firmware at your own risk. It could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.",
-        )}{" "}
-        {t(
-          "Back up your settings and keep the original firmware before flashing.",
-        )}
       </div>
 
       <div className="space-y-1.5">
@@ -173,6 +167,21 @@ function FirmwarePromptForm({ deviceName }: { deviceName?: string }) {
             <IconCopy size={16} aria-hidden="true" />
             {t("Copy prompt")}
           </button>
+        </div>
+        <div className="space-y-0.5 text-xs leading-relaxed text-[var(--color-text-muted)]">
+          <p className="font-medium text-[var(--color-text)]">
+            {t("Flash AI-generated firmware at your own risk.")}
+          </p>
+          <p>
+            {t(
+              "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Back up your settings and keep the original firmware before flashing.",
+            )}
+          </p>
         </div>
         <textarea
           id={promptId}

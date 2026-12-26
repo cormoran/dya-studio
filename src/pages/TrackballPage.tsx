@@ -881,7 +881,6 @@ export function TrackballPage({
                     {t(
                       "Custom settings subsystem is not available for this keyboard.",
                     )}
-                    <br />
                     <FirmwarePromptLink />
                   </p>
                 ) : customSettings.isLoading && pmw3610Sections.length === 0 ? (
@@ -972,7 +971,7 @@ export function TrackballPage({
                         className="text-red-500"
                       />
                     </div>
-                    <p className="text-sm text-[var(--color-text-muted)]">
+                    <p className="min-w-0 flex-1 text-sm text-[var(--color-text-muted)]">
                       {t(
                         "Runtime input processor subsystem is not available for your keyboard.",
                       )}
@@ -991,7 +990,6 @@ export function TrackballPage({
                       >
                         cormoran/zmk-module-runtime-input-processor
                       </a>
-                      <br />
                       <FirmwarePromptLink />
                     </p>
                   </div>

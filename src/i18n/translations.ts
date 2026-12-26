@@ -11,6 +11,12 @@ export const languageLabels: Record<Language, string> = {
 };
 
 const ja: Record<string, string> = {
+  "only for hardware with a rotary encoder":
+    "ロータリーエンコーダー搭載機種のみ",
+  "only for supported pointing hardware; include inertia where supported":
+    "対応するポインティングデバイスのみ。慣性も対応時に追加",
+  "only for an existing PMW3610 sensor": "PMW3610 センサー搭載機種のみ",
+  "only for BLE-capable hardware": "BLE 対応機種のみ",
   "AI is temporarily unavailable. Please try again later.":
     "現在 AI を利用できません。しばらくしてからもう一度お試しください。",
   "Could not load keyboard settings. Please try again.":
@@ -101,11 +107,14 @@ const ja: Record<string, string> = {
   "Settings changed. Try again.": "設定が変わりました。再度送信してください。",
   "Could not process the AI response": "AI の応答を処理できませんでした",
   "No compatible public settings": "対応する公開設定がありません",
+  "Build compatible firmware": "対応ファームウェアを作る",
   "Create AI firmware prompt": "AI 用ファームウェア作成プロンプト",
   "Paste this prompt into Codex Work or Claude Cowork to build UF2 firmware for your keyboard.":
     "Codex Work や Claude Cowork にこのプロンプトを貼り付けると、キーボードに書き込む UF2 ファイルの作成を依頼できます。",
-  "Flash AI-generated firmware at your own risk. It could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
-    "AI が生成したファームウェアの書き込みは自己責任です。キーボードが故障するおそれがあり、キーマップ、マクロ、Bluetooth のペアリングなどの保存済み設定は消える可能性が高いです。",
+  "Flash AI-generated firmware at your own risk.":
+    "AI が生成したファームウェアの書き込みは自己責任です。",
+  "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
+    "キーボードが故障するおそれがあり、キーマップ、マクロ、Bluetooth のペアリングなどの保存済み設定は消える可能性が高いです。",
   "Back up your settings and keep the original firmware before flashing.":
     "書き込む前に設定をバックアップし、元のファームウェアを確保してください。",
   "Current zmk-config repository": "現在の zmk-config リポジトリ",
@@ -1981,6 +1990,11 @@ const ja: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "only for hardware with a rotary encoder": "仅限配有旋转编码器的硬件",
+  "only for supported pointing hardware; include inertia where supported":
+    "仅限受支持的指针设备，支持时启用惯性",
+  "only for an existing PMW3610 sensor": "仅限已安装 PMW3610 传感器的设备",
+  "only for BLE-capable hardware": "仅限支持 BLE 的硬件",
   "AI is temporarily unavailable. Please try again later.":
     "AI 暂时不可用，请稍后重试。",
   "Could not load keyboard settings. Please try again.":
@@ -2067,11 +2081,14 @@ const zh: Record<string, string> = {
   "Settings changed. Try again.": "设置已改变，请重试。",
   "Could not process the AI response": "无法处理 AI 响应",
   "No compatible public settings": "没有兼容的公开设置",
+  "Build compatible firmware": "构建兼容固件",
   "Create AI firmware prompt": "生成 AI 固件构建提示词",
   "Paste this prompt into Codex Work or Claude Cowork to build UF2 firmware for your keyboard.":
     "将此提示词粘贴到 Codex Work 或 Claude Cowork，为键盘构建可刷写的 UF2 固件。",
-  "Flash AI-generated firmware at your own risk. It could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
-    "刷写 AI 生成的固件风险自负。键盘可能损坏，键位、宏和蓝牙配对等已保存的设置很可能丢失。",
+  "Flash AI-generated firmware at your own risk.":
+    "刷写 AI 生成的固件风险自负。",
+  "Flashing could damage your keyboard and is likely to erase saved settings, including keymaps, macros, and Bluetooth pairings.":
+    "键盘可能损坏，键位、宏和蓝牙配对等已保存的设置很可能丢失。",
   "Back up your settings and keep the original firmware before flashing.":
     "刷写前请备份设置并保留原始固件。",
   "Current zmk-config repository": "当前 zmk-config 仓库",

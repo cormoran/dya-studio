@@ -259,7 +259,7 @@ export function ConnectionPage({
             <div className="p-2">
               <IconAlertTriangleFilled size={24} className="text-red-500" />
             </div>
-            <p className="text-sm text-[var(--color-text-muted)]">
+            <p className="min-w-0 flex-1 text-sm text-[var(--color-text-muted)]">
               {t(
                 "BLE management subsystem is not available for your keyboard.",
               )}
@@ -275,7 +275,6 @@ export function ConnectionPage({
               >
                 cormoran/zmk-module-ble-management
               </a>
-              <br />
               <FirmwarePromptLink />
             </p>
           </div>
@@ -855,7 +854,6 @@ export function ConnectionPage({
                 >
                   cormoran/zmk-feature-os-detection
                 </a>
-                <br />
                 <FirmwarePromptLink />
               </p>
             )}
@@ -916,7 +914,6 @@ export function ConnectionPage({
               >
                 cormoran/zmk-feature-default-layer
               </a>
-              <br />
               <FirmwarePromptLink />
             </p>
           </div>

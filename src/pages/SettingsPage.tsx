@@ -578,7 +578,7 @@ function SettingsSessionPage({ settings }: { settings: UseSettingsReturn }) {
             <div className="p-2">
               <IconAlertTriangleFilled size={24} className="text-red-500" />
             </div>
-            <p className="text-sm text-[var(--color-text-muted)]">
+            <p className="min-w-0 flex-1 text-sm text-[var(--color-text-muted)]">
               {t("Settings RPC subsystem is not available for your keyboard.")}
               <br />
               {t("Make sure your firmware has the {{module}} enabled.", {
@@ -592,7 +592,6 @@ function SettingsSessionPage({ settings }: { settings: UseSettingsReturn }) {
               >
                 cormoran/zmk-module-settings-rpc
               </a>
-              <br />
               <FirmwarePromptLink />
             </p>
           </div>
