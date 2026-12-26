@@ -77,6 +77,14 @@ describe("HomePage", () => {
     render(<HomePage />);
 
     expect(screen.getByText(latestRelease!.version)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Share on X — DYA Studio/ }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringContaining(
+        encodeURIComponent("/release-notes/" + latestRelease!.version + "/en/"),
+      ),
+    );
     const releaseCard = screen
       .getByRole("heading", {
         name: "Latest Release",

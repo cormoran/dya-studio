@@ -1,3 +1,5 @@
+import { shareOrigin } from "../lib/releaseShare";
+import { ReleaseShareLink } from "../components/ReleaseShareLink";
 import {
   IconBook,
   IconBrandGithub,
@@ -33,7 +35,7 @@ const Dya2Images = [DYA2Img, DYA2Img2];
 
 const xShareContents = {
   title: encodeURIComponent("DYA Studio for DYA & ZMK Keyboards"),
-  link: encodeURIComponent("https://studio.dya.cormoran.works"),
+  link: encodeURIComponent(shareOrigin(window.location.origin)),
   tags: "dya_studio,dy_kbd",
 };
 const xShareUrl = `https://twitter.com/intent/tweet?text=${xShareContents.title}&url=${xShareContents.link}&hashtags=${xShareContents.tags}`;
@@ -234,6 +236,7 @@ export function HomePage() {
                       {latestRelease.date}
                     </span>
                   )}
+                  <ReleaseShareLink release={latestRelease} />
                 </div>
 
                 {latestRelease.summary?.lead && (

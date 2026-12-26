@@ -1,3 +1,5 @@
+import { BetaNotes } from "../components/BetaNotes";
+import { ReleaseShareLink } from "../components/ReleaseShareLink";
 import { useEffect } from "react";
 import { IconArrowLeft, IconSparkles, IconTag } from "@tabler/icons-react";
 import DyaLogo from "../assets/dya.svg?react";
@@ -6,6 +8,7 @@ import { LanguageToggle } from "../components/LanguageToggle";
 import {
   CHANGE_CATEGORIES,
   getReleases,
+  getLatestRelease,
   hasSummary,
   isEmptyRelease,
   isUpcoming,
@@ -150,12 +153,13 @@ function ReleaseSection({ release }: { release: Release }) {
             {release.date}
           </span>
         )}
+        {release === getLatestRelease() && (
+          <ReleaseShareLink release={release} />
+        )}
       </div>
       {empty ? (
         <p className="text-sm text-[var(--color-text-muted)]">
-          {upcoming
-            ? t("No upcoming changes yet.")
-            : t("No changes recorded for this release.")}
+          {t("No changes recorded for this release.")}
         </p>
       ) : (
         <>
@@ -178,9 +182,17 @@ function ReleaseSection({ release }: { release: Release }) {
  * {@link RELEASE_NOTES_PATH}. Each release renders with `id={version}` so the
  * release CI's GitHub Release can deep-link to `#<version>`.
  */
-export function ReleaseNotesPage({ onBack }: { onBack: () => void }) {
+export function ReleaseNotesPage({
+  onBack,
+  selected,
+}: {
+  onBack: () => void;
+  selected?: Release;
+}) {
   const { t } = useLanguage();
-  const releases = getReleases();
+  const releases = selected
+    ? [selected]
+    : getReleases().filter((r) => !isUpcoming(r) || !isEmptyRelease(r));
 
   // Deep links (e.g. #2026.04.01.0) — scroll the target into view once the
   // sections have rendered client-side.
@@ -239,6 +251,7 @@ export function ReleaseNotesPage({ onBack }: { onBack: () => void }) {
           </p>
         </div>
 
+        {!selected && !releases.some(isUpcoming) && <BetaNotes />}
         {releases.map((release) => (
           <ReleaseSection key={release.version} release={release} />
         ))}
