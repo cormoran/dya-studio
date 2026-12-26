@@ -28,7 +28,7 @@
     "@cormoran/zmk-studio-react-hook": "github:cormoran/react-zmk-studio",
     "@keyboard-hub/abyss-client": "^0.0.1",
     "@keyboard-hub/adapter-common": "^0.0.1",
-    "@keyboard-hub/adapter-zmk": "^0.0.1",
+    "@keyboard-hub/adapter-zmk": "^0.0.2",
     "@keyboard-hub/schema": "^0.0.1",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-popover": "^1.1.23",
