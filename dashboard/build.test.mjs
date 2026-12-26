@@ -38,7 +38,7 @@ test("only main CI and a verified release PR head are accepted", () => {
   assert(!trusted({ ...run, event: "pull_request_target" }, workflow));
   assert(!trusted({ ...run, path: ".github/workflows/test.yml" }, workflow));
 });
-test("selects only publishable fields, exact clip names and validated outcomes", () => {
+test("selects only publishable fields, excluding legacy clips and validated outcomes", () => {
   const item = {
     title: "Demo",
     duration: 100,
@@ -52,13 +52,12 @@ test("selects only publishable fields, exact clip names and validated outcomes",
       title: item.title,
       duration: 100,
       outcome: "passed",
-      video: item.video,
       steps: [{ title: "Connect", ms: 90, failed: false }],
     },
   ]);
   assert.equal(
     entries({ entries: [{ ...item, video: "../private.webm" }] })[0].video,
-    null,
+    undefined,
   );
   assert.throws(() => entries({ entries: [{ ...item, outcome: "unknown" }] }));
   assert.throws(() =>

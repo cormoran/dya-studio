@@ -1,0 +1,37 @@
+name: Authorize hardware recording
+on:
+  workflow_dispatch:
+    inputs:
+      movie:
+        type: string
+        description: Public scenario path, file digest, size and one-time permit hash
+        required: true
+permissions: {}
+jobs:
+  authorize:
+    if: >-
+      github.repository == 'cormoran/dya-studio' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: preview-auto
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+      - run: node dashboard/authorize.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUCKET: ${{ secrets.TEST_EVIDENCE_BUCKET }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

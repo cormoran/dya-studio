@@ -299,6 +299,8 @@ function renderTimeline(rows) {
           verdict.href = run.url;
           result.append(" ", verdict);
         }
+        if (run.key === "hardware" || isBench(run.key))
+          result.append(" ", movieLink(run));
         const target = el("td");
         target.append(source(run));
         const categoryName = el("th", label(run.key));
@@ -343,6 +345,8 @@ function renderRuns(data) {
       verdict.href = run.url;
       card.append(verdict);
     }
+    if (run && (key === "hardware" || isBench(key)))
+      card.append(movieLink(run));
     if (isBench(key) && run) {
       card.append(
         el("strong", "最終確認 · " + run.checkpoint, "models"),
@@ -367,61 +371,141 @@ function renderRuns(data) {
     $("runs").append(card);
   }
 }
-function recording(entry, available, omitted) {
-  const details = el("details", undefined, "record"),
-    title = el("summary", entry.title + " · " + clock(entry.duration));
+const requestId = (run) => run.id + "-" + run.attempt;
+function movieLink(run) {
+  const link = el("a", "録画を確認");
+  link.href = "./?recording=" + requestId(run) + "#evidence";
+  return link;
+}
+
+function renderMovies(runs) {
+  const root = $("movies");
+  const requested = new URLSearchParams(location.search).get("recording");
+  if (!runs.length) {
+    root.append(el("p", "実機テストの記録はありません。", "empty"));
+    return;
+  }
+  const select = el("select");
+  select.setAttribute("aria-label", "録画の対象");
+  for (const run of runs) {
+    const scope = run.pr ? "PR #" + run.pr : run.key.toUpperCase() + " · main";
+    select.add(
+      new Option(
+        scope +
+          " · " +
+          run.sha.slice(0, 8) +
+          " · " +
+          date(run.at) +
+          " · " +
+          requestId(run),
+        requestId(run),
+      ),
+    );
+  }
+  const panel = el("div", undefined, "movie-panel");
+  root.append(select, panel);
+  const labels = { usb: "USB", ble: "BLE", split: "分割" };
+  async function show() {
+    panel.replaceChildren();
+    const run = runs.find((r) => requestId(r) === select.value);
+    if (!run) {
+      panel.append(el("p", "指定された実機テストは見つかりません。", "empty"));
+      return;
+    }
+    const tabs = el("div", undefined, "movie-options");
+    const player = el("div", undefined, "movie-player");
+    player.setAttribute("aria-live", "polite");
+    player.append(el("p", "録画を確認中…"));
+    panel.append(tabs, player);
+    const scenarios = run.pr ? Object.keys(labels) : [run.key];
+    const items = await Promise.all(
+      scenarios.map(async (key) => {
+        const url = `/evidence/${run.pr ?? "bench"}/${run.sha}/${requestId(run)}/${key}.mp4`;
+        try {
+          const response = await fetch(url, {
+            method: "HEAD",
+            cache: "no-store",
+            signal: AbortSignal.timeout(10000),
+          });
+          const expiry = Date.parse(response.headers.get("X-Evidence-Expires"));
+          if (response.ok && Number.isFinite(expiry))
+            return { key, url, expiry };
+          return {
+            key,
+            error:
+              response.status === 410
+                ? "期限切れ"
+                : response.status === 404
+                  ? "未掲載"
+                  : "取得失敗",
+          };
+        } catch {
+          return { key, error: "取得失敗" };
+        }
+      }),
+    );
+    if (!panel.contains(tabs)) return;
+    function choose(item) {
+      for (const tab of tabs.children)
+        tab.setAttribute(
+          "aria-pressed",
+          String(tab.dataset.scenario === item.key),
+        );
+      const video = el("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      video.setAttribute("aria-label", labels[item.key] + " の実機試験");
+      video.addEventListener("error", () =>
+        video.replaceWith(el("p", "動画を読み込めませんでした。")),
+      );
+      video.src = item.url;
+      player.replaceChildren(
+        video,
+        el("small", "閲覧期限 " + date(item.expiry) + " JST"),
+      );
+    }
+    for (const item of items) {
+      const btn = el(
+        "button",
+        labels[item.key] + (item.error ? " · " + item.error : ""),
+      );
+      btn.dataset.scenario = item.key;
+      btn.disabled = !!item.error;
+      btn.addEventListener("click", () => choose(item));
+      tabs.append(btn);
+    }
+    const first = items.find((item) => item.url);
+    if (first) choose(first);
+    else
+      player.replaceChildren(
+        el("small", "録画の有無は実機テストの判定に影響しません。"),
+      );
+  }
+  if (requested) select.value = requested;
+  select.addEventListener("change", () => {
+    const url = new URL(location.href);
+    url.searchParams.set("recording", select.value);
+    history.replaceState(null, "", url);
+    show();
+  });
+  show();
+}
+
+function demoSteps(entry) {
+  const details = el("details", undefined, "record");
+  const title = el("summary", entry.title + " · " + clock(entry.duration));
   title.append(badge(entry.outcome));
-  details.append(title);
-  const split = el("div", undefined, "split"),
-    screen = el("div", undefined, "screen"),
-    steps = el("ol", undefined, "steps");
-  let video;
-  if (available && entry.video) {
-    video = el("video");
-    video.controls = true;
-    video.playsInline = true;
-    video.preload = "metadata";
-    video.src = entry.video;
-    video.setAttribute("aria-label", entry.title);
-    video.addEventListener("error", () =>
-      screen.replaceChildren(
-        el("p", "録画を読み込めませんでした。", "unavailable"),
-      ),
-    );
-    screen.append(video);
-  } else
-    screen.append(
-      el(
-        "p",
-        !available
-          ? "録画の閲覧期限が終了しました。"
-          : omitted
-            ? "録画は上の GitHub Actions の実行記録から確認できます。"
-            : "この試行の録画はありません。",
-        "unavailable",
-      ),
-    );
+  const steps = el("ol", undefined, "steps");
   for (const step of entry.steps) {
-    const li = el("li"),
-      node = el(video ? "button" : "span", undefined, "step");
-    node.append(
+    const li = el("li", undefined, "step");
+    li.append(
       el("time", clock(step.ms)),
       document.createTextNode(step.title + (step.failed ? " · 失敗" : "")),
     );
-    if (video)
-      node.addEventListener("click", () => {
-        function seek() {
-          video.currentTime = step.ms / 1000;
-          video.play().catch(() => {});
-        }
-        if (video.readyState >= 1) seek();
-        else video.addEventListener("loadedmetadata", seek, { once: true });
-      });
-    li.append(node);
     steps.append(li);
   }
-  split.append(screen, steps);
-  details.append(split);
+  details.append(title, steps);
   return details;
 }
 function renderDemo(demo) {
@@ -431,14 +515,9 @@ function renderDemo(demo) {
     );
     return;
   }
-  const available = Date.parse(demo.expires) > Date.now();
-  $("demo-source").append(
-    "収録した実行 ",
-    source(demo.run),
-    "　閲覧期限 " + date(demo.expires) + " JST",
-  );
+  $("demo-source").append("対象の実行 ", source(demo.run));
   for (const [i, entry] of demo.entries.entries()) {
-    const details = recording(entry, available, demo.mediaOmitted);
+    const details = demoSteps(entry);
     details.open = i === 0;
     $("recordings").append(details);
   }
@@ -530,6 +609,7 @@ try {
     renderTimeline(data.timeline);
   } else {
     renderRuns(data);
+    renderMovies(data.hardware ?? []);
     renderDemo(data.demo);
     renderHistory(data);
     renderCoverage($("coverage"), data.coverage);
