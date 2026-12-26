@@ -1,5 +1,6 @@
 import { useContext, useId, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import clsx from "clsx";
 import { IconBulb, IconCopy, IconX } from "@tabler/icons-react";
 import { ConnectionContext } from "../../contexts/DeviceConnectionContext";
 import { useLanguage } from "../../hooks/useLanguage";
@@ -10,20 +11,25 @@ import {
   suggestFirmwareRepository,
 } from "../../lib/firmwarePrompt";
 
-export function FirmwarePromptLink() {
+export function FirmwarePromptLink({ inline = false }: { inline?: boolean }) {
   const { t } = useLanguage();
   const { deviceName, connectionMethod } = useContext(ConnectionContext);
   const name = connectionMethod === "demo" ? undefined : deviceName;
 
   return (
     <Dialog.Root>
-      <span className="ml-auto flex justify-end">
+      <span className={inline ? "inline-flex" : "ml-auto flex justify-end"}>
         <Dialog.Trigger asChild>
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-sm text-xs text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--color-electric)]"
+            className={clsx(
+              "inline-flex items-center gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-[var(--color-electric)]",
+              inline
+                ? "text-sm text-[var(--color-electric)] underline transition-colors hover:text-[var(--color-neon)]"
+                : "text-xs text-[var(--color-text-muted)] hover:text-[var(--color-electric)] hover:underline",
+            )}
           >
-            <IconBulb size={14} aria-hidden="true" />
+            <IconBulb size={inline ? 16 : 14} aria-hidden="true" />
             {t("Build compatible firmware")}
           </button>
         </Dialog.Trigger>

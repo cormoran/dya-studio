@@ -43,6 +43,33 @@ describe("HomePage", () => {
     expect(window.location.pathname).toBe("/developer-guide");
   });
 
+  it("opens the firmware prompt from the third developer resource", () => {
+    render(<HomePage />);
+
+    const developerCard = screen
+      .getByRole("heading", {
+        name: "Bring your keyboard to DYA Studio",
+      })
+      .closest(".glass-card");
+    const resource = within(developerCard!);
+    const guide = resource.getByRole("link", { name: "Developer Guide" });
+    const article = resource.getByRole("link", {
+      name: "Read the note article",
+    });
+    const prompt = resource.getByRole("button", {
+      name: "Build compatible firmware",
+    });
+    const actions = Array.from(guide.parentElement!.children);
+    expect(actions).toEqual([guide, article, prompt.parentElement]);
+    fireEvent.click(prompt);
+    expect(
+      screen.getByRole("dialog", {
+        name: "AI prompt to build DYA Studio-compatible ZMK firmware",
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+  });
+
   it("shows and deep-links to the latest published release", () => {
     const latestRelease = getLatestRelease();
     expect(latestRelease).not.toBeNull();
@@ -50,6 +77,17 @@ describe("HomePage", () => {
     render(<HomePage />);
 
     expect(screen.getByText(latestRelease!.version)).toBeInTheDocument();
+    const releaseCard = screen
+      .getByRole("heading", {
+        name: "Latest Release",
+      })
+      .closest(".glass-card");
+    const keyboardCard = screen
+      .getByRole("heading", {
+        name: /DYA Keyboard series/,
+      })
+      .closest(".glass-card");
+    expect(releaseCard?.nextElementSibling).toBe(keyboardCard);
     const releaseNotes = screen.getByRole("link", {
       name: "View all release notes",
     });
