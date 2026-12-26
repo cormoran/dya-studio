@@ -83,7 +83,7 @@ and AI-controlled workstations. GitHub administrators can still distribute
 desktop binaries independently.
 
 1. Revoke legacy production tokens at Cloudflare. Remove obsolete release
-   credentials from GitHub. Ensure `preview-auto` and `approval-required`
+   credentials from GitHub. Ensure `development` and `external-preview`
    have only their required dev, dashboard and evidence permissions. Check
    all account-wide permissions, service bindings, DNS, routes, automatic
    builds and other repositories for alternate write paths. Isolate production
@@ -95,6 +95,11 @@ desktop binaries independently.
 3. Set GitHub environment `cloudflare-release` variable `RELEASE_URL` to
    the upload service HTTPS origin without a trailing slash, and secret
    `RELEASE_TOKEN` to its upload-only credential. Preserve Vite settings.
+   Cloudflare handles the owner's production approval. Leave GitHub required
+   reviewers off for `cloudflare-release` so staging and the post-approval
+   callback can run unattended. Keep the GitHub App key in `release-app`.
+   External PR previews still require GitHub review in `external-preview`
+   as described in the [preview guide](PREVIEW_DEPLOYMENT.md).
    Restrict the environment to main. Remove redundant GitHub reviewer gates
    only after production access has been isolated.
 4. Verify rejected and expired candidates leave the site unchanged. Confirm

@@ -15,7 +15,7 @@ jobs:
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: preview-auto
+    environment: development
     permissions:
       contents: read
       actions: read
