@@ -35,7 +35,7 @@ UI の数値範囲は scaling 0.01–10、rotation -180–180°、temporary laye
 
 ## 現行の機能仕様
 
-TRACK-019（ユーザー要求）: [Keymap](keymap.md) の有効なトラックボールの詳細では、cormoran_rip のリンク先と名前が完全一致する一意の processor ごとに小さな移動ボタンを表示する。Keymap の選択 layer 名（空なら番号）と有効・無効を併記し、有効なものはチェックでも示す。activeLayers が 0 なら全 layer、それ以外は layer ID のビットで判定する。他 layer 用の processor にも移動できる。該当なし、取得失敗時は対応不明を表示する。ボタンを押すと [App](../../../src/App.tsx) が Trackball を開き、通知が届き次第 ID と名前が一致する processor を一度選択する。driver 表示中も processor 表示に切り替え、その後の手動選択を優先する。選択は保存せず、通常のタブ移動で再適用しない。
+TRACK-019（ユーザー要求）: [Keymap](keymap.md) の有効なトラックボールの詳細では、cormoran_rip のリンク先と名前が完全一致する一意の processor ごとに小さな移動ボタンを表示する。Keymap の選択 layer で有効なものを上段、それ以外を下段に分け、小さい見出し「{{layer}} レイヤーで有効」（空の名前は番号）と「他のレイヤーで有効」の下に processor 名のボタンを横並びにする。空の段は省き、幅が足りなければ折り返す。activeLayers が 0 なら全 layer、それ以外は layer ID のビットで判定する。他 layer 用の processor にも移動できる。該当なし、取得失敗時は対応不明を表示する。ボタンを押すと [App](../../../src/App.tsx) が Trackball を開き、通知が届き次第 ID と名前が一致する processor を一度選択する。driver 表示中も processor 表示に切り替え、その後の手動選択を優先する。選択は保存せず、通常のタブ移動で再適用しない。
 
 入力プロセッサー、慣性、PMW3610 用の Custom Settings の未対応案内から [AI 用ファームウェア作成プロンプト](../modules/firmware-prompt.md) を開ける（FWPR-001）。
 

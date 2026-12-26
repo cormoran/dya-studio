@@ -16,7 +16,6 @@ import {
   RUNTIME_INPUT_PROCESSOR_SUBSYSTEM_IDENTIFIER,
 } from "../hooks/useRuntimeInputProcessor";
 import {
-  IconCheck,
   IconCircleDot,
   IconDeviceDesktop,
   IconRectangle,
@@ -200,6 +199,18 @@ export function PhysicalLayoutModule({
                   : t("No matching sensor for this encoder.")}
               </p>
             )
+          ) : module.kind === "trackball" &&
+            module.enabled &&
+            links.length > 0 &&
+            openProcessor ? (
+            <ProcessorLinks
+              layer={layer}
+              names={links.map((link) => link.deviceIdentifier)}
+              select={(target) => {
+                setOpen(false);
+                openProcessor(target);
+              }}
+            />
           ) : (
             <>
               <div>
@@ -216,20 +227,9 @@ export function PhysicalLayoutModule({
                     .join(", ")}
                 </div>
               )}
-              {module.kind === "trackball" &&
-                module.enabled &&
-                (links.length && openProcessor ? (
-                  <ProcessorLinks
-                    layer={layer}
-                    names={links.map((link) => link.deviceIdentifier)}
-                    select={(target) => {
-                      setOpen(false);
-                      openProcessor(target);
-                    }}
-                  />
-                ) : (
-                  <p>{t("No matching trackball processor.")}</p>
-                ))}
+              {module.kind === "trackball" && module.enabled && (
+                <p>{t("No matching trackball processor.")}</p>
+              )}
             </>
           )}
           <Popover.Arrow className="fill-[var(--color-surface-elevated)]" />
@@ -328,35 +328,43 @@ function ProcessorLinks({
         {isLoading ? t("Loading...") : t("No matching trackball processor.")}
       </p>
     );
-  const layerName = layer.name || t("Layer {{id}}", { id: layer.id });
+  const active = matches.filter(
+    (p) => p.activeLayers === 0 || hasLayer(p.activeLayers, layer.id),
+  );
+  const others = matches.filter((p) => !active.includes(p));
+  const groups = [
+    {
+      label: t("Active on layer {{layer}}", { layer: layer.name || layer.id }),
+      items: active,
+      current: true,
+    },
+    { label: t("Active on other layers"), items: others, current: false },
+  ];
   return (
-    <div className="space-y-1">
-      {matches.map(({ id, name, activeLayers }) => {
-        const active = activeLayers === 0 || hasLayer(activeLayers, layer.id);
-        const status = t(
-          active ? "{{layer}} — active" : "{{layer}} — inactive",
-          { layer: layerName },
-        );
-        return (
-          <div key={id} className="flex items-center gap-2">
-            <button
-              type="button"
-              className={`min-w-0 cursor-pointer rounded-md border px-2 py-1 text-[11px] leading-4 font-medium hover:border-[var(--color-electric)] ${active ? "border-[var(--color-electric)]/40 bg-[var(--color-electric)]/10" : "border-[var(--color-border)] bg-[var(--color-surface)]"}`}
-              aria-label={`${t("Trackball")} → ${name} · ${status}`}
-              onClick={() => select({ id, name })}
-            >
-              {t("Trackball")} → {name}
-            </button>
-            <span
-              aria-hidden="true"
-              className={`flex min-w-0 items-center gap-1 text-[11px] ${active ? "font-medium text-[var(--color-electric)]" : "text-[var(--color-text-muted)]"}`}
-            >
-              {active && <IconCheck size={14} className="shrink-0" />}
-              {status}
-            </span>
-          </div>
-        );
-      })}
+    <div className="space-y-2">
+      {groups.map(
+        ({ label, items, current }) =>
+          items.length > 0 && (
+            <div key={label} role="group" aria-label={label}>
+              <div className="mb-1 text-[11px] leading-4 text-[var(--color-text-muted)]">
+                {label}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {items.map(({ id, name }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`min-w-0 cursor-pointer rounded-md border px-2 py-1 text-[11px] leading-4 font-medium hover:border-[var(--color-electric)] ${current ? "border-[var(--color-electric)]/40 bg-[var(--color-electric)]/10" : "border-[var(--color-border)] bg-[var(--color-surface)]"}`}
+                    aria-label={`${t("Trackball")} → ${name}`}
+                    onClick={() => select({ id, name })}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ),
+      )}
     </div>
   );
 }

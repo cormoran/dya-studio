@@ -46,19 +46,18 @@ test("offers only unique, explicitly linked processors and passes the chosen ID"
   await user.hover(screen.getByRole("button", { name: "Ball" }));
   const tip = within(await screen.findByRole("dialog"));
   expect(tip.getAllByRole("button")).toHaveLength(2);
+  expect(tip.getAllByRole("group")).toHaveLength(1);
   expect(
-    tip.getByRole("button", { name: /mouse · Lower — active/ }),
-  ).toBeVisible();
-  expect(
-    tip.getByRole("button", { name: /scroll · Lower — active/ }),
-  ).toBeVisible();
+    within(tip.getByRole("group", { name: "Active on layer Lower" }))
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["mouse", "scroll"]);
   rerender(preview({ id: 7, name: "Raise" }));
-  expect(
-    tip.getByRole("button", { name: /mouse · Raise — active/ }),
-  ).toBeVisible();
-  await user.click(
-    tip.getByRole("button", { name: /scroll · Raise — inactive/ }),
-  );
+  const [current, others] = tip.getAllByRole("group");
+  expect(current).toHaveAccessibleName("Active on layer Raise");
+  expect(others).toHaveAccessibleName("Active on other layers");
+  expect(within(current).getByRole("button", { name: /mouse/ })).toBeVisible();
+  await user.click(within(others).getByRole("button", { name: /scroll/ }));
   expect(openProcessor).toHaveBeenCalledWith({ id: 1, name: "scroll" });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

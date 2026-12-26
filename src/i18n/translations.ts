@@ -741,6 +741,8 @@ const ja: Record<string, string> = {
   "PMW3610 Drivers": "PMW3610 ドライバー",
   "This driver is no longer available.":
     "このドライバーは利用できなくなりました。",
+  "Active on layer {{layer}}": "{{layer}} レイヤーで有効",
+  "Active on other layers": "他のレイヤーで有効",
   "Active on layer": "有効なレイヤー",
   "Temp layer": "一時レイヤー",
   "{{layer}} — active": "{{layer}} — 有効",
@@ -2606,6 +2608,8 @@ const zh: Record<string, string> = {
   "Loading...": "加载中...",
   "PMW3610 Drivers": "PMW3610 驱动",
   "This driver is no longer available.": "此驱动已不可用。",
+  "Active on layer {{layer}}": "在 {{layer}} 层生效",
+  "Active on other layers": "在其他层生效",
   "Active on layer": "在层上激活",
   "Temp layer": "临时层",
   "{{layer}} — active": "{{layer}} — 已激活",
