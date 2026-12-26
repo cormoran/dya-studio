@@ -76,6 +76,8 @@ const officialRepositories: Record<string, string> = {
   "dya2 ansi": "cormoran/zmk-keyboard-dya2",
   "dya dash": "cormoran/zmk-keyboard-dya-dash",
   "dya dash arrow": "cormoran/zmk-keyboard-dya-dash",
+  "dya dash kb": "cormoran/zmk-keyboard-dya-dash",
+  "dya dash v3": "cormoran/zmk-keyboard-dya-dash",
   "halcyon kyria": "splitkb/zmk-halcyon-config",
   glove80: "moergo-sc/glove80-zmk-config-west",
   "glove 80": "moergo-sc/glove80-zmk-config-west",

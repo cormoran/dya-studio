@@ -32,7 +32,7 @@ function renderLink(
 }
 
 it("copies the prompt with the edited repository and selected features, then resets on reopen", async () => {
-  const { user, trigger } = renderLink("  DYA-Dash ");
+  const { user, trigger } = renderLink("  DYA-Dash V3 ");
   await user.click(trigger);
   const dialog = within(screen.getByRole("dialog"));
   const repository = dialog.getByLabelText("Current zmk-config repository");
