@@ -1,3 +1,4 @@
+import authorCatalog from "../scripts/author-config/profiles.json" with { type: "json" };
 import { parseReport } from "./ble-report.mjs";
 import { resultLocation } from "../scripts/hardware/protocol.mjs";
 import { buildCoverage } from "./coverage.mjs";
@@ -333,7 +334,9 @@ export function entries(data) {
     };
   });
 }
-const authorProfiles = ["corne", "lily58", "mona2", "dya-dash", "kyria"];
+const authorProfiles = Object.entries(authorCatalog).filter(
+  ([, profile]) => profile.project,
+);
 export function keyboardScope(key, jobs) {
   if (key === "compatibility") {
     return {
@@ -353,7 +356,9 @@ export function keyboardScope(key, jobs) {
   );
   const build = steps.some(
     (step) =>
-      step.name === "Build from pinned author configuration" && ran(step),
+      (step.name === "Build from pinned author configuration" ||
+        step.name === "Describe build-only coverage") &&
+      ran(step),
   );
   const target = renode.some(ran)
     ? "renode"
@@ -362,18 +367,20 @@ export function keyboardScope(key, jobs) {
       : "unknown";
   return {
     target,
-    models: authorProfiles.filter((model) =>
-      jobs.some(
-        (job) =>
-          job.name === "firmware (" + model + ")" ||
-          job.name === "renode (" + model + ")",
+    models: authorProfiles
+      .map(([model]) => model)
+      .filter((model) =>
+        jobs.some(
+          (job) =>
+            job.name === "firmware (" + model + ")" ||
+            job.name === "renode (" + model + ")",
+        ),
       ),
-    ),
   };
 }
 export function collectAuthorJobs(result, run, jobs) {
-  for (const model of authorProfiles) {
-    const emulator = ["corne", "lily58", "kyria", "mona2"].includes(model);
+  for (const [model, profile] of authorProfiles) {
+    const emulator = profile.renode === true;
     const job = jobs.find(
       (j) =>
         j.name === (emulator ? "renode" : "firmware") + " (" + model + ")" &&
@@ -569,6 +576,12 @@ export function build(out) {
       history: history({}),
       historyRun: null,
       authorHistory: {},
+      authorProfiles: Object.fromEntries(
+        authorProfiles.map(([model, { name, mode, renode }]) => [
+          model,
+          { name, mode, renode },
+        ]),
+      ),
     };
     assert(sha.test(data.main));
     const releases = releasePRs();
@@ -613,7 +626,8 @@ export function build(out) {
         const recent = new Map(
           runs
             .filter((r) => r.status === "completed")
-            .slice(0, 10)
+            // Cover the full daily rotation even with some on-demand runs.
+            .slice(0, 30)
             .map((r) => [r.id, r]),
         );
         for (const attempt of attempts) {
@@ -672,6 +686,7 @@ export function build(out) {
         main: data.main,
         commits,
         timeline,
+        authorProfiles: data.authorProfiles,
       }) + "\n",
     );
     data.hardware = timeline

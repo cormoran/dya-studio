@@ -155,7 +155,7 @@ function execution(key, run) {
   return info;
 }
 function modelLabel(run) {
-  return run?.models?.map((model) => modelNames[model]).join(" / ");
+  return run?.models?.map((model) => modelNames[model] ?? model).join(" / ");
 }
 function renderCommits(commits, rows) {
   const expand = $("expand");
@@ -562,8 +562,9 @@ function renderHistory(data) {
     $("models").append(tr);
   }
   const profiles = $("author-models");
-  for (const model of ["corne", "lily58", "mona2", "dya-dash", "kyria"]) {
-    const name = modelNames[model];
+  for (const [model, { name, mode, renode }] of Object.entries(
+    data.authorProfiles ?? {},
+  )) {
     const record = data.authorHistory?.[model];
     const row = el("tr"),
       th = el("th", name),
@@ -578,7 +579,12 @@ function renderHistory(data) {
           lily58: "Renode · 保存と再読込",
           mona2: "Renode · ロック画面とキャンセル",
           kyria: "Renode · ロック画面とキャンセル",
-        }[model] ?? "ビルド",
+        }[model] ??
+          (renode
+            ? "Renode · 接続とキーマップ表示"
+            : mode === "manual"
+              ? "手動実行 · ビルド"
+              : "ビルド"),
       ),
     );
     if (record)
@@ -601,6 +607,8 @@ try {
   });
   if (!response.ok) throw Error();
   const data = await response.json();
+  for (const [id, { name }] of Object.entries(data.authorProfiles ?? {}))
+    modelNames[id] = name;
   $("metadata").textContent =
     "更新 " + date(data.updated) + " JST　·　main @ " + data.main.slice(0, 8);
   if (timeline) {

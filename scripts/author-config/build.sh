@@ -2,48 +2,45 @@
 set -euo pipefail
 
 profile=${1:?usage: build.sh <profile> <output-directory>}
+catalog=$(cd "$(dirname "$0")" && pwd)/profiles.json
+settings=$(python3 - "$catalog" "$profile" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+catalog, profile = sys.argv[1:]
+entry = json.loads(Path(catalog).read_text()).get(profile, {})
+if "project" not in entry:
+    sys.exit(f"No firmware build configuration for {profile}")
+for key in ("project", "revision", "board", "shield"):
+    print(entry[key])
+for snippet in entry.get("snippets", []):
+    print(f"snippet {snippet}")
+for argument in entry.get("cmakeArgs", []):
+    print(f"argument {argument}")
+PYTHON
+)
+{
+  IFS= read -r project
+  IFS= read -r revision
+  IFS= read -r board
+  IFS= read -r shield
+  snippets=()
+  extra_args=(-DCONFIG_ZMK_STUDIO=y)
+  while IFS=' ' read -r type value; do
+    case "$type" in
+      snippet) snippets+=(-S "$value") ;;
+      argument) extra_args+=("$value") ;;
+    esac
+  done
+} <<< "$settings"
+snippets+=(-S studio-rpc-usb-uart)
+
 mkdir -p "${2:?output directory required}"
 output=$(cd "$2" && pwd)
 workspace=$(mktemp -d)
 trap 'rm -rf -- "$workspace"' EXIT
 cd "$workspace"
-
-case "$profile" in
-  corne)
-    project=typeractivexyz/corne-wireless-5-col-zmk-config
-    revision=8c29447f8a2ff2d28e648674e9d6d5ef4e546e44
-    board=nice_nano_v2
-    shield=corne_left
-    ;;
-  lily58)
-    project=typeractivexyz/lily58-wireless-zmk-config
-    revision=1d3fefdb003212dae6cdfe3f2e2ebff270eccef3
-    board=nice_nano_v2
-    shield=lily58_left
-    ;;
-  mona2)
-    project=sayu-hub/zmk-config-moNa2-v2
-    revision=b62082ac44647dff6ae89578f514824b6359071a
-    board=seeeduino_xiao_ble
-    shield='mona2_r rgbled_adapter'
-    ;;
-  dya-dash)
-    project=cormoran/zmk-keyboard-dya-dash
-    revision=d41fd21efe94181bf4bd6f0c84ed8dedf061a841
-    board=xiao_ble//zmk
-    shield=dya_dash_v3_right
-    ;;
-  kyria)
-    project=splitkb/zmk-halcyon-config
-    revision=092029ea5e9801edec254aa6492e2e76de0f16bb
-    board=halcyon_dongle//zmk
-    shield=halcyon_kyria_dongle
-    ;;
-  *)
-    printf 'Unknown keyboard profile: %s\n' "$profile" >&2
-    exit 2
-    ;;
-esac
 
 export GIT_TERMINAL_PROMPT=0
 git init -q author
@@ -64,10 +61,16 @@ if [ "$profile" = mona2 ]; then
   done
 fi
 
-# Keep Zephyr beside the author module. Nesting Zephyr under it would
-# overwrite the module's zephyr/ metadata with the RTOS checkout.
-if [[ "$profile" = dya-dash || "$profile" = mona2 ]]; then
+config="$workspace/author/config"
+module_args=()
+if [[ "$profile" == dya2 ]]; then
+  # The author's frozen release manifest puts all dependencies beside config.
+  west init -l author/config --mf west-standalone.yml
+  module_args+=("-DZMK_EXTRA_MODULES=$workspace/author")
+elif [[ -f author/zephyr/module.yml ]]; then
+  # Keep the RTOS checkout outside the author's module metadata directory.
   west init -l author --mf config/west.yml
+  module_args+=("-DZMK_EXTRA_MODULES=$workspace/author")
 else
   west init -l author/config
 fi
@@ -77,25 +80,12 @@ west update --narrow --fetch-opt=--depth=1
 west manifest --resolve --active-only > "$output/west-resolved.yml"
 west manifest --freeze --active-only > "$output/west-frozen.yml"
 
-config="$workspace/author/config"
-snippets=(-S studio-rpc-usb-uart)
 zephyr_project=$(west list zephyr -f "{abspath}")
-cmake_args=("-DSHIELD=$shield" "-DZMK_CONFIG=$config"
-  "-DZephyr_DIR=$zephyr_project/share/zephyr-package/cmake")
-case "$profile" in
-  mona2)
-    cmake_args+=("-DZMK_EXTRA_MODULES=$workspace/author")
-    ;;
-  dya-dash)
-    snippets+=(-S right-trackball-v3)
-    cmake_args+=("-DZMK_EXTRA_MODULES=$workspace/author")
-    ;;
-  kyria)
-    cmake_args+=(-DCONFIG_ZMK_STUDIO=y)
-    ;;
-esac
-
-west build -s zmk/app -b "$board" -d build "${snippets[@]}" -- "${cmake_args[@]}"
+zmk_project=$(west list zmk -f "{abspath}")
+west build -s "$zmk_project/app" -b "$board" -d build "${snippets[@]}" -- \
+  "-DSHIELD=$shield" "-DZMK_CONFIG=$config" \
+  "-DZephyr_DIR=$zephyr_project/share/zephyr-package/cmake" \
+  "${module_args[@]}" "${extra_args[@]}"
 grep -qx 'CONFIG_ZMK_STUDIO=y' build/zephyr/.config
 sed -n 's/^CONFIG_ZMK_KEYBOARD_NAME="\([^"]*\)"$/\1/p' build/zephyr/.config > "$output/device-name"
 test -s "$output/device-name"
