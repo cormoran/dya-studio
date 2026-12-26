@@ -6,7 +6,7 @@
 
 <p align="center">
   A web-based configuration tool for the <strong>DYA keyboard series</strong> and ZMK keyboards.<br />
-  Tune your keymap, trackball, and connections — right from your browser. No install required.
+  Tune your keymap, trackball, and connections — right from your browser. No installation required.
 </p>
 
 <p align="center">
