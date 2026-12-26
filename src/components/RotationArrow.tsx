@@ -31,8 +31,8 @@ export function RotationArrow({
         stroke="currentColor"
         strokeWidth="2.7"
         strokeLinecap="round"
-        strokeDasharray="52 80"
-        strokeDashoffset="-6"
+        strokeDasharray="48 80"
+        strokeDashoffset="-10"
       />
       {/* A 10-unit chord on the same circle, centred at 70 degrees. */}
       <path
