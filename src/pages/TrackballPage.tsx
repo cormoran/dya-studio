@@ -1,5 +1,6 @@
 import { useImperativeHandle } from "react";
 import type { AiTrackball } from "../lib/aiDevice";
+import { FirmwarePromptLink } from "../components/firmware/FirmwarePromptLink";
 import { InertiaPreviewGraph } from "../components/trackball/InertiaPreviewGraph";
 import { TabActiveContext } from "../contexts/TabActiveContext";
 import { type InputSample } from "../components/trackball/InputGraph";
@@ -880,6 +881,7 @@ export function TrackballPage({
                     {t(
                       "Custom settings subsystem is not available for this keyboard.",
                     )}
+                    <FirmwarePromptLink />
                   </p>
                 ) : customSettings.isLoading && pmw3610Sections.length === 0 ? (
                   <LoadingIndicator
@@ -969,7 +971,7 @@ export function TrackballPage({
                         className="text-red-500"
                       />
                     </div>
-                    <p className="text-sm text-[var(--color-text-muted)]">
+                    <p className="min-w-0 flex-1 text-sm text-[var(--color-text-muted)]">
                       {t(
                         "Runtime input processor subsystem is not available for your keyboard.",
                       )}
@@ -988,6 +990,7 @@ export function TrackballPage({
                       >
                         cormoran/zmk-module-runtime-input-processor
                       </a>
+                      <FirmwarePromptLink />
                     </p>
                   </div>
                 )}

@@ -45,10 +45,12 @@ KM-R07: 2キーの combo を preview 上で長押ししてドラッグし、重�
 - loading: 進行ラベルを表示。キーが先に見えても背景の behavior/layer 読込が終わるまで待つ。Reload は読込中無効。
 - ready: layer ボタン群と keyboard preview。dirty: `Unsaved changes`、Save 有効。保存済みは `Saved`（初期値から変更された保存済み binding は別の色/tooltip）。
 - locked: Save/Reset に代えて `Locked`。閲覧/Reload は可能。編集は共有 unlock prompt を経由する。解除キーの配置図と汎用説明へのフォールバックは [SESSION-015](../modules/device-session.md#ロック解除キー案内session-015) に従う。Demo で任意の lock/RPC failure を起こす UI は未確認。
-- unsupported: Stream は対応時のみ。物理 layout の select は複数 layout 時のみ。sensor rotation 非対応は通常色のカードに `Rotary Encoder Configuration: Not supported`（日本語: `ロータリーエンコーダー設定: 未対応`）を表示し、警告色・注意アイコン・導入案内は表示しない。空の layer 一覧ではキー配列・保存状態・sensor 設定を表示しない。layer item がないため並べ替え・Rename・Delete は表示しない。Add/Restore は既存の容量・削除済み ID 条件に従う。Reload と keymap/combo 全体の Save/Discard は既存の loading/dirty 条件に従い、空であることだけでは無効にしない。専用 empty メッセージはない。
+- unsupported: Stream は対応時のみ。物理 layout の select は複数 layout 時のみ。sensor rotation 非対応は通常色のカードに `Rotary Encoder Configuration: Not supported`（日本語: `ロータリーエンコーダー設定: 未対応`）を表示し、警告色・注意アイコンは表示しない。空の layer 一覧ではキー配列・保存状態・sensor 設定を表示しない。layer item がないため並べ替え・Rename・Delete は表示しない。Add/Restore は既存の容量・削除済み ID 条件に従う。Reload と keymap/combo 全体の Save/Discard は既存の loading/dirty 条件に従い、空であることだけでは無効にしない。専用 empty メッセージはない。
 - sensor 設定の下に `Combos` card を表示する。対応時は keymap の全読込後に combo を読込む。未対応時も通常色の card に `Combos: Not supported` を表示し、追加・設定・編集操作と preview の combo 表示は出さない。combo の RAM 編集は keymap binding と別だが、Keymap header の Save/Discard/Reset が両方の保存・復帰境界になる（S1/S7）。
 
 ## 現行の機能仕様
+
+ロータリーエンコーダー、コンボ、マクロ、タップダンスの未対応カードから [AI 用ファームウェア作成プロンプト](../modules/firmware-prompt.md) を開ける（FWPR-001）。
 
 ページタイトル直下の説明文と主操作の狭幅配置は[共通画面 SHELL-022](../modules/app-shell.md)に従う。幅640px未満では説明文を非表示にし、操作はタイトル行から配置して必要な分だけ折り返す。
 
