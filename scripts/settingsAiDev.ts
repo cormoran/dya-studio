@@ -1,18 +1,44 @@
 // Only the dev deployment includes this entry point.
 import { devOrigin } from "../src/lib/settingsAiSiteKey";
+import { accessContext } from "./settingsAiAccess";
 import { generatePlan } from "./settingsAiBackend";
 import { parseConversation } from "./settingsAiPolicy";
 import { eventFor, type AccessContext } from "./settingsAiStats";
 import worker from "./settingsAiWorker";
 export { AiClient, AiStats } from "./settingsAiWorker";
 
-type Env = Parameters<typeof worker.fetch>[1] & { AI_CHECK_AUD?: string };
+type Env = Parameters<typeof worker.fetch>[1] & {
+  AI_CHECK_AUD?: string;
+  AI_ACCESS_ISSUER?: string;
+};
+
+function adminAudience(config?: string): unknown {
+  try {
+    return config && JSON.parse(config)?.aud;
+  } catch {
+    return undefined;
+  }
+}
 
 export default {
   async fetch(request: Request, env: Env, ctx?: AccessContext) {
     const url = new URL(request.url);
-    if (url.pathname !== "/api/settings-ai/check")
-      return worker.fetch(request, env, ctx);
+    const check = url.pathname === "/api/settings-ai/check";
+    const admin = url.pathname === "/api/settings-ai/admin";
+    // The static assets router does not forward the native Access context.
+    if (
+      !ctx?.access &&
+      url.origin === devOrigin &&
+      env.SETTINGS_AI_ORIGIN === devOrigin &&
+      ((check && request.method === "POST") ||
+        (admin && request.method === "GET"))
+    )
+      ctx = await accessContext(
+        request,
+        env.AI_ACCESS_ISSUER,
+        check ? env.AI_CHECK_AUD : adminAudience(env.AI_ADMIN),
+      );
+    if (!check) return worker.fetch(request, env, ctx);
     // Dedicated Access application with Service Auth only. No identity header
     // supplied by the caller can select the audience or the storage object.
     if (

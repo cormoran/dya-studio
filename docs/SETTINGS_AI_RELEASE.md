@@ -61,6 +61,8 @@ npx wrangler@4.177.0 deploy --config wrangler.ai-release.toml --minify
 
 ## dev の管理画面を自動検証する
 
+dev Worker では静的アセットルーターが `ctx.access` を渡さないため、Worker の secret `AI_ACCESS_ISSUER` に Zero Trust のチーム URL（例: `https://example.cloudflareaccess.com`、末尾スラッシュなし）を設定する。Worker はチームの公開鍵で Access トークンの署名、発行元、有効期限、対象アプリの AUD を検証する。管理画面はさらに `AI_ADMIN` の所有者メールと照合する。
+
 通常の管理画面の Allow ポリシーは変更しない。dev ホストの `/api/settings-ai/check` だけを別の Self-hosted アプリとして登録する。[Service Token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/) を実行環境ごとに発行し、**Service Auth** で個別指定する。Allow、Bypass、任意のトークンを許可する条件は追加しない。この検証アプリ固有の AUD を dev Worker の secret `AI_CHECK_AUD` に登録する。所有者用の AUD と共有しない。検証が不要になったら対象トークンを失効させ、ポリシーからも除く。
 
 - Node.js 24 と `e2e/renode` のロックファイルで `npm ci --ignore-scripts`、`npx playwright install chromium --only-shell` を実行する。レビュー済みの [検証スクリプト](../e2e/renode/ai-check.mjs) と依存パッケージを PR の作業領域から隔離し、同じディレクトリに置く。
