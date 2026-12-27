@@ -65,7 +65,7 @@ const config: Config = {
   // @keyboard-hub packages ship untranspiled ESM TypeScript sources, so they
   // have to go through the transform like the ZMK client packages do.
   transformIgnorePatterns: [
-    "node_modules/(?!(@cormoran|@zmkfirmware|@keyboard-hub)/)",
+    "node_modules/(?!(@cormoran|@zmkfirmware|@keyboard-hub|jose)/)",
   ],
   transform: {
     "^.+\\.(js|jsx|ts|tsx)$": [
@@ -74,6 +74,7 @@ const config: Config = {
         tsconfig: {
           // Compile the real ESM-only KeyboardHub schema for input-validation tests.
           module: "CommonJS",
+          allowJs: true,
           isolatedModules: true,
           jsx: "react-jsx",
           esModuleInterop: true,

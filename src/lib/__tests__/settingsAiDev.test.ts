@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { DatabaseSync } from "node:sqlite";
 import dev, { AiStats } from "../../../scripts/settingsAiDev";
 import release from "../../../scripts/settingsAiWorker";
@@ -38,6 +39,51 @@ const auth = (aud: string) => ({
   access: { aud, getIdentity: async () => ({ email: "owner@example.com" }) },
 });
 const service = auth("check");
+
+test("dev validates signed Access assertions when the assets router omits context", async () => {
+  const { env, dbs } = setup();
+  const issuer = "https://example.cloudflareaccess.com";
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const keys = [{ ...(await exportJWK(publicKey)), kid: "access-key" }];
+  const fetch = jest
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (url) => {
+      expect(String(url)).toBe(issuer + "/cdn-cgi/access/certs");
+      return Response.json({ keys });
+    });
+  const signed = (audience: string, email: string, expiry = "5m") =>
+    new SignJWT({ email })
+      .setProtectedHeader({ alg: "RS256", kid: "access-key" })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .setExpirationTime(expiry)
+      .sign(privateKey);
+  const admin = (token: string) =>
+    dev.fetch(
+      new Request(devOrigin + "/api/settings-ai/admin", {
+        headers: { "Cf-Access-Jwt-Assertion": token },
+      }),
+      { ...env, AI_ACCESS_ISSUER: issuer },
+    );
+  try {
+    expect(
+      (await admin(await signed("admin", "owner@example.com"))).status,
+    ).toBe(200);
+    for (const token of [
+      await signed("check", "owner@example.com"),
+      await signed("admin", "other@example.com"),
+      await signed("admin", "owner@example.com", "5m ago"),
+      "unsigned",
+    ]) {
+      expect((await admin(token)).status).toBe(403);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    fetch.mockRestore();
+    for (const db of dbs) db.close();
+  }
+});
+
 test("only the dev check audience can invoke a synthetic run and cannot read owner history", async () => {
   const { env, idFromName } = setup();
   const post = new Request(endpoint, {
