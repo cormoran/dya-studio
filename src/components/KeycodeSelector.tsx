@@ -18,7 +18,6 @@ import {
   useEffect,
   useRef,
   type ReactNode,
-  type RefObject,
 } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -110,7 +109,6 @@ interface KeycodeSelectorProps {
   /** Caller-owned identity for the item whose binding is being edited. */
   targetLabel?: ReactNode;
   toolbar?: ReactNode;
-  floatingAnchorRef?: RefObject<HTMLElement | null>;
   /** Caller-owned position shared across mutually exclusive floating editors. */
   floatingPosition?: FloatingWindowPosition;
   onFloatingPositionChange?: (
@@ -300,7 +298,6 @@ export function KeycodeSelector({
   selectionKey,
   targetLabel,
   toolbar,
-  floatingAnchorRef,
   floatingPosition,
   onFloatingPositionChange,
   busy = false,
@@ -333,7 +330,6 @@ export function KeycodeSelector({
   const floatingWindow = useFloatingWindow(
     floating && !sheet,
     open,
-    floatingAnchorRef,
     floatingPosition,
     onFloatingPositionChange,
   );
@@ -979,7 +975,7 @@ export function KeycodeSelector({
             }
             className={
               floating
-                ? `binding-editor-floating pointer-events-auto fixed bottom-3 right-[var(--floating-right,0px)] ${wideFloating ? "w-[960px] h-[min(496px,calc(100dvh-24px))]" : "w-[680px] h-[min(480px,calc(100dvh-24px))]"} max-w-full bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] shadow-2xl ${resolvedModalLayerClassName} flex flex-col overflow-hidden`
+                ? `binding-editor-floating pointer-events-auto fixed inset-x-0 bottom-3 mx-auto ${wideFloating ? "w-[960px] h-[min(496px,calc(100dvh-24px))]" : "w-[680px] h-[min(480px,calc(100dvh-24px))]"} max-w-full bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] shadow-2xl ${resolvedModalLayerClassName} flex flex-col overflow-hidden`
                 : `fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full tablet:w-[90vw] max-w-4xl h-full tablet:h-[85vh] bg-[var(--color-surface)] rounded-none tablet:rounded-xl border border-[var(--color-border)] shadow-2xl ${resolvedModalLayerClassName} flex flex-col overflow-hidden`
             }
           >

@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 
 export type FloatingWindowPosition = { left: number; top: number };
 
@@ -13,7 +6,6 @@ export type FloatingWindowPosition = { left: number; top: number };
 export function useFloatingWindow(
   enabled: boolean,
   open: boolean,
-  anchorRef?: RefObject<HTMLElement | null>,
   sharedPosition?: FloatingWindowPosition,
   onSharedPositionChange?: (
     position: FloatingWindowPosition | undefined,
@@ -26,29 +18,6 @@ export function useFloatingWindow(
   const [localPosition, setLocalPosition] = useState<FloatingWindowPosition>();
   const position = onSharedPositionChange ? sharedPosition : localPosition;
   const setPosition = onSharedPositionChange ?? setLocalPosition;
-
-  useLayoutEffect(() => {
-    if (!enabled || !open) return;
-    const align = () => {
-      const panel = ref.current;
-      if (!panel) return;
-      const rightEdge = Math.min(
-        anchorRef?.current?.getBoundingClientRect().right ?? window.innerWidth,
-        window.innerWidth,
-      );
-      const right =
-        rightEdge >= panel.offsetWidth ? window.innerWidth - rightEdge : 0;
-      panel.style.setProperty("--floating-right", `${right}px`);
-    };
-    align();
-    const observer = new ResizeObserver(align);
-    if (anchorRef?.current) observer.observe(anchorRef.current);
-    window.addEventListener("resize", align);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", align);
-    };
-  }, [enabled, open, anchorRef]);
 
   useEffect(() => {
     const reset = () => setPosition(undefined);

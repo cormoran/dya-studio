@@ -273,13 +273,7 @@ export function SettingsAi({
   const log = useRef<HTMLDivElement>(null);
   const task = useRef<AbortController | null>(null);
   const [position, setPosition] = useState<{ left: number; top: number }>();
-  const floating = useFloatingWindow(
-    true,
-    open,
-    undefined,
-    position,
-    setPosition,
-  );
+  const floating = useFloatingWindow(true, open, position, setPosition);
   const [size, setSize] = useState<{ width: number; height: number }>();
   const resize = useRef<{ x: number; y: number; rect: DOMRect } | null>(null);
   function resizeFromCorner(rect: DOMRect, dx: number, dy: number) {
