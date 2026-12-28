@@ -286,6 +286,7 @@ export function RuntimeEditors({
         open
         title={t(title)}
         busy={working}
+        fullscreenOnMobile={!settings}
         onClose={() => {
           if (
             settings &&

@@ -167,6 +167,7 @@ export function RuntimeEditorModal({
   children,
   actions,
   busy = false,
+  fullscreenOnMobile = false,
 }: {
   open: boolean;
   title: string;
@@ -174,6 +175,7 @@ export function RuntimeEditorModal({
   children: ReactNode;
   actions?: ReactNode;
   busy?: boolean;
+  fullscreenOnMobile?: boolean;
 }) {
   const { t } = useLanguage();
   return (
@@ -187,9 +189,9 @@ export function RuntimeEditorModal({
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-[60] flex max-h-[90dvh] w-[95vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl"
+          className={`fixed left-1/2 top-1/2 z-[60] flex max-h-[90dvh] w-[95vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl ${fullscreenOnMobile ? "max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-none max-sm:overflow-hidden max-sm:rounded-none max-sm:border-0 max-sm:shadow-none" : ""}`}
         >
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--color-border)] p-4 sm:flex sm:flex-wrap sm:justify-between">
+          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--color-border)] p-4 sm:flex sm:flex-wrap sm:justify-between">
             <Dialog.Title className="min-w-0 flex-1 text-lg font-medium text-[var(--color-text)]">
               {title}
             </Dialog.Title>
@@ -206,7 +208,7 @@ export function RuntimeEditorModal({
               <IconX size={20} />
             </Dialog.Close>
           </div>
-          <div className="min-h-0 overflow-y-auto p-4">{children}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
