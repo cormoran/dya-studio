@@ -30,7 +30,7 @@ export function InputTestCard({
   const [vertical, setVertical] = useState(true);
   const [captured, setCaptured] = useState(false);
   const [captureError, setCaptureError] = useState(false);
-  const floating = useFloatingWindow(true, true);
+  const floating = useFloatingWindow(true);
   const [point, setPoint] = useState({ x: 12000, y: 12000 });
   const [delta, setDelta] = useState({ x: 0, y: 0, kind: "Scroll" });
   const [position, setPosition] = useState({ x: 0, y: 0 });

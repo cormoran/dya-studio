@@ -59,11 +59,7 @@ interface SensorRotationConfigProps {
     onChange: (target: EncoderTarget | null) => void;
   } & Pick<
     React.ComponentProps<typeof KeycodeSelector>,
-    | "presentation"
-    | "floatingAnchorRef"
-    | "floatingPosition"
-    | "onFloatingPositionChange"
-    | "toolbar"
+    "presentation" | "floatingPosition" | "onFloatingPositionChange" | "toolbar"
   >;
   children?: React.ReactNode;
   physicalLayout?: UsePhysicalLayoutModulesReturn;
@@ -665,7 +661,6 @@ export function SensorRotationConfig({
         presentation={selector?.presentation}
         modalLayer="nested"
         toolbar={selector?.toolbar}
-        floatingAnchorRef={selector?.floatingAnchorRef}
         floatingPosition={selector?.floatingPosition}
         onFloatingPositionChange={selector?.onFloatingPositionChange}
         targetLabel={selectorTargetLabel}

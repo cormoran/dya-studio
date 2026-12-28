@@ -1363,6 +1363,8 @@ const ja: Record<string, string> = {
   "Clear search": "検索をクリア",
   "No keycodes found": "キーコードが見つかりません",
   "Show key layout": "キー配列を表示",
+  "By category": "カテゴリ別",
+  "Key layout": "配列表示",
   "Show keycodes by category": "カテゴリ別に表示",
   "For other keys, use the category button at the top right":
     "その他のキーは右上のカテゴリ別表示ボタンから選択できます",
@@ -3210,6 +3212,8 @@ const zh: Record<string, string> = {
   "Clear search": "清除搜索",
   "No keycodes found": "未找到键码",
   "Show key layout": "显示键盘布局",
+  "By category": "按类别",
+  "Key layout": "键盘布局",
   "Show keycodes by category": "按类别显示键码",
   "For other keys, use the category button at the top right":
     "其他按键可通过右上角的分类显示按钮选择",

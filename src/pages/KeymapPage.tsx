@@ -206,8 +206,6 @@ export function KeymapPage({
   const [selectedKeyPosition, setSelectedKeyPosition] = useState<number | null>(
     null,
   );
-  // The info panel and keyboard preview share the same content-column edges.
-  const keymapContentAnchorRef = useRef<HTMLDivElement>(null);
   const [showKeycodeSelector, setShowKeycodeSelector] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [runtimeStatus, setRuntimeStatus] = useState<string | null>(null);
@@ -236,11 +234,6 @@ export function KeymapPage({
     useState(false);
   const [sharedFloatingPosition, setSharedFloatingPosition] =
     useState<FloatingWindowPosition>();
-  useEffect(() => {
-    if (!showKeycodeSelector && !showComboBindingSelector && !encoderTarget) {
-      setSharedFloatingPosition(undefined);
-    }
-  }, [showComboBindingSelector, showKeycodeSelector, encoderTarget]);
   const comboEditor = useComboEditor({
     immediate: true,
     runtimeCombo,
@@ -1345,7 +1338,6 @@ export function KeymapPage({
                   },
                   presentation: selectorMode,
                   toolbar: modeSwitch,
-                  floatingAnchorRef: keymapContentAnchorRef,
                   floatingPosition: sharedFloatingPosition,
                   onFloatingPositionChange: setSharedFloatingPosition,
                 }}
@@ -1904,10 +1896,7 @@ export function KeymapPage({
           </>
         )}
         {/* Info */}
-        <div
-          ref={keymapContentAnchorRef}
-          className="mt-8 p-4 rounded-lg bg-[var(--color-border)] border border-[var(--color-border-hover)]"
-        >
+        <div className="mt-8 p-4 rounded-lg bg-[var(--color-border)] border border-[var(--color-border-hover)]">
           <p className="text-xs text-[var(--color-text-muted)]">
             {connection.isConnected
               ? t(
@@ -2078,7 +2067,6 @@ export function KeymapPage({
         open={showComboBindingSelector && isTabActive}
         presentation={selectorMode}
         modalLayer="nested"
-        floatingAnchorRef={keymapContentAnchorRef}
         floatingPosition={sharedFloatingPosition}
         onFloatingPositionChange={setSharedFloatingPosition}
         onClose={() => setShowComboBindingSelector(false)}
@@ -2116,7 +2104,6 @@ export function KeymapPage({
       <KeycodeSelector
         open={showKeycodeSelector && isTabActive && connection.isConnected}
         presentation={selectorMode}
-        floatingAnchorRef={keymapContentAnchorRef}
         floatingPosition={sharedFloatingPosition}
         onFloatingPositionChange={setSharedFloatingPosition}
         selectionKey={`${currentLayer?.id}:${selectedKeyPosition}:${currentBinding?.behaviorId}:${currentBinding?.param1}:${currentBinding?.param2}`}

@@ -125,6 +125,81 @@ it("defaults to the keyboard layout with collapsed modifiers and no search", asy
   ).toBeInTheDocument();
 });
 
+it("shows the full-size layout and labeled controls only in a wide floating editor", async () => {
+  const user = userEvent.setup();
+  const originalMatchMedia = window.matchMedia;
+  let wide = true;
+  const listeners = new Set<() => void>();
+  window.matchMedia = jest.fn((query: string) => {
+    if (query !== "(min-width: 1024px)") return originalMatchMedia(query);
+    return {
+      ...originalMatchMedia(query),
+      matches: wide,
+      addEventListener: (_event, listener) =>
+        listeners.add(listener as () => void),
+      removeEventListener: (_event, listener) =>
+        listeners.delete(listener as () => void),
+    };
+  });
+  const onSelect = jest.fn();
+  const keypress = BEHAVIORS.find(
+    (behavior) => behavior.displayName === "Key Press",
+  )!;
+  try {
+    render(
+      <KeycodeSelector
+        open
+        presentation="floating"
+        onClose={jest.fn()}
+        onSelect={onSelect}
+        currentBinding={{ behaviorId: keypress.id, param1: 0x70004, param2: 0 }}
+        behaviors={new Map([[keypress.id, keypress]])}
+        layers={[]}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Insert" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Keypad Enter" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "LCtrl", exact: true }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Modifiers" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Search keycodes..." }),
+    ).not.toBeInTheDocument();
+
+    const search = screen.getByPlaceholderText("Search keycodes...");
+    await user.type(search, "Enter");
+    expect(
+      screen.queryByRole("button", { name: "Insert" }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "By category" }));
+    await user.click(screen.getByRole("button", { name: "Key layout" }));
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Keypad Enter" })).toBeVisible();
+
+    act(() => {
+      wide = false;
+      listeners.forEach((listener) => listener());
+    });
+    expect(
+      screen.queryByRole("button", { name: "Keypad Enter" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText("Search keycodes..."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Modifiers" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Show keycodes by category" }),
+    ).toBeVisible();
+    expect(onSelect).not.toHaveBeenCalled();
+  } finally {
+    window.matchMedia = originalMatchMedia;
+  }
+});
+
 it("starts with the keyboard layout even after category mode was previously saved", () => {
   localStorage.setItem("keycodeSelectorViewModeV2", "category");
   render(<KeycodeValueSelector compact value={0x70004} onChange={jest.fn()} />);

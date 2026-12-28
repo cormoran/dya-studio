@@ -935,7 +935,7 @@ describe("KeymapPage", () => {
       ).toBeInTheDocument();
     });
 
-    it("keeps the combo and key floating editors mutually exclusive", async () => {
+    it("shares a dragged position across mutually exclusive floating editors and reopening", async () => {
       const user = userEvent.setup();
       mockUseRuntimeCombo.mockReturnValue({
         isAvailable: true,
@@ -978,6 +978,24 @@ describe("KeymapPage", () => {
         "Base · Key position 0: A",
       );
 
+      const getDialog = () =>
+        screen.getByRole("dialog", { name: "Select Key Binding" });
+      const header = screen
+        .getByTestId("binding-editor-target")
+        .closest<HTMLElement>(".cursor-move")!;
+      header.setPointerCapture = jest.fn();
+      const originalPointerEvent = window.PointerEvent;
+      try {
+        window.PointerEvent = MouseEvent as typeof PointerEvent;
+        fireEvent.pointerDown(header, { button: 0, clientX: 10, clientY: 10 });
+        fireEvent.pointerMove(header, { clientX: 110, clientY: 70 });
+        fireEvent.pointerUp(header);
+      } finally {
+        window.PointerEvent = originalPointerEvent;
+      }
+      const position = { left: "100px", top: "60px" };
+      expect(getDialog()).toHaveStyle(position);
+
       await user.click(
         screen.getByRole("button", { name: /Combo Escape chord:/ }),
       );
@@ -987,6 +1005,16 @@ describe("KeymapPage", () => {
       expect(
         screen.queryByText("Base · Key position 0: A"),
       ).not.toBeInTheDocument();
+      expect(getDialog()).toHaveStyle(position);
+
+      await user.click(
+        within(getDialog()).getByRole("button", {
+          name: "Close without applying unfinished edits",
+        }),
+      );
+      expect(
+        screen.queryByTestId("binding-editor-target"),
+      ).not.toBeInTheDocument();
 
       await user.click(
         screen.getAllByRole("button", { name: /Key position \d+:/ })[0],
@@ -995,6 +1023,7 @@ describe("KeymapPage", () => {
         "Base · Key position 0: A",
       );
       expect(screen.queryByText("Combo Editor · 0")).not.toBeInTheDocument();
+      expect(getDialog()).toHaveStyle(position);
     });
 
     it("lists named combo layers on a separate line in a wrapping card", () => {

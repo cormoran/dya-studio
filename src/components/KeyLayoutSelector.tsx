@@ -1,13 +1,16 @@
 /**
  * KeyLayoutSelector Component
  *
- * Renders a static ~70% keyboard preview. Clicking a keyswitch selects the
+ * Renders a compact or full-size keyboard preview. Clicking a keyswitch selects the
  * corresponding keycode. Used as an alternative to the category grid in
  * KeycodeValueSelector.
  */
 import {
   KEY_LAYOUT_70,
   KEY_LAYOUT_70_JIS,
+  KEY_LAYOUT_FULL,
+  KEY_LAYOUT_FULL_JIS,
+  FULL_ROW_UNITS,
   ROW_UNITS,
   isSpacer,
   type KeyLayoutItem,
@@ -26,22 +29,26 @@ interface KeyLayoutSelectorProps {
   /** Called with the base HID keyboard usage code when a key is clicked */
   onSelect: (code: number) => void;
   keyboardLayout?: KeyboardLayoutType;
-}
-
-function widthPercent(w: number): string {
-  return `${(w / ROW_UNITS) * 100}%`;
+  fullSize?: boolean;
 }
 
 export function KeyLayoutSelector({
   selectedCode,
   onSelect,
   keyboardLayout,
+  fullSize = false,
 }: KeyLayoutSelectorProps) {
   const { t } = useLanguage();
-  const keyLayout =
-    keyboardLayout === "JIS" || keyboardLayout === "JIS_KANA"
+  const jis = keyboardLayout === "JIS" || keyboardLayout === "JIS_KANA";
+  const keyLayout = fullSize
+    ? jis
+      ? KEY_LAYOUT_FULL_JIS
+      : KEY_LAYOUT_FULL
+    : jis
       ? KEY_LAYOUT_70_JIS
       : KEY_LAYOUT_70;
+  const rowUnits = fullSize ? FULL_ROW_UNITS : ROW_UNITS;
+  const widthPercent = (w: number) => `${(w / rowUnits) * 100}%`;
 
   const renderKey = (item: KeyLayoutItem, index: number) => {
     if (isSpacer(item)) {
@@ -87,7 +94,7 @@ export function KeyLayoutSelector({
                 }
               : undefined
           }
-          className={`relative flex h-full w-full items-center justify-center overflow-hidden px-0.5 text-center transition-colors ${isIsoEnter ? "pointer-events-auto group" : "rounded border"} ${
+          className={`relative flex h-full w-full items-center justify-center overflow-hidden px-0.5 text-center transition-colors ${h === 2 ? "pointer-events-auto" : ""} ${isIsoEnter ? "" : "rounded border"} ${
             isIsoEnter
               ? isSelected
                 ? "bg-[var(--color-electric)] text-[var(--color-electric)]"
@@ -114,7 +121,7 @@ export function KeyLayoutSelector({
             </span>
           )}
           <span
-            className={`relative truncate text-[10px] font-medium leading-tight tablet:text-xs ${isIsoEnter ? "ml-[16.666667%]" : ""}`}
+            className={`relative truncate text-[10px] font-medium leading-tight ${fullSize ? "" : "tablet:text-xs"} ${isIsoEnter ? "ml-[16.666667%]" : ""}`}
           >
             {legend ? (
               <>
@@ -134,7 +141,9 @@ export function KeyLayoutSelector({
 
   return (
     <div className="flex-1 overflow-auto">
-      <div className="mx-auto min-w-[540px] max-w-3xl px-1 py-2">
+      <div
+        className={`mx-auto px-1 py-2 ${fullSize ? "min-w-[860px]" : "min-w-[540px] max-w-3xl"}`}
+      >
         {keyLayout.map((row, rowIndex) => (
           <div key={rowIndex} className="flex h-8 w-full tablet:h-10">
             {row.map((item, index) => renderKey(item, index))}
