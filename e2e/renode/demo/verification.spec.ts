@@ -45,8 +45,22 @@ test("Keymap · edit, discard and save", async ({ page }) => {
     );
   }
   await edit();
-  await step("KM-007", "Save in Demo", async () => {
-    await button("Save").click();
+  await step("KM-007", "Save in Demo with the KM-035 warning", async () => {
+    for (const accept of [false, true]) {
+      const confirmation = page.waitForEvent("dialog");
+      const save = button("Save").click();
+      const dialog = await confirmation;
+      const type = dialog.type();
+      const message = dialog.message();
+      await (accept ? dialog.accept() : dialog.dismiss());
+      await save;
+      expect(type).toBe("confirm");
+      expect(message).toContain("No key is assigned to Studio Unlock.");
+      if (!accept) {
+        await assertBinding("F13", "J");
+        await expect(button("Save")).toBeEnabled();
+      }
+    }
     await expect(button("Save")).toBeDisabled();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   });
