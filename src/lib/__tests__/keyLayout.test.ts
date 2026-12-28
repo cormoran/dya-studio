@@ -1,6 +1,9 @@
 import {
   KEY_LAYOUT_70,
   KEY_LAYOUT_70_JIS,
+  KEY_LAYOUT_FULL,
+  KEY_LAYOUT_FULL_JIS,
+  FULL_ROW_UNITS,
   ROW_UNITS,
   isSpacer,
 } from "../keyLayout";
@@ -47,3 +50,25 @@ it("puts Muhenkan before Space and Henkan/Kana after it", () => {
     .map((item) => item.code);
   expect(codes.slice(3, 7)).toEqual([0x8a, 0x2c, 0x8b, 0x88]);
 });
+
+it.each([
+  ["ANSI", KEY_LAYOUT_FULL],
+  ["JIS", KEY_LAYOUT_FULL_JIS],
+] as const)(
+  "keeps the full-size %s layout aligned with unique HID usages",
+  (_name, rows) => {
+    for (const row of rows) {
+      expect(row.reduce((sum, item) => sum + (item.w ?? 1), 0)).toBe(
+        FULL_ROW_UNITS,
+      );
+    }
+    const codes = rows
+      .flat()
+      .filter((item) => !isSpacer(item))
+      .map((item) => item.code);
+    expect(codes).toHaveLength(new Set(codes).size);
+    expect(codes).toEqual(
+      expect.arrayContaining([0x46, 0x49, 0x52, 0x53, 0x58, 0x62]),
+    );
+  },
+);

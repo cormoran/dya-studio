@@ -30,7 +30,7 @@ caller が open、currentBinding、behaviors、layers と onSelect を渡す。`
 
 ## 現行の機能仕様
 
-BIND-011: floating editor は640px以上で680pxを上限にviewport幅内へ収まり、狭幅でも左右のtoolbarへ到達できる。640px未満の表示はBIND-025のsheetとする。keyboard候補は内部で横スクロールし、検索結果はモバイルで2列、640px以上で4列、tabletで5列になる。表示幅によってmode・draft・device値を変更しない。各操作の長押し説明は[共通画面 SHELL-011](app-shell.md)に従う。根拠はS1/S2。ユーザーのモバイル最適化要求（2026-09-20）による。
+BIND-011: floating editor は640–1023pxでは最大680px、1024px以上では最大960pxでviewport幅内へ収まり、狭幅でも左右のtoolbarへ到達できる。640px未満の表示はBIND-025のsheetとする。keyboard候補は内部で横スクロールし、検索結果はモバイルで2列、640px以上で4列、tabletで5列になる。表示幅によってmode・draft・device値を変更しない。各操作の長押し説明は[共通画面 SHELL-011](app-shell.md)に従う。根拠はS1/S2。ユーザーのモバイル最適化要求（2026-09-20）による。
 
 BIND-012: behavior 検索inputは狭幅で16px以上のfont sizeを使い、モバイルブラウザのfocus時自動拡大を避ける。modalの選択済みbehavior名と説明は1行を維持し、利用可能幅を超える部分をellipsisで省略する。完全な文言はaccessible nameに保持する。根拠はS4/S5。ユーザーのモバイル最適化要求（2026-09-20）による。
 
@@ -39,6 +39,8 @@ BIND-013: caller が `targetLabel` を渡すと、modal/floating の header は�
 BIND-016: modal/floating の parameter タブは、firmware が単一の名前を定義していればその名前を表示し、複数の名前がある場合は `param1` / `param2` に戻す。タブ列の右側には現在選択中の parameter の説明を一つだけ表示し、param1/param2 を切り替えると更新する。標準 behavior は操作の意味（例: Layer-Tap の layer は「長押し中のレイヤー」）、それ以外は parameter 型に応じた選択案内を表示する。modal の `Parameters` 見出しには説明を重複表示しない。根拠はS1/S3、2026-09-23ユーザー要求。
 
 BIND-017: floating / sheet の header は編集対象と操作アイコン群を表示し、behavior の説明を表示しない。操作アイコン群（caller の toolbar、Revert、Close）は右端にまとめる。modal は behavior dropdown の選択表示で説明を示す。根拠はS1/S4、2026-10-18ユーザー修正要求。
+
+BIND-028: viewport 幅が1024px以上の floating editor で HID キーコードを選ぶと、独立したナビゲーション・矢印クラスタとテンキーを備えたフルサイズ配列を表示する。OS Layout に応じて ANSI または JIS の物理配列と刻印を使う。検索欄と修飾キーを最初から表示し、それぞれの開閉ボタンは表示しない。右上の表示切替ボタンはアイコンと「カテゴリ別」(`By category`) または「配列表示」(`Key layout`) を表示し、切替時は検索語をクリアする。1024px未満の floating / sheet とすべての幅の modal には従来の約70%配列と各表示条件を使う。根拠は S1/S2、[keyLayout](../../../src/lib/keyLayout.ts)、2026-12-28ユーザー明示要求。
 
 BIND-018: keycode selector は開くたびにキー配列表示から始める。配列下に「その他のキーは右上のカテゴリ別表示ボタンから選択できます」と案内し、右上の表示切替ボタンは通常色にする。Keymap の OS Layout が JIS ローマ字または JIS かなのときは同じ browser localStorage の `keyboardLayout` 値から JIS の物理配列（半角/全角、変換/無変換、ISO Enter を含む）と JIS のキー表記を表示し、US (ANSI) for JP のときは ANSI の物理配列のまま US for JP のキー表記を使う。修飾キー表示ボタンは選択中の修飾キー名を含めず、修飾キーが一つ以上選択されている場合だけ修飾キートグルと同じ紫で示す。behavior dropdown の「選択したカテゴリを維持」は未設定時 ON で、明示的に OFF にした設定は保持する。根拠はS2、[KeyLayoutSelector](../../../src/components/KeyLayoutSelector.tsx)、[KeyboardLayoutProvider](../../../src/contexts/KeyboardLayoutProvider.tsx)、2026-09-27ユーザー要求。
 

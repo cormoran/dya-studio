@@ -1,11 +1,11 @@
 /**
  * Key Layout Definition
  *
- * A static ~70% ANSI keyboard layout used by the "key layout" mode of the
+ * Compact and full-size keyboard layouts used by the "key layout" mode of the
  * keycode selector. Each key references an HID keyboard usage code (page 0x07)
  * from keycodes.ts so that clicking a keyswitch selects the matching keycode.
  *
- * Rows are laid out left-aligned and every row sums to ROW_UNITS (16u) so that
+ * Rows are laid out left-aligned and share a width in key units so that
  * columns line up like a physical keyboard. Spacers fill the gaps (e.g. the
  * inverted-T arrow cluster).
  */
@@ -18,7 +18,7 @@ export interface KeyLayoutKey {
   code: number;
   /** Width in key units (1u = a standard key). Defaults to 1. */
   w?: number;
-  /** Height in key rows. JIS Enter spans the top and home rows. */
+  /** Height in key rows. The lower row reserves space for a tall key. */
   h?: number;
   /** Physical keycap shape when it differs from a rectangle. */
   shape?: "iso-enter";
@@ -240,3 +240,67 @@ export const KEY_LAYOUT_70_JIS: KeyLayoutItem[][] = [
     { code: RIGHT },
   ],
 ];
+
+/** 15u main block, 3u navigation cluster, 4u numpad, and two 0.25u gaps. */
+export const FULL_ROW_UNITS = 22.5;
+
+const spacer = (w: number): KeyLayoutSpacer => ({ spacer: true, w });
+
+const fullFunctionRow: KeyLayoutItem[] = [
+  { code: ESC },
+  spacer(1),
+  ...[1, 2, 3, 4].map((n) => ({ code: fn(n) })),
+  spacer(0.5),
+  ...[5, 6, 7, 8].map((n) => ({ code: fn(n) })),
+  spacer(0.5),
+  ...[9, 10, 11, 12].map((n) => ({ code: fn(n) })),
+];
+
+const navigation: KeyLayoutItem[][] = [
+  [{ code: 0x46 }, { code: 0x47 }, { code: 0x48 }], // Print Screen, Scroll Lock, Pause
+  [{ code: 0x49 }, { code: HOME }, { code: PGUP }],
+  [{ code: DEL }, { code: END }, { code: PGDN }],
+  [spacer(3)],
+  [spacer(1), { code: UP }, spacer(1)],
+  [{ code: LEFT }, { code: DOWN }, { code: RIGHT }],
+];
+
+const numpad: KeyLayoutItem[][] = [
+  [spacer(4)],
+  [{ code: 0x53 }, { code: 0x54 }, { code: 0x55 }, { code: 0x56 }],
+  [{ code: 0x5f }, { code: 0x60 }, { code: 0x61 }, { code: 0x57, h: 2 }],
+  [{ code: 0x5c }, { code: 0x5d }, { code: 0x5e }, spacer(1)],
+  [{ code: 0x59 }, { code: 0x5a }, { code: 0x5b }, { code: 0x58, h: 2 }],
+  [{ code: 0x62, w: 2 }, { code: 0x63 }, spacer(1)],
+];
+
+function fullLayout(
+  compact: KeyLayoutItem[][],
+  jis: boolean,
+): KeyLayoutItem[][] {
+  const [, numberRow, topRow, homeRow, shiftRow, bottomRow] = compact;
+  const main = [
+    fullFunctionRow,
+    numberRow.slice(0, -1),
+    topRow.slice(0, -1),
+    jis ? [...homeRow.slice(0, -1), spacer(1.25)] : homeRow.slice(0, -1),
+    [...shiftRow.slice(0, -3), { code: RSHIFT, w: jis ? 1.75 : 2.75 }],
+    [
+      ...bottomRow.slice(0, jis ? 7 : 4),
+      { code: RALT, w: 1.25 },
+      { code: RGUI, w: 1.25 },
+      ...(jis ? [] : [{ code: 0x65, w: 1.25 }]), // Application
+      { code: RCTRL, w: 1.25 },
+    ],
+  ];
+  return main.map((row, index) => [
+    ...row,
+    spacer(0.25),
+    ...navigation[index],
+    spacer(0.25),
+    ...numpad[index],
+  ]);
+}
+
+export const KEY_LAYOUT_FULL = fullLayout(KEY_LAYOUT_70, false);
+export const KEY_LAYOUT_FULL_JIS = fullLayout(KEY_LAYOUT_70_JIS, true);

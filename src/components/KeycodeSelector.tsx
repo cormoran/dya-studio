@@ -28,7 +28,7 @@ import {
   IconX,
   IconGripVertical,
 } from "@tabler/icons-react";
-import { useMobileLayout } from "../hooks/useMobileLayout";
+import { useMobileLayout, useWideLayout } from "../hooks/useMobileLayout";
 import "./binding-editor.css";
 import { MOUSE_KEYCODES } from "../lib/keycodes";
 import {
@@ -322,6 +322,8 @@ export function KeycodeSelector({
   const floating = presentation === "floating";
   const mobile = useMobileLayout();
   const sheet = floating && mobile;
+  const wide = useWideLayout();
+  const wideFloating = floating && wide;
   const resolvedModalLayerClassName =
     modalLayer === "nested" ? "z-[10001]" : modalLayerClassName;
   const activePresentation = useRef(presentation);
@@ -847,6 +849,7 @@ export function KeycodeSelector({
               <KeycodeValueSelector
                 key={floating ? "floating" : "modal"}
                 compact={floating}
+                wideFloating={wideFloating}
                 collapseModifiersOnMobile={!floating}
                 toolbar={toolbar}
                 value={value}
@@ -874,6 +877,7 @@ export function KeycodeSelector({
       keyboardLayout,
       runtimeMacros,
       floating,
+      wideFloating,
       onOpenMacroEditor,
       tapDance,
       runtimeTapDance.entries,
@@ -975,7 +979,7 @@ export function KeycodeSelector({
             }
             className={
               floating
-                ? `binding-editor-floating pointer-events-auto fixed bottom-3 right-[var(--floating-right,0px)] w-[680px] max-w-full h-[min(480px,calc(100dvh-24px))] bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] shadow-2xl ${resolvedModalLayerClassName} flex flex-col overflow-hidden`
+                ? `binding-editor-floating pointer-events-auto fixed bottom-3 right-[var(--floating-right,0px)] ${wideFloating ? "w-[960px] h-[min(496px,calc(100dvh-24px))]" : "w-[680px] h-[min(480px,calc(100dvh-24px))]"} max-w-full bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] shadow-2xl ${resolvedModalLayerClassName} flex flex-col overflow-hidden`
                 : `fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full tablet:w-[90vw] max-w-4xl h-full tablet:h-[85vh] bg-[var(--color-surface)] rounded-none tablet:rounded-xl border border-[var(--color-border)] shadow-2xl ${resolvedModalLayerClassName} flex flex-col overflow-hidden`
             }
           >

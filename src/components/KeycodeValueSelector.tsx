@@ -61,6 +61,7 @@ const KEYCODE_CATEGORY_ORDER: KeycodeCategory[] = [
 interface KeycodeValueSelectorProps {
   toolbar?: ReactNode;
   compact?: boolean;
+  wideFloating?: boolean;
   collapseModifiersOnMobile?: boolean;
   value: number;
   onChange: (value: number, shouldNotClose?: boolean) => void;
@@ -71,6 +72,7 @@ interface KeycodeValueSelectorProps {
 export function KeycodeValueSelector({
   toolbar,
   compact = false,
+  wideFloating = false,
   collapseModifiersOnMobile = false,
   value,
   onChange,
@@ -87,7 +89,8 @@ export function KeycodeValueSelector({
   );
   const [viewMode, setViewMode] = useState<ViewMode>("layout");
   const [modifiersExpanded, setModifiersExpanded] = useState(false);
-  const modifiersVisible = !compact || modifiersExpanded;
+  const collapseControls = compact && !wideFloating;
+  const modifiersVisible = !collapseControls || modifiersExpanded;
   const modifierToggleClassName =
     collapseModifiersOnMobile && !compact ? "tablet:hidden" : undefined;
   const modifierSectionClassName =
@@ -166,7 +169,7 @@ export function KeycodeValueSelector({
   }, [value, onChange]);
 
   const showSearch =
-    !compact || viewMode === "category" || layoutSearchExpanded;
+    !collapseControls || viewMode === "category" || layoutSearchExpanded;
   const showSearchResults = showSearch && searchQuery.trim().length > 0;
 
   return (
@@ -174,7 +177,7 @@ export function KeycodeValueSelector({
       {/* Search + view mode toggle */}
       <div className="h-7 mb-2 flex items-stretch gap-2 shrink-0">
         {toolbar}
-        {(compact || collapseModifiersOnMobile) && showModifiers && (
+        {(collapseControls || collapseModifiersOnMobile) && showModifiers && (
           <EditorTooltip content={t("Show or hide modifier keys")}>
             <button
               type="button"
@@ -187,7 +190,7 @@ export function KeycodeValueSelector({
           </EditorTooltip>
         )}
         <div className="ml-auto flex h-7 items-center gap-1 shrink-0">
-          {compact && viewMode === "layout" && (
+          {collapseControls && viewMode === "layout" && (
             <EditorTooltip content={t("Show or hide keycode search")}>
               <button
                 type="button"
@@ -214,20 +217,25 @@ export function KeycodeValueSelector({
               type="button"
               onClick={() => {
                 setLayoutSearchExpanded(false);
+                if (wideFloating) setSearchQuery("");
                 setViewMode((m) => (m === "layout" ? "category" : "layout"));
               }}
               aria-label={
-                viewMode === "layout"
-                  ? t("Show keycodes by category")
-                  : t("Show key layout")
+                wideFloating
+                  ? undefined
+                  : viewMode === "layout"
+                    ? t("Show keycodes by category")
+                    : t("Show key layout")
               }
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded border bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-electric)]/50"
+              className={`flex h-7 shrink-0 items-center justify-center rounded border bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-electric)]/50 ${wideFloating ? "gap-1 px-2 text-xs whitespace-nowrap" : "w-7"}`}
             >
               {viewMode === "layout" ? (
-                <IconLayoutGrid size={18} />
+                <IconLayoutGrid size={18} aria-hidden="true" />
               ) : (
-                <IconKeyboard size={18} />
+                <IconKeyboard size={18} aria-hidden="true" />
               )}
+              {wideFloating &&
+                t(viewMode === "layout" ? "By category" : "Key layout")}
             </button>
           </EditorTooltip>
         </div>
@@ -321,6 +329,7 @@ export function KeycodeValueSelector({
       {viewMode === "layout" && !showSearchResults && (
         <div className="flex-1 flex overflow-hidden min-h-0">
           <KeyLayoutSelector
+            fullSize={wideFloating}
             selectedCode={extractBaseKeycode(value)}
             onSelect={handleCodeSelect}
             keyboardLayout={keyboardLayout}
