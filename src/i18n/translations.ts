@@ -663,6 +663,8 @@ const ja: Record<string, string> = {
   "Are you sure you want to discard all changes?":
     "すべての変更を破棄しますか？",
   "Are you sure you want to delete this layer?": "このレイヤーを削除しますか？",
+  "No key is assigned to Studio Unlock. If you save, you may be unable to unlock your keyboard from DYA Studio again. Save anyway?":
+    "Studio Unlock がどのキーにも割り当てられていません。保存すると、次回 DYA Studio でキーボードのロックを解除できなくなる可能性があります。このまま保存しますか？",
   "Layer {{id}}": "レイヤー {{id}}",
   "Keymap layers": "キーマップのレイヤー",
   "Keymap settings": "キーマップ設定",
@@ -2547,6 +2549,8 @@ const zh: Record<string, string> = {
   "Finalizing...": "正在完成...",
   "Are you sure you want to discard all changes?": "确定要放弃所有更改吗？",
   "Are you sure you want to delete this layer?": "确定要删除此层吗？",
+  "No key is assigned to Studio Unlock. If you save, you may be unable to unlock your keyboard from DYA Studio again. Save anyway?":
+    "没有按键分配 Studio Unlock。保存后，您可能无法再次在 DYA Studio 中解锁键盘。仍要保存吗？",
   "Layer {{id}}": "层 {{id}}",
   "Keymap layers": "键位层",
   "Keymap settings": "键位设置",

@@ -484,6 +484,25 @@ export function KeymapPage({
   // Flush queued RAM writes before persisting each changed domain.
   const handleSave = useCallback(async () => {
     if (isSaving || runtimeSaveBlocked || !requireUnlocked()) return false;
+    if (
+      keymap.hasUnsavedChanges &&
+      keymap.isFullyLoaded &&
+      keymap.keymap &&
+      !keymap.keymap.layers.some((layer) =>
+        layer.bindings.some(({ behaviorId }) =>
+          /^studio[ _]unlock$/i.test(
+            keymap.behaviors.get(behaviorId)?.displayName ?? "",
+          ),
+        ),
+      ) &&
+      !window.confirm(
+        t(
+          "No key is assigned to Studio Unlock. If you save, you may be unable to unlock your keyboard from DYA Studio again. Save anyway?",
+        ),
+      )
+    ) {
+      return false;
+    }
     setIsSaving(true);
     setRuntimeStatus(null);
     const macroChanged = hasMacroChanges;
