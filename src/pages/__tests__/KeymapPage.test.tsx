@@ -1585,6 +1585,60 @@ describe("KeymapPage", () => {
       expect(saveButton).not.toBeDisabled();
     });
 
+    it.each([
+      { assigned: false, displayName: "Studio Unlock", accept: false },
+      { assigned: false, displayName: "Studio Unlock", accept: true },
+      { assigned: true, displayName: "Studio Unlock", accept: false },
+      { assigned: true, displayName: "studio_unlock", accept: false },
+    ])(
+      "confirms save as needed for $displayName (assigned=$assigned, accept=$accept)",
+      async ({ assigned, displayName, accept }) => {
+        const user = userEvent.setup();
+        const confirm = jest.spyOn(window, "confirm").mockReturnValue(accept);
+        const saveChanges = jest.fn().mockResolvedValue(true);
+        const [base, lower] = mockKeymap.layers;
+        try {
+          renderComponent(
+            { isConnected: true },
+            {
+              keymap: assigned
+                ? {
+                    ...mockKeymap,
+                    layers: [
+                      base,
+                      {
+                        ...lower,
+                        bindings: [
+                          { behaviorId: 3, param1: 0, param2: 0 },
+                          ...lower.bindings.slice(1),
+                        ],
+                      },
+                    ],
+                  }
+                : mockKeymap,
+              physicalLayouts: mockPhysicalLayouts,
+              behaviors: new Map(mockBehaviors).set(3, {
+                id: 3,
+                displayName,
+                metadata: [],
+              }),
+              hasUnsavedChanges: true,
+              isFullyLoaded: true,
+              saveChanges,
+            },
+          );
+
+          const saveButton = screen.getByRole("button", { name: "Save" });
+          await user.click(saveButton);
+          expect(confirm).toHaveBeenCalledTimes(assigned ? 0 : 1);
+          expect(saveChanges).toHaveBeenCalledTimes(assigned || accept ? 1 : 0);
+          expect(saveButton).toBeEnabled();
+        } finally {
+          confirm.mockRestore();
+        }
+      },
+    );
+
     it("shares floating mode with encoder directions and closes on layer changes", async () => {
       const user = userEvent.setup();
       const sensor = {
