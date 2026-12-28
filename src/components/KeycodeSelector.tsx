@@ -329,7 +329,6 @@ export function KeycodeSelector({
   }, [presentation]);
   const floatingWindow = useFloatingWindow(
     floating && !sheet,
-    open,
     floatingPosition,
     onFloatingPositionChange,
   );

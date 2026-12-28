@@ -5,7 +5,6 @@ export type FloatingWindowPosition = { left: number; top: number };
 /** Allow clipped overflow while leaving enough of the header to drag back. */
 export function useFloatingWindow(
   enabled: boolean,
-  open: boolean,
   sharedPosition?: FloatingWindowPosition,
   onSharedPositionChange?: (
     position: FloatingWindowPosition | undefined,
@@ -24,12 +23,6 @@ export function useFloatingWindow(
     window.addEventListener("resize", reset);
     return () => window.removeEventListener("resize", reset);
   }, [setPosition]);
-
-  // An unshared window resets while closed. Callers that switch between
-  // mutually-exclusive editors can instead own the position and retain it.
-  if (!onSharedPositionChange && !open && position !== undefined) {
-    setPosition(undefined);
-  }
 
   return {
     ref,

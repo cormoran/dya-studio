@@ -234,11 +234,6 @@ export function KeymapPage({
     useState(false);
   const [sharedFloatingPosition, setSharedFloatingPosition] =
     useState<FloatingWindowPosition>();
-  useEffect(() => {
-    if (!showKeycodeSelector && !showComboBindingSelector && !encoderTarget) {
-      setSharedFloatingPosition(undefined);
-    }
-  }, [showComboBindingSelector, showKeycodeSelector, encoderTarget]);
   const comboEditor = useComboEditor({
     immediate: true,
     runtimeCombo,
