@@ -384,6 +384,8 @@ const ja: Record<string, string> = {
     "現在のキーボードの設定を、新しいキーマップとして Abyss に保存します。",
   "The keymap file is too large (maximum 5 MB).":
     "キーマップファイルが大きすぎます（最大 5 MB）。",
+  "This version of Studio cannot compare tap dances. Update Studio and retry.":
+    "このバージョンの Studio ではタップダンスを比較できません。Studio を更新して再試行してください。",
   "This file is not a valid KeyboardHub keymap.":
     "有効な KeyboardHub 形式のキーマップではありません。",
   "Saved to Abyss.": "Abyss に保存しました。",
@@ -1898,6 +1900,8 @@ const ja: Record<string, string> = {
     "Abyss にバージョン {{version}} として保存しました。",
   "Open on Abyss": "Abyss で開く",
   Include: "含める項目",
+  "Keymap (layers, key bindings & tap dances)":
+    "キーマップ（レイヤー、キー割り当て、タップダンス）",
   "Keymap (layers & key bindings)": "キーマップ（レイヤーとキー割り当て）",
   // "Combos" and "Macros" are already translated above, shared with the
   // Macro & Combo tab.
@@ -3727,6 +3731,9 @@ const zh: Record<string, string> = {
     "已作为版本 {{version}} 保存到 Abyss。",
   "Open on Abyss": "在 Abyss 上打开",
   Include: "包含",
+  "This version of Studio cannot compare tap dances. Update Studio and retry.":
+    "此版本的 Studio 无法比较踢踏舞。请更新 Studio 并重试。",
+  "Keymap (layers, key bindings & tap dances)": "键位（层、按键绑定和踢踏舞）",
   "Keymap (layers & key bindings)": "键位（层和按键绑定）",
   "Module settings": "模块设置",
 

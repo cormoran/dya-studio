@@ -32,6 +32,7 @@ export function buildApplyTarget(
     ...target,
     combos: target.combos ?? device.combos,
     macros: target.macros ?? device.macros,
+    tapDances: target.tapDances ?? device.tapDances,
     modules: omitted?.length ? [...(modules ?? []), ...omitted] : modules,
     layers: Array.from(
       { length: Math.max(device.layers.length, target.layers.length) },
@@ -149,5 +150,6 @@ export function selectSharingTarget(
     modules: modules(before.modules, target.modules),
     combos: selection.combos ? target.combos : before.combos,
     macros: selection.macros ? target.macros : before.macros,
+    tapDances: selection.keymap ? target.tapDances : before.tapDances,
   };
 }

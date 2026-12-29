@@ -395,3 +395,41 @@ it("allows identifier-only confirmation for a complete Abyss apply but blocks pa
     screen.getByRole("button", { name: "Apply to keyboard" }),
   ).toBeDisabled();
 });
+
+it("allows applying a Tap Dance definition alone through the existing Keymap selection", () => {
+  const dance = {
+    index: 3,
+    actions: [{ tap: { type: "none" }, tappingTermMs: 237 }],
+  };
+  const review: ShareReview = {
+    ...base,
+    after: { ...before, tapDances: [dance] },
+    diff: {
+      ...EMPTY_DIFF,
+      tapDanceChanges: [{ index: 3, label: "Tap Dance 3", to: dance }],
+    },
+  };
+  const select = jest.fn();
+  render(
+    <LanguageProvider>
+      <KeymapSharingPreview
+        review={review}
+        canSave={false}
+        busy={false}
+        error={null}
+        onClose={close}
+        onConfirm={confirm}
+        onSelectionChange={select}
+        onDirectionChange={jest.fn()}
+      />
+    </LanguageProvider>,
+  );
+  expect(screen.getByText("Tap Dance 3")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Apply to keyboard" }),
+  ).toBeEnabled();
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: /Keymap .*tap dances/ }),
+  );
+  expect(select).toHaveBeenCalledWith({ ...ALL_SHARING_PARTS, keymap: false });
+});

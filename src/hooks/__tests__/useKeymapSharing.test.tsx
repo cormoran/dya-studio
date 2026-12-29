@@ -1132,3 +1132,53 @@ it("rechecks edited keyboard data against cached Abyss data, but does no reads o
   expect(client.listMyKeymaps).toHaveBeenCalledTimes(1);
   expect(client.getKeymap).toHaveBeenCalledTimes(1);
 });
+
+it("does not silently drop a Tap Dance when the comparison package lacks support", async () => {
+  const local = { ...device, tapDances: [{ index: 2, actions: [] }] };
+  mockLoad.mockResolvedValue({ state: { currentKeymap: local } });
+  mockCompare.mockImplementation(() =>
+    compareActual(device as never, device as never),
+  );
+  const { result } = renderHook(() => useKeymapSharing(true, applied), {
+    wrapper,
+  });
+  await act(async () => {
+    await result.current.prepare("save", record as never);
+  });
+  expect(result.current.review).toBeNull();
+  expect(result.current.error).toMatch(/cannot compare tap dances/);
+  expect(client.updateKeymap).not.toHaveBeenCalled();
+});
+
+it("uploads a definition-only change to Abyss with the original ID and actions", async () => {
+  const dance = {
+    index: 2,
+    actions: [{ tap: { type: "none" }, tappingTermMs: 237 }, null],
+  };
+  const local = { ...device, tapDances: [dance] };
+  mockLoad.mockResolvedValue({ state: { currentKeymap: local } });
+  client.getKeymap.mockResolvedValue({ ...record, data: device });
+  mockCompare.mockImplementation((target, current) => ({
+    ...compareActual(target, current),
+    tapDanceChanges:
+      target.tapDances && !current.tapDances
+        ? [{ index: 2, label: "Tap Dance 2", to: dance }]
+        : [],
+  }));
+  const { result } = renderHook(() => useKeymapSharing(true, applied), {
+    wrapper,
+  });
+  await act(async () => {
+    await result.current.prepare("save", record as never);
+  });
+  expect(result.current.review?.diff.tapDanceChanges).toHaveLength(1);
+  await act(async () => {
+    await result.current.confirm();
+  });
+  expect(client.updateKeymap).toHaveBeenCalledWith(
+    "one",
+    expect.objectContaining({
+      data: expect.objectContaining({ tapDances: [dance] }),
+    }),
+  );
+});

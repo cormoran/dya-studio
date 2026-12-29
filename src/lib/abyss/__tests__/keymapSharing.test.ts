@@ -1,3 +1,8 @@
+import {
+  ALL_SECTIONS,
+  buildExportData,
+  buildNewExportData,
+} from "../abyssExportPayload";
 import { createHash } from "crypto";
 import {
   buildApplyTarget,
@@ -181,4 +186,49 @@ it("keeps destination hardware settings when applying global runtime settings", 
   expect(buildApplyTarget(current, { ...device, modules: [] }).modules).toEqual(
     [],
   );
+});
+
+it("keeps Tap Dance definitions with the keymap across file and cloud sharing", () => {
+  const tapDances = [
+    {
+      index: 3,
+      name: "Window",
+      actions: [{ tap: { type: "none" }, tappingTermMs: 237 }, null],
+    },
+  ];
+  const source = { ...device, tapDances };
+  const saved = {
+    ...device,
+    tapDances: [{ index: 1, name: "old", actions: [] }],
+  };
+  const created = buildNewExportData(source, ALL_SECTIONS, "Saved");
+  expect(created.tapDances).toEqual(tapDances);
+  expect(buildExportData(source, saved, ALL_SECTIONS).tapDances).toEqual(
+    tapDances,
+  );
+  expect(buildExportData(device, saved, ALL_SECTIONS).tapDances).toEqual(
+    saved.tapDances,
+  );
+  expect(
+    buildExportData({ ...device, tapDances: [] }, saved, ALL_SECTIONS)
+      .tapDances,
+  ).toEqual([]);
+  expect(
+    buildExportData(source, saved, { ...ALL_SECTIONS, keymap: false })
+      .tapDances,
+  ).toEqual(saved.tapDances);
+  for (const payload of [source, created]) {
+    const next = buildApplyTarget(saved, JSON.parse(JSON.stringify(payload)));
+    expect(
+      selectSharingTarget(saved, next, ALL_SHARING_PARTS).tapDances,
+    ).toEqual(tapDances);
+    expect(
+      selectSharingTarget(saved, next, { ...ALL_SHARING_PARTS, keymap: false })
+        .tapDances,
+    ).toEqual(saved.tapDances);
+  }
+  expect(buildApplyTarget(saved, device).tapDances).toEqual(saved.tapDances);
+  expect(
+    buildApplyTarget(saved, { ...device, tapDances: [] }).tapDances,
+  ).toEqual([]);
 });

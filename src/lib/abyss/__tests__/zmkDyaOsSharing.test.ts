@@ -15,12 +15,24 @@ jest.mock("@keyboard-hub/adapter-common", () =>
   ),
 );
 
+jest.mock("@keyboard-hub/adapter-zmk", () =>
+  jest.requireActual(
+    "../../../../node_modules/@keyboard-hub/adapter-zmk/src/keybindings/known-raw",
+  ),
+);
+
 // Reduced DYA2 Config layer from split ZMK and DYA OS.
 // Positions 18 and 22 are the stock BT and output bindings. Include an
 // ordinary key edit as a control, and a destination-only layer.
 const key = (usage: number) => ({ type: "key", usagePage: "keyboard", usage });
 const none = { type: "none" };
+const dance = {
+  index: 3,
+  name: "Window",
+  actions: [{ tap: key(5), tappingTermMs: 237 }, null],
+};
 const zmk = {
+  tapDances: [dance],
   keyboard: "dya2",
   name: "DYA2 ZMK import",
   layers: [
@@ -28,6 +40,8 @@ const zmk = {
       name: "Edited",
       bindings: [
         key(4),
+        { type: "tapDance", index: dance.index },
+        { type: "raw", zmk: "&studio_unlock" },
         { type: "raw", zmk: "&bt_sel_clear 0 0", label: "BT Sel-Clear NO NO" },
         { type: "output", action: "toggle" },
       ],
@@ -37,11 +51,13 @@ const zmk = {
 const os = {
   keyboard: "dya2-right",
   layers: [
-    { name: "Config", bindings: [key(30), none, none] },
-    { name: "Reserved 8", bindings: [none, none, none] },
+    { name: "Config", bindings: [key(30), none, none, none, none] },
+    { name: "Reserved 8", bindings: [none, none, none, none, none] },
   ],
 };
 const behaviors = new Map([
+  ["Studio Unlock", { id: 27, displayName: "Studio Unlock", metadata: [] }],
+  ["Tap Dance", { id: 28, displayName: "Tap Dance", metadata: [] }],
   ["Key Press", { id: 1, displayName: "Key Press", metadata: [] }],
   [
     "Output Selection",
@@ -60,14 +76,19 @@ it.each(["file", "Abyss"])(
     const target = buildApplyTarget(os, imported);
     expect(target.layers[1]).toEqual(os.layers[1]);
     const diff = compareKeyboardHubKeymaps(target as never, os as never);
-    const { writable, skipped } = splitWritableKeymapDiff(diff);
+    const { writable, skipped } = splitWritableKeymapDiff(diff, [
+      ...behaviors.keys(),
+    ]);
+    expect(writable.tapDanceChanges).toMatchObject([{ index: 3, to: dance }]);
     expect(writable.layerNameChanges).toMatchObject([
       { layerIndex: 0, to: "Edited" },
     ]);
     expect(skipped.bindingChanges).toMatchObject([
-      { keyIndex: 1, to: zmk.layers[0].bindings[1] },
+      { keyIndex: 3, to: zmk.layers[0].bindings[3] },
     ]);
-    expect(writable.bindingChanges.map((c) => c.keyIndex)).toEqual([0, 2]);
+    expect(writable.bindingChanges.map((c) => c.keyIndex)).toEqual([
+      0, 1, 2, 4,
+    ]);
     const encode = (index: number) =>
       keyboardHubBindingToZmkStudio(
         writable.bindingChanges[index].to as Parameters<
@@ -76,6 +97,8 @@ it.each(["file", "Abyss"])(
         behaviors,
       );
     expect(encode(0)).toMatchObject({ behaviorId: 1, param1: 0x70004 });
-    expect(encode(1)).toEqual({ behaviorId: 19, param1: 0, param2: 0 });
+    expect(encode(1)).toEqual({ behaviorId: 28, param1: 3, param2: 0 });
+    expect(encode(2)).toEqual({ behaviorId: 27, param1: 0, param2: 0 });
+    expect(encode(3)).toEqual({ behaviorId: 19, param1: 0, param2: 0 });
   },
 );

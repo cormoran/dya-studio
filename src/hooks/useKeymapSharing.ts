@@ -93,11 +93,18 @@ export type ShareReview = {
 };
 const documentOf = (loaded: ZmkLoadedConnection) =>
   loaded.state.currentKeymap as unknown as KeymapDocument;
-const compare = (target: KeymapDocument, current: KeymapDocument) =>
-  compareKeyboardHubKeymaps(
+function compare(target: KeymapDocument, current: KeymapDocument) {
+  const diff = compareKeyboardHubKeymaps(
     target as never,
     current as never,
   ) as unknown as KeymapDiff;
+  // An older adapter-common silently omits the collection, even on readback.
+  if (target.tapDances && !diff.tapDanceChanges)
+    throw new Error(
+      "This version of Studio cannot compare tap dances. Update Studio and retry.",
+    );
+  return diff;
+}
 
 function buildReview(
   kind: ShareReview["kind"],

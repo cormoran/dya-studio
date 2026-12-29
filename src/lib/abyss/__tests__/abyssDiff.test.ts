@@ -107,6 +107,7 @@ describe("countDiff", () => {
       layerNames: 1,
       combos: 1,
       macros: 0,
+      tapDances: 0,
       modules: 2,
       total: 6,
     });
@@ -179,4 +180,26 @@ it("resolves shared bindings using OS layout and HID page names", () => {
     "MT(LCTRL, A)",
   );
   expect(bindingLabel({ type: "sticky_key", usage: 4 })).toBe("SK(A)");
+});
+
+it("counts Tap Dance edits without trigger changes and retains their stable IDs", () => {
+  const diff = {
+    ...EMPTY_DIFF,
+    tapDanceChanges: [
+      { index: 7, label: "Tap Dance 7", to: { index: 7, actions: [] } },
+    ],
+  };
+  expect(isEmptyDiff(diff)).toBe(false);
+  expect(countDiff(diff)).toMatchObject({ tapDances: 1, total: 1 });
+  expect(bindingLabel({ type: "tapDance", index: 7 })).toBe("TD(7)");
+  expect(
+    isEmptyDiff(
+      filterDiff(diff, {
+        keymap: false,
+        macros: true,
+        combos: true,
+        modules: true,
+      }),
+    ),
+  ).toBe(true);
 });

@@ -48,6 +48,7 @@ export interface KeymapDiff {
   bindingChanges: BindingChange[];
   comboChanges: CollectionChange[];
   macroChanges: CollectionChange[];
+  tapDanceChanges?: CollectionChange[];
   moduleChanges: ModuleChange[];
   layerNameChanges: LayerNameChange[];
 }
@@ -63,8 +64,7 @@ export const EMPTY_DIFF: KeymapDiff = {
 /**
  * Drops the sections the user did not tick.
  *
- * `keymap` covers both bindings and layer names — they are written by the same
- * RPCs and make no sense to split.
+ * Keymap includes the definitions referenced by Tap Dance triggers.
  */
 export function filterDiff(
   diff: KeymapDiff,
@@ -75,6 +75,7 @@ export function filterDiff(
     layerNameChanges: selection.keymap ? diff.layerNameChanges : [],
     comboChanges: selection.combos ? diff.comboChanges : [],
     macroChanges: selection.macros ? diff.macroChanges : [],
+    tapDanceChanges: selection.keymap ? diff.tapDanceChanges : [],
     moduleChanges: selection.modules ? diff.moduleChanges : [],
   };
 }
@@ -86,6 +87,7 @@ export function isEmptyDiff(diff: KeymapDiff): boolean {
     diff.layerNameChanges.length === 0 &&
     diff.comboChanges.length === 0 &&
     diff.macroChanges.length === 0 &&
+    !diff.tapDanceChanges?.length &&
     diff.moduleChanges.length === 0
   );
 }
@@ -108,6 +110,7 @@ export interface DiffCounts {
   layerNames: number;
   combos: number;
   macros: number;
+  tapDances: number;
   modules: number;
   total: number;
 }
@@ -118,6 +121,7 @@ export function countDiff(diff: KeymapDiff): DiffCounts {
     layerNames: diff.layerNameChanges.length,
     combos: diff.comboChanges.length,
     macros: diff.macroChanges.length,
+    tapDances: diff.tapDanceChanges?.length ?? 0,
     modules: diff.moduleChanges.length,
   };
   return {
@@ -236,6 +240,8 @@ export function bindingLabel(
       return `BT ${String(value.action ?? "?")}`;
     case "output":
       return `OUT ${String(value.action ?? "?")}`;
+    case "tapDance":
+      return `TD(${String(value.index ?? "?")})`;
     case "macro":
       return `macro ${String(value.macro ?? "?")}`;
     case "raw":
