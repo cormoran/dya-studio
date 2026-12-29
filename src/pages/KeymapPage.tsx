@@ -1074,6 +1074,10 @@ export function KeymapPage({
                       keymap.keymap,
                       runtimeCombo.combos,
                       runtimeCombo.globalSettings,
+                      runtimeMacro.macros,
+                      runtimeMacro.globalSettings,
+                      runtimeTapDance.entries,
+                      runtimeTapDance.globalSettings,
                       comboEditor.hasPendingWrites,
                     ])}
                     beforeRead={async () => {
@@ -1081,7 +1085,10 @@ export function KeymapPage({
                         throw new Error(
                           t("Could not apply macro edits to memory."),
                         );
-                      await comboEditor.flushPendingWrites();
+                      if ((await comboEditor.flushPendingWrites()) === false)
+                        throw new Error(
+                          t("Could not apply combo edits to memory."),
+                        );
                     }}
                     disabled={
                       keymap.isLoading ||
@@ -1091,6 +1098,9 @@ export function KeymapPage({
                     }
                     onApplied={async () => {
                       await keymap.loadKeymapData();
+                      if (runtimeTapDance.isAvailable)
+                        await runtimeTapDance.load();
+                      if (isMacroAvailable) await loadRuntimeMacros();
                       if (isComboAvailable) {
                         await runtimeCombo.reload();
                         comboEditor.clearModified();

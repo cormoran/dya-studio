@@ -57,6 +57,7 @@ import {
 } from "../lib/abyss/keymapIdentity";
 
 import {
+  rawBindingTargets,
   splitWritableKeymapDiff,
   withoutSkippedChanges,
   type KeymapApplyResult,
@@ -88,6 +89,7 @@ export type ShareReview = {
   checks: ReturnType<typeof runPreflight>;
   selection: SharingSelection;
   identityMismatch?: boolean;
+  behaviorNames?: string[];
 };
 const documentOf = (loaded: ZmkLoadedConnection) =>
   loaded.state.currentKeymap as unknown as KeymapDocument;
@@ -105,6 +107,7 @@ function buildReview(
   resolved: AbyssLayoutResolveResult | null = null,
   selection: SharingSelection = ALL_SHARING_PARTS,
   identityMismatch = false,
+  behaviorNames?: string[],
 ): ShareReview {
   const device = documentOf(loaded);
   const before = kind === "save" ? remote : device;
@@ -146,6 +149,7 @@ function buildReview(
     checks,
     selection,
     identityMismatch,
+    behaviorNames,
   };
 }
 
@@ -498,6 +502,10 @@ export function useKeymapSharing(
       valid();
       if (!target) throw new Error("Keymap data unavailable");
       const remote = parseSharedKeymap(target);
+      const behaviorNames = await runWithUnlock(() =>
+        rawBindingTargets(loaded, remote),
+      );
+      valid();
       const identifier = record ? await readIdentity(valid, true) : null;
       const expectedIdentifier = record
         ? await keymapIdentifier(record.id)
@@ -512,6 +520,7 @@ export function useKeymapSharing(
           resolved,
           ALL_SHARING_PARTS,
           identifier !== null && identifier !== expectedIdentifier,
+          behaviorNames,
         ),
       );
     });
@@ -528,6 +537,7 @@ export function useKeymapSharing(
         review.resolved,
         review.selection,
         review.identityMismatch,
+        review.behaviorNames,
       ),
     );
   };
@@ -543,6 +553,7 @@ export function useKeymapSharing(
         review.resolved,
         selection,
         review.identityMismatch,
+        review.behaviorNames,
       ),
     );
   };
@@ -584,7 +595,10 @@ export function useKeymapSharing(
       deviceSnapshot.current = null;
       const pending = review;
       if (!pending || isBlocked(pending.checks)) return;
-      const { writable, skipped } = splitWritableKeymapDiff(pending.diff);
+      const { writable, skipped } = splitWritableKeymapDiff(
+        pending.diff,
+        pending.behaviorNames,
+      );
       const outcome: KeymapApplyResult = {
         name: pending.record?.name ?? pending.remote.name ?? "Keymap",
         skipped,
