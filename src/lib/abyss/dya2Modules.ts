@@ -85,9 +85,9 @@ const inertia = z.object({
 // No firmware-local indices, device identifiers, detected OS, BLE names or bonds.
 const modules = z.strictObject({
   // USB, followed by BLE slots in profile order, independent of endpoint numbering.
-  endpointLayers: z.array(int(-2, 11)).min(1).max(5).optional(),
+  endpointLayers: z.array(int(-2, 11)).min(1).max(6).optional(),
   osLayers: z.array(int(-1, 11)).length(6).optional(),
-  bleOverrides: z.array(int(0, 6)).max(4).optional(),
+  bleOverrides: z.array(int(0, 6)).max(5).optional(),
   processors: z
     .strictObject({ mouse: processor.strict(), scroll: processor.strict() })
     .optional(),
@@ -373,7 +373,12 @@ export function checkDya2Modules(
       actual === undefined ||
       (Array.isArray(expected) &&
         Array.isArray(actual) &&
-        expected.length > actual.length)
+        expected.length > actual.length &&
+        // Non-split ZMK can expose an extra BLE slot. Only an unused slot
+        // may be omitted when restoring to a smaller profile table.
+        expected
+          .slice(actual.length)
+          .some((value) => value !== (section === "endpointLayers" ? -1 : 0)))
     )
       throw new Error("DYA2 unsupported settings: " + section);
     if (
@@ -397,7 +402,9 @@ export function verifyDya2Modules(
     const a = expected[key],
       b = read[key];
     if (
-      JSON.stringify(a) !==
+      JSON.stringify(
+        Array.isArray(a) && Array.isArray(b) ? a.slice(0, b.length) : a,
+      ) !==
       JSON.stringify(
         Array.isArray(a) && Array.isArray(b) ? b.slice(0, a.length) : b,
       )
@@ -472,7 +479,8 @@ export async function writeDya2Modules(
     );
   }
   for (const [i, value] of (target.endpointLayers ?? []).entries()) {
-    if (current.endpointLayers?.[i] === value) continue;
+    if (i >= endpointIds.length || current.endpointLayers?.[i] === value)
+      continue;
     requireValue(
       (
         await defaults({
@@ -486,7 +494,11 @@ export async function writeDya2Modules(
   for (const [profileIndex, override] of (
     target.bleOverrides ?? []
   ).entries()) {
-    if (current.bleOverrides?.[profileIndex] === override) continue;
+    if (
+      profileIndex >= (current.bleOverrides?.length ?? 0) ||
+      current.bleOverrides?.[profileIndex] === override
+    )
+      continue;
     requireValue(
       (
         await os({

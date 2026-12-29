@@ -294,3 +294,21 @@ it("preserves unsupported activity overrides, ignores peripheral reports and blo
   expect(send).not.toHaveBeenCalled();
   expect(() => validateDya2Modules({ rawRegisterWrite: 1 })).toThrow();
 });
+
+it("retains all non-split ZMK slots in backups and only omits unused extra profiles", () => {
+  const data = validateDya2Modules({
+    endpointLayers: [1, 2, 3, 4, -1, -1],
+    bleOverrides: [0, 1, 2, 3, 0],
+  });
+  const target = {
+    endpointLayers: [1, 2, 3, 4, -1],
+    bleOverrides: [0, 1, 2, 3],
+  };
+  verifyDya2Modules(data, target);
+  expect(() =>
+    checkDya2Modules({ ...data, endpointLayers: [1, 2, 3, 4, -1, 0] }, target),
+  ).toThrow("endpointLayers");
+  expect(() =>
+    checkDya2Modules({ ...data, bleOverrides: [0, 1, 2, 3, 2] }, target),
+  ).toThrow("bleOverrides");
+});

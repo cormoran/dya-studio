@@ -125,3 +125,25 @@ it("does not report success on a stale readback", async () => {
   });
   await expect(run()).rejects.toThrow(/readback/);
 });
+it("recognizes the unavailable split LED trio in a non-split ZMK snapshot only at its original positions", async () => {
+  const { source, device, model } = scenario();
+  source.behaviors = source.behaviors.filter((b) => b.alias !== "animtrig");
+  model.behaviors.push(
+    { localId: 22, alias: "led_bat", displayName: "Battery" },
+    { localId: 23, alias: "led_link", displayName: "Link LED" },
+  );
+  for (let i = 0; i < 3; i++)
+    source.layers[5].bindings[48 + i] = {
+      behaviorId: 65535,
+      param1: 0,
+      param2: i,
+    };
+  await (
+    await planRestore(device, source)
+  )();
+  expect(
+    model.layers[5].bindings.slice(48, 51).map((b) => b.behaviorId),
+  ).toEqual([22, 23, 24]);
+  source.layers[5].bindings[49].param2 = 0;
+  await expect(planRestore(device, source)).rejects.toThrow("65535");
+});

@@ -156,6 +156,20 @@ export async function planRestore(device: Device, source: Backup) {
     throw new Error(
       "Connect DYA2 running DYA OS with the latest default keymap.",
     );
+  // ZMK without the split-only LED driver returns UINT16_MAX for the
+  // stock animation trio. Recover only the complete, exact factory pattern.
+  // Other unavailable behaviors must still fail preflight.
+  const missingLED =
+    !source.behaviors.some(
+      (b) => b.localId === 65535 || b.alias === "animtrig",
+    ) &&
+    [0, 1, 2].every((i) =>
+      same(source.layers[5].bindings[48 + i], {
+        behaviorId: 65535,
+        param1: 0,
+        param2: i,
+      }),
+    );
   const translate = (
     b: Dya2Binding,
     remap: { macros: Map<number, number>; dances: Map<number, number> },
@@ -172,6 +186,27 @@ export async function planRestore(device: Device, source: Backup) {
     source.settings,
     await readDya2Modules(device.rpc, device.indexOf, device.onNotify),
   );
+  function mapKey(
+    layer: number,
+    pos: number,
+    binding: Dya2Binding,
+    remap: Pick<typeof plan, "macros" | "dances">,
+  ) {
+    if (missingLED && layer === 5 && pos >= 48 && pos <= 50) {
+      return translateDya2Binding(
+        binding,
+        [
+          {
+            localId: 65535,
+            alias: "animtrig",
+            displayName: "Animation trigger",
+          },
+        ],
+        target,
+      );
+    }
+    return translate(binding, remap);
+  }
   const layers = source.layers.map((l, i) => {
     const name = l.name;
     if (name.includes("\0")) throw new Error("Invalid DYA2 layer name.");
@@ -183,12 +218,12 @@ export async function planRestore(device: Device, source: Backup) {
       throw new Error("Layer name exceeds the DYA OS limit: " + name);
     for (const [pos, b] of l.bindings.entries()) {
       try {
-        translate(b, plan);
+        mapKey(i, pos, b, plan);
       } catch (e) {
         throw new Error(name + " [" + pos + "] " + String(e));
       }
     }
-    return { ...l, name };
+    return l;
   });
   return async () => {
     let staged = false;
@@ -212,7 +247,7 @@ export async function planRestore(device: Device, source: Backup) {
     const remap = await plan.apply(device.rpc);
     const expected = layers.map((l) => ({
       ...l,
-      bindings: l.bindings.map((b) => translate(b, remap)),
+      bindings: l.bindings.map((b, pos) => mapKey(l.id, pos, b, remap)),
     }));
     try {
       for (const l of expected) {
