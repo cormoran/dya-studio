@@ -110,3 +110,33 @@ it("skips known unsupported module routes while preserving ZMK write routes", ()
     moduleChanges[4],
   ]);
 });
+
+it("uses adapter support for raw bindings including nested tap-dance actions", () => {
+  jest.isolateModules(() => {
+    jest.doMock("@keyboard-hub/adapter-zmk", () => ({
+      canWriteZmkRawBinding: (value: { zmk: string }, names: string[]) =>
+        names.includes("Next Window") && value.zmk === "&next_window",
+    }));
+    const { splitWritableKeymapDiff: split } = jest.requireActual<
+      typeof import("../keymapApplyResult")
+    >("../keymapApplyResult");
+    const known = { type: "raw", zmk: "&next_window" };
+    const entry = (action: unknown) => ({
+      scope: "global" as const,
+      moduleName: "cormoran__runtime_tapdance",
+      to: { type: "custom", values: [{ binding: action }] },
+    });
+    const diff = {
+      ...EMPTY_DIFF,
+      bindingChanges: [
+        { layerIndex: 0, layerName: "Base", keyIndex: 1, to: known },
+      ],
+      moduleChanges: [entry(known), entry(raw)],
+    };
+    const { writable, skipped } = split(diff, ["Next Window"]);
+    expect(split(diff, []).skipped.bindingChanges).toHaveLength(1);
+    expect(writable.bindingChanges).toHaveLength(1);
+    expect(writable.moduleChanges).toEqual([entry(known)]);
+    expect(skipped.moduleChanges).toEqual([entry(raw)]);
+  });
+});

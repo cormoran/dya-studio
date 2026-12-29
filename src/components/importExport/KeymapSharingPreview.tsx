@@ -50,8 +50,11 @@ export function KeymapSharingPreview({
   const name = review.record?.name ?? review.remote.name ?? t("Keymap");
   const save = review.kind === "save";
   const skippedCount = useMemo(
-    () => countDiff(splitWritableKeymapDiff(review.diff).skipped).total,
-    [review.diff],
+    () =>
+      countDiff(
+        splitWritableKeymapDiff(review.diff, review.behaviorNames).skipped,
+      ).total,
+    [review.diff, review.behaviorNames],
   );
   const skipNotice =
     !save && skippedCount > 0 ? (
@@ -317,6 +320,7 @@ export function KeymapSharingPreview({
                       key={`${review.kind}:${layer}`}
                       diff={filtered}
                       defaultExpanded
+                      behaviorNames={review.behaviorNames}
                       markUnsupported={!save}
                     />
                   )}

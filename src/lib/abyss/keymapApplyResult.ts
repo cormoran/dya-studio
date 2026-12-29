@@ -1,3 +1,4 @@
+import * as adapter from "@keyboard-hub/adapter-zmk";
 import { EMPTY_DIFF, type KeymapDiff, type ModuleChange } from "./abyssDiff";
 
 export interface KeymapApplyResult {
@@ -12,12 +13,42 @@ export interface KeymapApplyResult {
   error: string | null;
 }
 
-/** These binding types cannot be encoded by adapter-zmk's writeback encoder. */
-function hasUnsupportedBinding(value: unknown): boolean {
+// Only the adapter knows which raw symbols and parameters it can encode.
+// Published adapters without this capability must keep skipping raw values.
+const rawEncoder: unknown = Reflect.get(adapter, "canWriteZmkRawBinding");
+
+const readNames: unknown = Reflect.get(adapter, "readZmkBehaviorNames");
+
+function hasRaw(value: unknown): boolean {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    (("type" in value && value.type === "raw") ||
+      Object.values(value).some(hasRaw))
+  );
+}
+
+export async function rawBindingTargets(
+  loaded: adapter.ZmkLoadedConnection,
+  target: unknown,
+): Promise<string[] | undefined> {
+  if (typeof readNames === "function" && hasRaw(target))
+    return readNames(loaded.rpcConnection);
+}
+
+function hasUnsupportedBinding(
+  value: unknown,
+  names?: readonly string[],
+): boolean {
   if (!value || typeof value !== "object") return false;
-  if ("type" in value && (value.type === "raw" || value.type === "macro"))
-    return true;
-  return Object.values(value).some(hasUnsupportedBinding);
+  if ("type" in value) {
+    if (value.type === "raw")
+      return typeof rawEncoder !== "function" || !rawEncoder(value, names);
+    if (value.type === "macro") return true;
+  }
+  return Object.values(value).some((child) =>
+    hasUnsupportedBinding(child, names),
+  );
 }
 
 /** Known adapter module routes; metadata/value validation still happens at writeback. */
@@ -30,17 +61,20 @@ function hasUnsupportedModuleRoute(change: ModuleChange): boolean {
 }
 
 /** Skip the whole containing change so collection entries/modules stay intact. */
-export function splitWritableKeymapDiff(diff: KeymapDiff) {
+export function splitWritableKeymapDiff(
+  diff: KeymapDiff,
+  names?: readonly string[],
+) {
   const writable = { ...EMPTY_DIFF };
   const skipped = { ...EMPTY_DIFF };
   for (const key of Object.keys(diff) as (keyof KeymapDiff)[]) {
     const changes = diff[key];
     // Each array keeps its own element type; only the shared `to` payload is inspected.
     const blocked = changes.filter((change) =>
-      hasUnsupportedBinding(change.to),
+      hasUnsupportedBinding(change.to, names),
     );
     const supported = changes.filter(
-      (change) => !hasUnsupportedBinding(change.to),
+      (change) => !hasUnsupportedBinding(change.to, names),
     );
     Object.assign(skipped, { [key]: blocked });
     Object.assign(writable, { [key]: supported });

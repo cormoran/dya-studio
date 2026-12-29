@@ -173,6 +173,8 @@ const ja: Record<string, string> = {
     "表示された範囲内の整数を入力してください。",
   "Discard and close": "破棄して閉じる",
   "Discard changes?": "変更を破棄しますか？",
+  "Could not apply combo edits to memory.":
+    "コンボの編集をメモリに適用できませんでした。",
   "Could not apply macro edits to memory.":
     "マクロの編集をメモリに適用できませんでした。",
   "Macro and combo versions": "マクロ・コンボの履歴",
@@ -2176,6 +2178,7 @@ const zh: Record<string, string> = {
     "请输入显示范围内的整数。",
   "Discard and close": "丢弃并关闭",
   "Discard changes?": "丢弃更改？",
+  "Could not apply combo edits to memory.": "无法将组合键编辑应用到内存。",
   "Could not apply macro edits to memory.": "无法将宏编辑应用到内存。",
   "Macro and combo versions": "宏和组合键历史",
   "No items": "暂无项目",

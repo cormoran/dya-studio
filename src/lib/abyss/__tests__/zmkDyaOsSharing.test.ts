@@ -15,7 +15,7 @@ jest.mock("@keyboard-hub/adapter-common", () =>
   ),
 );
 
-// Reduced DYA2 Config layer from split ZMK and DYA OS 5da3815.
+// Reduced DYA2 Config layer from split ZMK and DYA OS.
 // Positions 18 and 22 are the stock BT and output bindings. Include an
 // ordinary key edit as a control, and a destination-only layer.
 const key = (usage: number) => ({ type: "key", usagePage: "keyboard", usage });
@@ -43,7 +43,10 @@ const os = {
 };
 const behaviors = new Map([
   ["Key Press", { id: 1, displayName: "Key Press", metadata: [] }],
-  ["USB/BLE", { id: 19, displayName: "USB/BLE", metadata: [] }],
+  [
+    "Output Selection",
+    { id: 19, displayName: "Output Selection", metadata: [] },
+  ],
 ]);
 
 it.each(["file", "Abyss"])(
@@ -73,9 +76,6 @@ it.each(["file", "Abyss"])(
         behaviors,
       );
     expect(encode(0)).toMatchObject({ behaviorId: 1, param1: 0x70004 });
-    // Characterize the observed failure separately from Studio's raw skip.
-    expect(() => encode(1)).toThrow(
-      "ZMK behavior is unavailable: Output Selection.",
-    );
+    expect(encode(1)).toEqual({ behaviorId: 19, param1: 0, param2: 0 });
   },
 );
