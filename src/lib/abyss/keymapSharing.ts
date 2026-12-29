@@ -21,11 +21,18 @@ export function buildApplyTarget(
   device: KeymapDocument,
   target: KeymapDocument,
 ): KeymapDocument {
+  // A partial set of global settings cannot remove hardware modules on
+  // the receiving keyboard. Keep their values in the preview and readback.
+  const modules = target.modules ?? device.modules;
+  const included = new Set(modules?.map(moduleName));
+  const omitted = target.modules?.length
+    ? device.modules?.filter((entry) => !included.has(moduleName(entry)))
+    : undefined;
   return {
     ...target,
     combos: target.combos ?? device.combos,
     macros: target.macros ?? device.macros,
-    modules: target.modules ?? device.modules,
+    modules: omitted?.length ? [...(modules ?? []), ...omitted] : modules,
     layers: Array.from(
       { length: Math.max(device.layers.length, target.layers.length) },
       (_, index) => {

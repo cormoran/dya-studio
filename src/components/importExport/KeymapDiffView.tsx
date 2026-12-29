@@ -159,10 +159,12 @@ export function KeymapDiffView({
   diff,
   defaultExpanded = false,
   markUnsupported = false,
+  behaviorNames,
 }: {
   diff: KeymapDiff;
   defaultExpanded?: boolean;
   markUnsupported?: boolean;
+  behaviorNames?: string[];
 }) {
   const { t } = useLanguage();
   const [showLargeDiff, setShowLargeDiff] = useState(false);
@@ -171,7 +173,7 @@ export function KeymapDiffView({
   const moduleNames = [
     ...new Set(diff.moduleChanges.map((change) => change.moduleName)),
   ];
-  const { writable, skipped } = splitWritableKeymapDiff(diff);
+  const { writable, skipped } = splitWritableKeymapDiff(diff, behaviorNames);
   if (markUnsupported && !isEmptyDiff(skipped)) {
     return (
       <div className="space-y-4">

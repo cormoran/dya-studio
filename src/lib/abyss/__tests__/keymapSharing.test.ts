@@ -166,3 +166,19 @@ it("retains a destination-only layer containing an excluded module", () => {
     selectSharingTarget(before, target, ALL_SHARING_PARTS).layers,
   ).toHaveLength(1);
 });
+
+it("keeps destination hardware settings when applying global runtime settings", () => {
+  const scroll = { type: "trackball", name: "scroll" };
+  const timing = {
+    type: "custom",
+    name: "cormoran__runtime_macro",
+    values: [],
+  };
+  const current = { ...device, modules: [scroll, { ...timing, values: [1] }] };
+  expect(
+    buildApplyTarget(current, { ...device, modules: [timing] }).modules,
+  ).toEqual([timing, scroll]);
+  expect(buildApplyTarget(current, { ...device, modules: [] }).modules).toEqual(
+    [],
+  );
+});
