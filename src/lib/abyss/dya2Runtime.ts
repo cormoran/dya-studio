@@ -418,17 +418,25 @@ export function prepareDya2Runtime(
     ...remap,
     async apply(rpc: RuntimeRpc) {
       const io = channel(rpc);
-      if (macro && target.macro && !same(expected.macro, target.macro))
-        await writeMacros(io, target.macro, expected.macro!);
-      if (
-        combo &&
-        target.combo &&
-        (layoutChanged || !same(expected.combo, target.combo))
-      )
-        await writeCombos(io, target.combo, expected.combo!);
+      // Reads include unsaved RAM edits. Commit even when the visible values
+      // already match. The OS avoids a flash write for identical saved data.
+      if (expected.macro && target.macro) {
+        if (same(expected.macro, target.macro))
+          check(
+            (await io.macro({ saveMacros: {} })).status,
+            "macro save failed",
+          );
+        else await writeMacros(io, target.macro, expected.macro);
+      }
+      if (expected.combo && target.combo) {
+        if (!layoutChanged && same(expected.combo, target.combo))
+          check((await io.combo({ save: {} })).status, "combo save failed");
+        else await writeCombos(io, target.combo, expected.combo);
+      }
       if (dance && target.dance && expected.dance) {
-        if (!same(expected.dance, target.dance))
-          await writeDances(io, target.dance, expected.dance, dances);
+        if (same(expected.dance, target.dance))
+          check((await io.dance({ save: {} })).status, "tap dance save failed");
+        else await writeDances(io, target.dance, expected.dance, dances);
         for (const id of dances.keys()) {
           if (!dance.entries.some((entry) => entry.index === id))
             dances.delete(id);

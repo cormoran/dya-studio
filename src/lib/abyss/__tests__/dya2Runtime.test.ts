@@ -24,6 +24,7 @@ function demo(): RuntimeRpc {
   // The DYA OS allocator reuses low slots after the existing bank is cleared.
   Object.assign(macro, { nextSlot: 0 });
   const dance = new RuntimeTapDanceHandler();
+  Object.assign(dance, { nextId: 0 });
   return async (id, payload) => {
     switch (id) {
       case services[0]:
@@ -201,4 +202,70 @@ test("a rejected macro rewrite discards its RAM changes and stops before the nex
     }),
   ).rejects.toThrow("busy");
   expect(discarded).toBe(true);
+});
+
+test("save matched RAM sections without creating entries or touching absent sections", async () => {
+  const rpc = demo();
+  const before = await captureDya2Runtime(rpc, services);
+  const identity = (b: Dya2Binding) => b;
+  const behaviors = [{ localId: 10, displayName: "Key Press" }];
+  const sent: string[] = [];
+  const logging: RuntimeRpc = async (id, payload) => {
+    sent.push(id);
+    if (id === services[0])
+      expect(C.Request.decode(payload).save).toBeDefined();
+    if (id === services[1])
+      expect(M.Request.decode(payload).saveMacros).toBeDefined();
+    if (id === services[2])
+      expect(D.Request.decode(payload).save).toBeDefined();
+    return rpc(id, payload);
+  };
+  await prepareDya2Runtime({}, before, identity, behaviors).apply(logging);
+  expect(sent).toEqual([]);
+  await prepareDya2Runtime(
+    { dance: before.dance },
+    before,
+    identity,
+    behaviors,
+  ).apply(logging);
+  expect(sent).toEqual([services[2]]);
+  sent.length = 0;
+  await prepareDya2Runtime(before, before, identity, behaviors).apply(logging);
+  expect(sent.sort()).toEqual([...services].sort());
+});
+
+test("repeated imports preserve a missing RTD 0 when the destination allocates ID 0 to a different entry", async () => {
+  const rpc = demo();
+  const backup: Dya2Runtime = {
+    dance: {
+      intervalMs: 205,
+      entries: [{ index: 9, name: "Other", taps: [key] }],
+    },
+  };
+  const dance = services[2];
+  const tapSource = [
+    ...source,
+    { localId: 111, displayName: "Runtime Tap Dance" },
+  ];
+  const tapTarget = [
+    ...target,
+    { localId: 10, displayName: "Runtime Tap Dance" },
+  ];
+  const unassigned = { behaviorId: 111, param1: 0, param2: 0 };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const before = await captureDya2Runtime(rpc, [dance]);
+    const plan = prepareDya2Runtime(backup, before, translate, target);
+    expect(() =>
+      translateDya2Binding(unassigned, tapSource, tapTarget, plan),
+    ).not.toThrow();
+    const remap = await plan.apply(rpc);
+    const after = await captureDya2Runtime(rpc, [dance]);
+    plan.verify(after);
+    const active = after.dance!.entries[0].index;
+    expect(active).toBe(0);
+    expect(
+      translateDya2Binding(unassigned, tapSource, tapTarget, remap).param1,
+    ).not.toBe(active);
+    expect(remap.dances.get(9)).toBe(active);
+  }
 });
