@@ -6,6 +6,8 @@ import type {
   Response as KeyResponse,
 } from "@zmkfirmware/zmk-studio-ts-client/keymap";
 import { loadFastKeymap, type FastKeymapCall } from "../fastKeymap";
+import { crc32Update } from "../fastKeymap/fingerprint";
+import { stableStringify } from "../versionHistory/diff";
 import type { KeymapDocument } from "./abyssExportPayload";
 import { translateDya2Binding, type Dya2Binding } from "./dya2Bindings";
 import {
@@ -21,7 +23,6 @@ import {
   verifyDya2Modules,
 } from "./dya2Modules";
 
-export const backupPrefix = "DYA2 ZMK • ";
 const moduleName = "DYA2 ZMK migration";
 const uint = z.number().int().min(0).max(0xffffffff);
 const format = z.object({
@@ -80,33 +81,71 @@ export interface Device {
   indexOf: (id: string) => number | undefined;
   rpc: (id: string, payload: Uint8Array) => Promise<Uint8Array | undefined>;
 }
+type BackupModule = {
+  name?: string;
+  firmwareDialect?: { zmk?: { dya2?: unknown; dya2Checksum?: unknown } };
+};
+function isBackupModule(entry: unknown): entry is BackupModule {
+  const module = entry as BackupModule | undefined;
+  const dialect = module?.firmwareDialect?.zmk;
+  // A renamed module still contains the private device snapshot.
+  return (
+    module?.name === moduleName ||
+    dialect?.dya2 !== undefined ||
+    dialect?.dya2Checksum !== undefined
+  );
+}
+
+export function withoutBackup(doc: KeymapDocument): KeymapDocument {
+  if (!doc.modules?.some(isBackupModule)) return doc;
+  return {
+    ...doc,
+    modules: doc.modules.filter((entry) => !isBackupModule(entry)),
+  };
+}
+
+// A record can be renamed or re-serialized without changing what it does.
+// Detect accidental edits to either half of the pair, not authenticity.
+function checksum(doc: KeymapDocument, backup: unknown): number {
+  const { layers, combos, macros, modules = [] } = doc;
+  // Mirror JSON transport (e.g. drop undefined properties) before sorting keys.
+  const content = JSON.parse(
+    JSON.stringify({ layers, combos, macros, modules, backup }),
+  );
+  return crc32Update(0, new TextEncoder().encode(stableStringify(content)));
+}
+
 export function embedBackup(
   doc: KeymapDocument,
   backup: Backup,
 ): KeymapDocument {
+  const preview = withoutBackup(doc);
+  const dya2Checksum = checksum(preview, backup);
   return {
-    ...doc,
+    ...preview,
     modules: [
-      ...(doc.modules ?? []),
+      ...(preview.modules ?? []),
       {
         name: moduleName,
         type: "custom",
         values: [],
-        firmwareDialect: { zmk: { dya2: backup } },
+        firmwareDialect: { zmk: { dya2: backup, dya2Checksum } },
       },
     ],
   };
 }
+
 export function extractBackup(doc: KeymapDocument): Backup | undefined {
-  const entries = (doc.modules ?? []).filter(
-    (m) => (m as { name?: string })?.name === moduleName,
-  );
+  const entries = (doc.modules ?? []).filter(isBackupModule);
   if (!entries.length) return;
   if (entries.length !== 1) throw new Error("Multiple DYA2 backups.");
-  return parse(
-    (entries[0] as { firmwareDialect?: { zmk?: { dya2?: unknown } } })
-      .firmwareDialect?.zmk?.dya2,
-  );
+  const { dya2, dya2Checksum } = entries[0].firmwareDialect?.zmk ?? {};
+  const backup = parse(dya2);
+  if (dya2Checksum !== checksum(withoutBackup(doc), dya2))
+    throw new Error(
+      "The DYA2 backup and keymap no longer match. Create a new backup before restoring.",
+    );
+  return backup;
 }
 async function readMap(device: Device) {
   // Do not reuse a fingerprint cache across source and destination.

@@ -4,6 +4,7 @@ import { KEYMAP_SCHEMA, parseSharedKeymap } from "../keymapSharing";
 import {
   embedBackup,
   extractBackup,
+  withoutBackup,
   planRestore,
   type Device,
   type Backup,
@@ -146,4 +147,50 @@ it("recognizes the unavailable split LED trio in a non-split ZMK snapshot only a
   ).toEqual([22, 23, 24]);
   source.layers[5].bindings[49].param2 = 0;
   await expect(planRestore(device, source)).rejects.toThrow("65535");
+});
+
+it("pairs the native snapshot and visible keymap across JSON ordering, metadata and optional fields", () => {
+  const { source, document } = scenario();
+  const preview = withoutBackup(document);
+  const ordinary = { name: "PMW", type: "custom", values: [] };
+  const paired = embedBackup(
+    { ...preview, modules: [ordinary], macros: undefined },
+    source,
+  );
+  const serialized = JSON.parse(JSON.stringify(paired));
+  serialized.name = "another name";
+  serialized.description = "renamed";
+  serialized.modules[1].name = "Renamed module";
+  expect(withoutBackup(serialized).modules).toEqual([ordinary]);
+  serialized.layers[0] = {
+    bindings: serialized.layers[0].bindings,
+    name: "Base",
+  };
+  serialized.modules[0] = { values: [], type: "custom", name: "PMW" };
+  expect(extractBackup(keyboardHubKeymapSchema.parse(serialized))).toEqual(
+    source,
+  );
+  const stripped = withoutBackup(paired);
+  expect(stripped.modules).toEqual([ordinary]);
+  expect(extractBackup(stripped)).toBeUndefined();
+  expect(withoutBackup(stripped)).toBe(stripped);
+  expect(extractBackup(embedBackup(paired, source))).toEqual(source);
+});
+it("rejects a changed preview or native snapshot before restore", () => {
+  const { source, document } = scenario();
+  const stale = /no longer match/;
+  for (const field of ["combos", "macros"]) {
+    expect(() => extractBackup({ ...document, [field]: [] })).toThrow(stale);
+  }
+  expect(() =>
+    extractBackup({
+      ...document,
+      modules: [{ name: "another module" }, ...document.modules!],
+    }),
+  ).toThrow(stale);
+  document.layers[1].bindings[2] = { type: "trans" };
+  expect(() => extractBackup(document)).toThrow(stale);
+  const refreshed = embedBackup(document, source);
+  source.layers[1].name = "Modified";
+  expect(() => extractBackup(refreshed)).toThrow(stale);
 });
