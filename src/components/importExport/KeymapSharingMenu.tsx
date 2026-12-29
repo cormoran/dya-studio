@@ -58,6 +58,7 @@ export function KeymapSharingMenu({
     beforeRead,
     auth.user?.username,
     keyboardRevision,
+    restoreBlocked,
   );
   const [open, setOpen] = useState(false);
   const mobile = useSyncExternalStore(
@@ -76,7 +77,6 @@ export function KeymapSharingMenu({
   const file = useRef<HTMLInputElement>(null);
   const busy = sharing.busy || Boolean(disabled);
   const review = sharing.review;
-  const backup = sharing.migration?.backup;
   const error = sharing.error ?? auth.error;
   const refreshOnOpen = useEffectEvent(() => {
     void sharing.refresh(false);
@@ -361,34 +361,6 @@ export function KeymapSharingMenu({
                 {t("Apply from file")}
               </button>
             </div>
-            {sharing.dya2 && (
-              <div className="border-t border-[var(--color-border)] pt-2 space-y-1">
-                <h3 className="text-xs text-[var(--color-text-muted)]">
-                  {t("DYA2 migration to DYA OS")}
-                </h3>
-                <button
-                  className="btn-ghost block w-full text-left text-sm"
-                  disabled={busy}
-                  onClick={() => void sharing.saveBackup(false)}
-                >
-                  {t("Download DYA2 backup (.json)")}
-                </button>
-                {auth.isAuthenticated && (
-                  <button
-                    className="btn-ghost block w-full text-left text-sm"
-                    disabled={busy}
-                    onClick={() => void sharing.saveBackup(true)}
-                  >
-                    {t("Back up DYA2 to Abyss (private)")}
-                  </button>
-                )}
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  {t(
-                    "Includes macros and host preferences. Keep the backup private. Pairing keys are excluded.",
-                  )}
-                </p>
-              </div>
-            )}
             {sharing.busy && (
               <p role="status" className="text-xs flex items-center gap-2">
                 <IconLoader2
@@ -447,69 +419,6 @@ export function KeymapSharingMenu({
             );
         }}
       />
-      {backup && (
-        <Dialog.Root
-          open
-          onOpenChange={(v) => {
-            if (!v && !sharing.busy) sharing.setMigration(null);
-          }}
-        >
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-            <Dialog.Content className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass-card p-5 w-[min(30rem,calc(100vw-2rem))] space-y-4 max-h-[90dvh] overflow-y-auto">
-              <Dialog.Title>{t("Restore DYA2 backup")}</Dialog.Title>
-              <Dialog.Description className="text-sm">
-                {t(
-                  "Restore the embedded snapshot, including runtime actions and device settings. Later edits to the shared preview are ignored. Pair Bluetooth again after migration.",
-                )}
-              </Dialog.Description>
-              <p className="text-sm break-words">
-                {backup.layout} · {backup.layers.length} × 86
-                <br />
-                {backup.layers.map((l) => l.name).join(" · ")}
-              </p>
-              <p className="text-sm">
-                {t("Combos")} {backup.runtime.combo?.entries.length ?? "—"} ·{" "}
-                {t("Macros")} {backup.runtime.macro?.entries.length ?? "—"} ·{" "}
-                {t("Tap Dance")} {backup.runtime.dance?.entries.length ?? "—"}
-              </p>
-              <details>
-                <summary>{t("Backup contents")}</summary>
-                <pre className="text-xs max-h-56 overflow-auto">
-                  {JSON.stringify(backup, null, 2)}
-                </pre>
-              </details>
-              <p className="text-xs">
-                {t(
-                  "Only restore trusted backups. Back up the destination first. An interrupted restore can leave partial changes.",
-                )}
-              </p>
-              {error && (
-                <p role="alert" className="text-sm text-red-500 break-words">
-                  {t(error)}
-                </p>
-              )}
-              {restoreBlocked && !sharing.busy && (
-                <p role="alert">
-                  {t("Save or discard pending edits before restoring.")}
-                </p>
-              )}
-              <div className="flex gap-2 justify-end">
-                <Dialog.Close className="btn-ghost" disabled={sharing.busy}>
-                  {t("Cancel")}
-                </Dialog.Close>
-                <button
-                  className="btn-primary"
-                  disabled={busy || restoreBlocked}
-                  onClick={() => void sharing.restoreBackup()}
-                >
-                  {sharing.busy ? t("Restoring…") : t("Restore and verify")}
-                </button>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      )}
       {review && (
         <KeymapSharingPreview
           review={review}

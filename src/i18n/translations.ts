@@ -369,23 +369,6 @@ const ja: Record<string, string> = {
   "No keymaps for this keyboard.": "このキーボードのキーマップはありません。",
   "Find on Abyss": "Abyss で探す",
   "Save new to Abyss": "Abyss に新規保存",
-  "DYA2 migration to DYA OS": "DYA2 を DYA OS へ移行",
-  "Download DYA2 backup (.json)": "DYA2 バックアップをダウンロード (.json)",
-  "Back up DYA2 to Abyss (private)": "DYA2 を Abyss に非公開でバックアップ",
-  "Includes macros and host preferences. Keep the backup private. Pairing keys are excluded.":
-    "マクロと接続先の設定を含むため、非公開で保管してください。ペアリング鍵は含みません。",
-  "Restore DYA2 backup": "DYA2 バックアップを復元",
-  "Restore the embedded snapshot, including runtime actions and device settings. Later edits to the shared preview are ignored. Pair Bluetooth again after migration.":
-    "バックアップ時のキー動作と機器設定を復元します。共有プレビューでの後の編集は反映しません。移行後は Bluetooth を再ペアリングしてください。",
-  "Only restore trusted backups. Back up the destination first. An interrupted restore can leave partial changes.":
-    "信頼できるデータだけを使用し、復元先を先にバックアップしてください。中断すると一部の変更が残る場合があります。",
-  "Restore and verify": "復元して照合",
-  "Restoring…": "復元中…",
-  "Backup contents": "バックアップの内容",
-  "DYA2 backup verified.": "DYA2 のバックアップと照合が完了しました。",
-  "DYA2 restore verified.": "DYA2 の復元と照合が完了しました。",
-  "Save or discard pending edits before restoring.":
-    "復元前に未保存の編集を保存または破棄してください。",
   "Save to file": "ファイルに保存",
   "Apply from file": "ファイルから反映",
   "Apply keymap": "キーマップを適用",
