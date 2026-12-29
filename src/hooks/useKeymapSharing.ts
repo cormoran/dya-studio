@@ -1,3 +1,13 @@
+import { loggedCallRpc } from "../lib/rpcLogging";
+import {
+  withoutBackup,
+  embedBackup,
+  extractBackup,
+  snapshot,
+  planRestore,
+  type Backup,
+  type Device,
+} from "../lib/abyss/dya2Migration";
 import { snapshotsEqual, type JsonValue } from "../lib/versionHistory";
 import { useContext, useEffect, useRef, useState } from "react";
 import { ZMKAppContext } from "@cormoran/zmk-studio-react-hook";
@@ -48,7 +58,11 @@ import {
   buildNewExportData,
   type KeymapDocument,
 } from "../lib/abyss/abyssExportPayload";
-import { isEmptyDiff, type KeymapDiff } from "../lib/abyss/abyssDiff";
+import {
+  EMPTY_DIFF,
+  isEmptyDiff,
+  type KeymapDiff,
+} from "../lib/abyss/abyssDiff";
 import { runPreflight, isBlocked } from "../lib/abyss/abyssPreflight";
 import {
   keymapIdentifier,
@@ -88,6 +102,8 @@ export type ShareReview = {
   checks: ReturnType<typeof runPreflight>;
   selection: SharingSelection;
   identityMismatch?: boolean;
+  nativeRestore?: boolean;
+  deviceBackup?: Backup;
 };
 const documentOf = (loaded: ZmkLoadedConnection) =>
   loaded.state.currentKeymap as unknown as KeymapDocument;
@@ -105,8 +121,16 @@ function buildReview(
   resolved: AbyssLayoutResolveResult | null = null,
   selection: SharingSelection = ALL_SHARING_PARTS,
   identityMismatch = false,
+  deviceBackup?: Backup,
 ): ShareReview {
   const device = documentOf(loaded);
+  const complete = isCompleteSharingSelection(selection);
+  const nativeRestore =
+    kind === "apply" &&
+    complete &&
+    !!deviceBackup &&
+    device.layers.length === 12 &&
+    !!extractBackup(remote);
   const before = kind === "save" ? remote : device;
   const target =
     kind === "save"
@@ -114,8 +138,17 @@ function buildReview(
           ...buildExportData(device, remote, ALL_SECTIONS),
           layers: device.layers,
         }
-      : buildApplyTarget(device, remote);
-  const after = selectSharingTarget(before, target, selection);
+      : buildApplyTarget(
+          device,
+          nativeRestore ? remote : withoutBackup(remote),
+        );
+  const selected = selectSharingTarget(before, target, selection);
+  const after =
+    kind !== "save"
+      ? selected
+      : complete && deviceBackup && record?.visibility === "private"
+        ? embedBackup(selected, deviceBackup)
+        : withoutBackup(selected);
   const diff = compare(after, before);
   const checks =
     kind === "apply"
@@ -146,6 +179,8 @@ function buildReview(
     checks,
     selection,
     identityMismatch,
+    nativeRestore,
+    deviceBackup,
   };
 }
 
@@ -170,6 +205,7 @@ export function useKeymapSharing(
   beforeRead?: () => Promise<void>,
   accountId?: string,
   keyboardRevision?: string,
+  restoreBlocked = false,
 ) {
   const app = useContext(ZMKAppContext);
   const { runWithUnlock } = useStudioUnlock();
@@ -218,6 +254,8 @@ export function useKeymapSharing(
     }
     cache.current = stored;
   }, [authenticated, accountId]);
+  const dya2 =
+    /^DYA2(?:\b|_)/i.test(app?.state.deviceInfo?.name ?? "") && rpc.ready;
   const [review, setReview] = useState<ShareReview | null>(null);
   const [applyResult, setApplyResult] = useState<KeymapApplyResult | null>(
     null,
@@ -425,6 +463,23 @@ export function useKeymapSharing(
       cache.current.lists.set(layoutId!, owned);
     }
     valid();
+    if (dya2) {
+      const backups =
+        cache.current.lists.get("DYA2/backup") ??
+        (await listMatchingKeymaps(client, "")).filter(
+          (item) =>
+            /^dya2(?:\b|_)/i.test(
+              item.keyboard?.slug ??
+                item.keyboardSlug ??
+                item.keyboardName ??
+                "",
+            ) && item.visibility === "private",
+        );
+      valid();
+      cache.current.lists.set("DYA2/backup", backups);
+      const known = new Set(owned.map((item) => item.id));
+      owned = [...owned, ...backups.filter((item) => !known.has(item.id))];
+    }
     setKeymaps(owned);
     setCurrent(null);
     const identifier = await readIdentity(valid);
@@ -453,9 +508,14 @@ export function useKeymapSharing(
     valid();
     if (!full.data) throw new Error("Keymap data unavailable");
     setCurrent(full);
+    const local =
+      dya2 && extractBackup(full.data as KeymapDocument)
+        ? await withBackup(documentOf(loaded), valid)
+        : documentOf(loaded);
+    valid();
     setChanged(
-      !isEmptyDiff(compare(full.data as KeymapDocument, documentOf(loaded))) ||
-        !isEmptyDiff(compare(documentOf(loaded), full.data as KeymapDocument)),
+      !isEmptyDiff(compare(full.data as KeymapDocument, local)) ||
+        !isEmptyDiff(compare(local, full.data as KeymapDocument)),
     );
     setIdentity("known");
   }
@@ -498,6 +558,13 @@ export function useKeymapSharing(
       valid();
       if (!target) throw new Error("Keymap data unavailable");
       const remote = parseSharedKeymap(target);
+      const backup = extractBackup(remote);
+      if (backup && !dya2) throw new Error("Open this backup on DYA2.");
+      const deviceBackup =
+        dya2 && (backup || record?.visibility === "private")
+          ? await snapshot(migrationDevice(valid))
+          : undefined;
+      valid();
       const identifier = record ? await readIdentity(valid, true) : null;
       const expectedIdentifier = record
         ? await keymapIdentifier(record.id)
@@ -512,6 +579,7 @@ export function useKeymapSharing(
           resolved,
           ALL_SHARING_PARTS,
           identifier !== null && identifier !== expectedIdentifier,
+          deviceBackup,
         ),
       );
     });
@@ -528,6 +596,7 @@ export function useKeymapSharing(
         review.resolved,
         review.selection,
         review.identityMismatch,
+        review.deviceBackup,
       ),
     );
   };
@@ -543,6 +612,7 @@ export function useKeymapSharing(
         review.resolved,
         selection,
         review.identityMismatch,
+        review.deviceBackup,
       ),
     );
   };
@@ -584,7 +654,9 @@ export function useKeymapSharing(
       deviceSnapshot.current = null;
       const pending = review;
       if (!pending || isBlocked(pending.checks)) return;
-      const { writable, skipped } = splitWritableKeymapDiff(pending.diff);
+      const { writable, skipped } = pending.nativeRestore
+        ? { writable: pending.diff, skipped: EMPTY_DIFF }
+        : splitWritableKeymapDiff(pending.diff);
       const outcome: KeymapApplyResult = {
         name: pending.record?.name ?? pending.remote.name ?? "Keymap",
         skipped,
@@ -608,11 +680,32 @@ export function useKeymapSharing(
           throw new Error(
             "The keyboard changed. Close this preview and open it again.",
           );
+        if (
+          pending.deviceBackup &&
+          (pending.nativeRestore || pending.kind === "save")
+        ) {
+          if (
+            !snapshotsEqual(
+              pending.deviceBackup as JsonValue,
+              (await snapshot(migrationDevice(valid))) as JsonValue,
+            )
+          )
+            throw new Error(
+              "The keyboard changed. Close this preview and open it again.",
+            );
+          valid();
+        }
         if (pending.kind === "save") {
           const client = getAbyssClient();
           if (!client || !pending.record) return;
-          const latest = (await readRecord(pending.record.id, valid, true))
-            .data;
+          const currentRecord = await readRecord(
+            pending.record.id,
+            valid,
+            true,
+          );
+          if (currentRecord.visibility !== pending.record.visibility)
+            throw new Error("Abyss visibility changed. Reopen the preview.");
+          const latest = currentRecord.data;
           valid();
           if (
             !snapshotsEqual(
@@ -631,7 +724,44 @@ export function useKeymapSharing(
           cache.current.records.delete(pending.record.id);
           cache.current.lists.clear();
           tab?.show(pending.record.id);
+          await verifyBackup(pending.record.id, pending.after, valid);
           await associate(pending.record.id, valid);
+        } else if (pending.nativeRestore) {
+          if (restoreBlocked)
+            throw new Error("Save or discard pending keymap changes first.");
+          if (pending.record) {
+            const latest = await readRecord(pending.record.id, valid, true);
+            if (
+              !snapshotsEqual(
+                latest.data as JsonValue,
+                pending.remote as JsonValue,
+              )
+            )
+              throw new Error(
+                "The Abyss keymap changed. Close this preview and open it again.",
+              );
+          }
+          const restore = await planRestore(
+            migrationDevice(valid),
+            extractBackup(pending.remote)!,
+          );
+          valid();
+          outcome.attempted = true;
+          outcome.unverified = writable;
+          deviceSnapshot.current = null;
+          try {
+            await restore();
+            valid();
+            outcome.unverified = null;
+            outcome.remaining = EMPTY_DIFF;
+            outcome.verified = true;
+            await associate(pending.record?.id ?? null, valid);
+          } finally {
+            valid();
+            await onApplied();
+            valid();
+          }
+          if (authenticated) await refreshList(valid);
         } else {
           const failures: string[] = [];
           const failureText = (caught: unknown) =>
@@ -771,11 +901,11 @@ export function useKeymapSharing(
       const input = {
         name: name.trim(),
         visibility,
-        data: buildNewExportData(
-          documentOf(loaded),
-          ALL_SECTIONS,
-          name.trim(),
-        ) as AbyssKeymapData,
+        data: (await withBackup(
+          buildNewExportData(documentOf(loaded), ALL_SECTIONS, name.trim()),
+          valid,
+          visibility === "private",
+        )) as AbyssKeymapData,
         layout: loaded.state.detectedLayout as unknown as AbyssLayoutDefinition,
         message: "Created from DYA Studio",
       };
@@ -789,6 +919,7 @@ export function useKeymapSharing(
       // Once the record exists, a metadata/list failure must not invite a duplicate create.
       setMessage("Saved to Abyss.");
       try {
+        await verifyBackup(written.id, input.data as KeymapDocument, valid);
         await associate(written.id, valid);
         await refreshList(valid);
       } catch (caught) {
@@ -802,28 +933,103 @@ export function useKeymapSharing(
     }).finally(() => tab.close());
   };
 
+  function migrationDevice(valid: () => void): Device {
+    if (!connection || !dya2) throw new Error("No DYA2 connected.");
+    const services = app?.state.customSubsystems?.subsystems ?? [];
+    const indexOf = (id: string) =>
+      services.find((s) => s.identifier === id)?.index;
+    const call = async (req: Parameters<typeof loggedCallRpc>[1]) => {
+      valid();
+      const response = await runWithUnlock(() => {
+        valid();
+        return loggedCallRpc(connection, req);
+      });
+      valid();
+      if (response.meta?.simpleError !== undefined)
+        throw new Error("DYA2 RPC error " + response.meta.simpleError);
+      return response;
+    };
+    return {
+      onNotify: (id, listener) => {
+        const subsystemIndex = indexOf(id);
+        if (subsystemIndex === undefined || !app?.onNotification)
+          throw new Error("DYA2 notifications unavailable: " + id);
+        return app.onNotification({
+          type: "custom",
+          subsystemIndex,
+          callback: (notice) => listener(notice.payload),
+        });
+      },
+      ids: services.map((s) => s.identifier),
+      indexOf,
+      fast: async (request) => {
+        valid();
+        const result = await rpc.call(request);
+        valid();
+        return result;
+      },
+      key: async (keymap) => {
+        const result = (await call({ keymap })).keymap;
+        if (!result) throw new Error("Missing DYA2 keymap response.");
+        return result;
+      },
+      rpc: async (id, payload) => {
+        const subsystemIndex = indexOf(id);
+        if (subsystemIndex === undefined) return;
+        const result = (
+          await call({ custom: { call: { subsystemIndex, payload } } })
+        ).custom?.call;
+        if (!result || result.subsystemIndex !== subsystemIndex)
+          throw new Error("Invalid DYA2 response: " + id);
+        return result.payload;
+      },
+    };
+  }
+  async function withBackup(
+    doc: KeymapDocument,
+    valid: () => void,
+    include = true,
+  ) {
+    if (!dya2 || !include) return doc;
+    const backup = await snapshot(migrationDevice(valid));
+    valid();
+    return embedBackup(doc, backup);
+  }
+  async function verifyBackup(
+    id: string,
+    doc: KeymapDocument,
+    valid: () => void,
+  ) {
+    const backup = extractBackup(doc);
+    if (!backup) return;
+    const actual = extractBackup(
+      parseSharedKeymap((await readRecord(id, valid, true)).data),
+    );
+    if (!actual || !snapshotsEqual(backup as JsonValue, actual as JsonValue))
+      throw new Error(
+        "The Abyss record was saved, but backup verification failed.",
+      );
+  }
+  function download(data: unknown, filename: string) {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const saveFile = () =>
     operation(async (valid) => {
       const { loaded } = await capture(valid);
-      const url = URL.createObjectURL(
-        new Blob(
-          [
-            JSON.stringify(
-              { $schema: KEYMAP_SCHEMA, ...loaded.state.currentKeymap },
-              null,
-              2,
-            ),
-          ],
-          {
-            type: "application/json",
-          },
+      download(
+        await withBackup(
+          { $schema: KEYMAP_SCHEMA, ...documentOf(loaded) },
+          valid,
         ),
+        "keymap.json",
       );
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "keymap.json";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   return {
     busy,

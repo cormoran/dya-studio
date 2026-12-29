@@ -40,11 +40,13 @@ export function KeymapSharingMenu({
   disabled,
   onApplied,
   beforeRead,
+  restoreBlocked,
   keyboardRevision,
 }: {
   disabled?: boolean;
   onApplied: () => Promise<unknown>;
   beforeRead?: () => Promise<void>;
+  restoreBlocked?: boolean;
   keyboardRevision?: string;
 }) {
   const { t } = useLanguage();
@@ -56,6 +58,7 @@ export function KeymapSharingMenu({
     beforeRead,
     auth.user?.username,
     keyboardRevision,
+    restoreBlocked,
   );
   const [open, setOpen] = useState(false);
   const mobile = useSyncExternalStore(

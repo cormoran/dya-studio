@@ -54,7 +54,7 @@ export function KeymapSharingPreview({
     [review.diff],
   );
   const skipNotice =
-    !save && skippedCount > 0 ? (
+    !save && !review.nativeRestore && skippedCount > 0 ? (
       <p className="text-xs text-[var(--color-warning)]">
         {t(
           "{{count}} unsupported changes will be skipped and shown in the result.",
@@ -317,7 +317,7 @@ export function KeymapSharingPreview({
                       key={`${review.kind}:${layer}`}
                       diff={filtered}
                       defaultExpanded
-                      markUnsupported={!save}
+                      markUnsupported={!save && !review.nativeRestore}
                     />
                   )}
                 </section>

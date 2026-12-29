@@ -15,6 +15,7 @@
 | S7   | [hook tests](../../../src/hooks/__tests__/useKeymapSharing.test.tsx)                                                                                                                                                                                                                                                                                                                                 |
 | S9   | [公開 catalog](../../../src/lib/abyss/abyssCatalog.ts): `findAbyssKeyboardUrl`、[browse hook](../../../src/hooks/useAbyssBrowseUrl.ts): `useAbyssBrowseUrl`                                                                                                                                                                                                                                          |
 | S8   | 旧 [ImportExportPage](../../../src/pages/ImportExportPage.tsx) と旧 hooks/components は残るが、通常の route/tab には登録しない                                                                                                                                                                                                                                                                       |
+| S10  | [移行データと照合](../../../src/lib/abyss/dya2Migration.ts) の snapshot、planRestore、[キー変換](../../../src/lib/abyss/dya2Bindings.ts) の translateDya2Binding、[実行時動作](../../../src/lib/abyss/dya2Runtime.ts) の prepareDya2Runtime、[機器設定](../../../src/lib/abyss/dya2Modules.ts) の checkDya2Modules                                                                                   |
 
 ## 機能要求
 
@@ -25,6 +26,7 @@
 | IE-R03 | 認証・read・書込みの失敗を成功・永続化済みと誤認しない                                                                                           | 継続要件                                                                   |
 | IE-R04 | Save 左の短い名称のメニューで、現在・所有キーマップの適用/保存、検索、新規保存、JSON の出し入れを行う。未認証では login/search/file だけ表示する | 2026-10-16 ユーザー明示要求                                                |
 | IE-R05 | fast-keymap PR #5 の識別子で現在のキーマップを判定し、未対応機では判定不能の注意を表示する                                                       | 同上、[RPC PR](https://github.com/cormoran/zmk-feature-fast-keymap/pull/5) |
+| IE-R06 | DYA2 の ZMK から標準 NoSD の DYA OS へ、同じ移行データをローカル JSON と非公開 Abyss の両方で移せる。対応しない値は移行成功と表示しない。        | S2/S3/S10                                                                  |
 
 ## 前提・状態
 
@@ -83,6 +85,18 @@ IE-001〜IE-012 は旧独立ページの契約として廃止。認証保持は 
 | IE-031 | 認証済みで menu を閉じる→再表示 / preview を閉じる→同じ record を再表示 | 取得済み layout・一覧・record・公開 catalog URL を再利用し、Abyss に再要求しない。一覧と比較状態・keyboard snapshot・identifier も同じ接続内で保持し、変更のないメニュー再表示では busy/loading/差分確認中に移行せずそのまま表示する。Preview の再表示も保持済み keyboard snapshot と identifier を再利用する。Keymap のキー/レイヤー・Combo 内容/全体設定の変更後は keyboard だけ再読取し、Abyss の保持済み本文と再比較する。その他の keyboard 設定を変更した場合は明示 Refresh で再読取できる。実行直前・readback は常に fresh read とする。明示 Refresh・cloud 保存成功後の再取得、confirm 時の競合確認は例外。cache は reload までのメモリのみ、失敗した読取は成功 cache にしない。     |
 | IE-032 | 現在のキーマップを識別できる                                            | 識別子だけで同期済みと判断せず、保持済み Abyss 本文と keyboard snapshot（再取得条件は IE-031）を両方向で比較して `In sync`（同期済み）/ `Differences found`（差分あり）を表示する。現在 item は四角い囲い枠を付けず上下線のみ。下部の方向 button は小さな文字（11px）で、同期は文字の左に右矢印、上書きは文字の右に左矢印を付ける（矢印は装飾扱い）。同期済みでは上書き button を非表示にする。`Sync to Abyss`（Abyss へ同期）は save tab、`Overwrite from Abyss`（Abyss から上書き）は apply tab を選択して preview を開く。開くだけでは書かず、既存の二段階確認を維持。所有確認できない current は upload button を表示しない。自分のキーマップの他の行には状態や追加 button を付けない。 |
 | IE-033 | Preview を表示 / layer filter / 方向切替                                | タイトルと説明文の文字開始位置を揃え、公開タグは両者の左で上下中央。Include は上下に余白を確保する。変更一覧ではモジュール名ごとにカードを設け、全体設定と layer 番号別の詳細 field 差分をまとめる。apply 方向では raw/macro binding を含む変更、および adapter の未対応 module type/scope（例: layer の trackball）を `Unsupported changes (will be skipped)`（未対応の変更（スキップされます））の欄に位置・値付きで表示し、実書込み/readback 検査から除外する。save 方向はこれらも通常の cloud 保存対象。metadata 不足・値の範囲・個別 firmware capability による全ての未対応を事前判定する保証はなく、実行エラーは IE-030 に従う。                                                      |
+
+### DYA2 を DYA OS へ移行する（IE-034、S1/S2/S3/S10）
+
+右親機で編集を保存し、fast_keymap が使える DYA2 で通常の Save to file または Save new to Abyss（非公開）を使う。非公開の既存レコードでも全項目を選んで保存すると、同じ移行データを更新する。非公開保存後は再取得して移行データを照合する。公開共有や一部だけの更新には完全な移行データを付けない。
+
+追加データは KeyboardHub v1 の custom module の firmwareDialect.zmk.dya2 に格納する。マクロや端末ごとの設定を含むため非公開で保管する。ボンドやペアリング鍵は含まない。追加データのない以前のファイルから失われた定義は復元できない。
+
+新しい DYA OS の DYA2 プロファイルを導入し、Studio を物理解錠する。未保存の編集は先に保存または破棄する。Apply from file（Studio の JSON または Abyss の keyboard v1 JSON）か、Abyss の所有一覧で対象を開く。全項目を選んだまま通常の確認操作で適用する。この場合は IE-033 の汎用書込みに代えて、独自キーやマクロも機器の動作 ID に変換して書き込み、各設定を再読取して一致を確認する。一部だけを選ぶ場合は IE-033 の通常の部分反映となる。
+
+ファイルの設定と追加データの不一致、確認中のクラウド変更、セッション変更、不正な位置数や未知の動作を検出した場合は完全移行を止める。チェックサムは意図しない編集を検出するためのもの。信頼できるファイルだけを開く。途中の通信失敗では保存済みの変更が残り得る。接続と設定を確認して再試行する。
+
+対象は 86 位置の 8〜12 層（元の ID 順）、ANSI/JIS と touch:F、層名（UTF-8 で各 20 バイト以内）、標準配列の動作、利用可能な拡張の設定。Studio Unlock は DYA OS の物理操作に置き換える。移行元にない追加層は保持する。コンボは 8 件・各 2〜4 キー、マクロは 4 件・各 132 バイトかつ展開後 32 動作まで、Runtime Tap Dance は 4 件・各 3 タップまで。端末別と OS 別の既定層、BLE の手動 OS、Mouse/Scroll、PMW3610 と LED は機器の公開する設定に限る。独自動作、容量超過、移行先にない慣性・省電力設定の変更は適用を拒否する。左右とも更新し Bluetooth は再ペアリングする。
 
 ## 代表ユーザーフロー
 

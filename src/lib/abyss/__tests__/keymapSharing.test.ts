@@ -166,3 +166,23 @@ it("retains a destination-only layer containing an excluded module", () => {
     selectSharingTarget(before, target, ALL_SHARING_PARTS).layers,
   ).toHaveLength(1);
 });
+
+it("opens an Abyss keyboard JSON export and validates the enclosing layout", () => {
+  const keymap = { $schema: KEYMAP_SCHEMA, ...device, macros: [] };
+  const exported = {
+    $schema: "https://abyss.keyboard-hub.com/schemas/keyboard/v1.json",
+    layout: {
+      $schema: "https://abyss.keyboard-hub.com/schemas/keyboard-layout/v1.json",
+      name: "DYA2 ANSI",
+      positions: [{ x: 0, y: 0, w: 1, h: 1 }],
+      modules: [],
+      features: {},
+      firmwareDialect: {},
+    },
+    keymap,
+  };
+  expect(parseSharedKeymap(exported)).toEqual(keymap);
+  expect(() => parseSharedKeymap({ ...exported, layout: null })).toThrow(
+    /valid KeyboardHub keyboard/,
+  );
+});

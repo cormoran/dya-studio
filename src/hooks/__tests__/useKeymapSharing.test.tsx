@@ -10,6 +10,7 @@ import {
 } from "@keyboard-hub/adapter-zmk";
 import { compareKeyboardHubKeymaps } from "@keyboard-hub/adapter-common";
 import { getAbyssClient } from "../../lib/abyss/abyssClient";
+import * as migration from "../../lib/abyss/dya2Migration";
 
 jest.mock("@keyboard-hub/adapter-zmk");
 jest.mock("@keyboard-hub/adapter-common");
@@ -1131,4 +1132,260 @@ it("rechecks edited keyboard data against cached Abyss data, but does no reads o
   expect(client.resolveLayout).toHaveBeenCalledTimes(1);
   expect(client.listMyKeymaps).toHaveBeenCalledTimes(1);
   expect(client.getKeymap).toHaveBeenCalledTimes(1);
+});
+
+describe("DYA2 migration through ordinary sharing actions", () => {
+  const backup: migration.Backup = {
+    version: 1,
+    layout: "DYA2 ANSI",
+    behaviors: [{ localId: 32, alias: "none", displayName: "None" }],
+    layers: Array.from({ length: 8 }, (_, id) => ({
+      id,
+      name: "Layer " + id,
+      bindings: Array.from({ length: 86 }, () => ({
+        behaviorId: 32,
+        param1: 0,
+        param2: 0,
+      })),
+    })),
+    runtime: { dance: { intervalMs: 230, entries: [] } },
+    settings: { endpointLayers: [0, 1], bleOverrides: [3] },
+  };
+  const preview = {
+    ...device,
+    layers: backup.layers.map(({ name }) => ({
+      name,
+      bindings: Array.from({ length: 86 }, () => ({ type: "none" })),
+    })),
+  };
+  const remote = {
+    id: "owned-dya2",
+    name: "My DYA2",
+    visibility: "private",
+    data: migration.embedBackup(preview, backup),
+  };
+  const os = {
+    ...device,
+    layers: Array.from({ length: 12 }, (_, i) => ({
+      name: "Layer " + i,
+      bindings: Array.from({ length: 86 }, () => ({ type: "trans" })),
+    })),
+  };
+  const restore = jest.fn().mockResolvedValue(undefined);
+  let snap: jest.SpyInstance;
+  let plan: jest.SpyInstance;
+  beforeEach(() => {
+    app.state.deviceInfo.name = "DYA2 Right";
+    mockLoad.mockResolvedValue({ state: { currentKeymap: os } });
+    client.getKeymap.mockResolvedValue(remote);
+    client.listMyKeymaps.mockResolvedValue({ items: [], pageCount: 1 });
+    snap = jest.spyOn(migration, "snapshot").mockResolvedValue(backup);
+    plan = jest.spyOn(migration, "planRestore").mockResolvedValue(restore);
+  });
+  afterEach(() => {
+    app.state.deviceInfo.name = "Demo";
+    snap.mockRestore();
+    plan.mockRestore();
+  });
+
+  it("embeds the native snapshot in Save to file without authentication", async () => {
+    mockLoad.mockResolvedValue({ state: { currentKeymap: preview } });
+    const { result } = renderHook(() => useKeymapSharing(false, applied), {
+      wrapper,
+    });
+    const click = jest
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    const create = URL.createObjectURL;
+    const revoke = URL.revokeObjectURL;
+    const objectUrl = jest.fn().mockReturnValue("blob:dya2");
+    URL.createObjectURL = objectUrl;
+    URL.revokeObjectURL = jest.fn();
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        await result.current.saveFile();
+      });
+      expect(result.current.error).toBeNull();
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(snap).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(1000);
+      jest.useRealTimers();
+      const contents = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(objectUrl.mock.calls[0][0]);
+      });
+      expect(migration.extractBackup(JSON.parse(contents))).toEqual(backup);
+      expect(client.importKeymap).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+      URL.createObjectURL = create;
+      URL.revokeObjectURL = revoke;
+      click.mockRestore();
+    }
+  });
+
+  it.each(["private", "public"] as const)(
+    "creates a %s map without disclosing the snapshot publicly",
+    async (visibility) => {
+      mockLoad.mockResolvedValue({ state: { currentKeymap: preview } });
+      client.importKeymap.mockResolvedValue({ id: remote.id, version: 1 });
+      const { result } = renderHook(() => useKeymapSharing(true, applied), {
+        wrapper,
+      });
+      await act(async () => {
+        await result.current.create("My DYA2", visibility);
+      });
+      expect(client.importKeymap).toHaveBeenCalledTimes(1);
+      const [input] = client.importKeymap.mock.calls[0];
+      expect(input.visibility).toBe(visibility);
+      expect(migration.extractBackup(input.data)).toEqual(
+        visibility === "private" ? backup : undefined,
+      );
+      expect(snap).toHaveBeenCalledTimes(visibility === "private" ? 1 : 0);
+    },
+  );
+  it.each(["file", "cloud"])(
+    "confirms a complete %s restore with native RPCs when visible bindings already match",
+    async (route) => {
+      const local = {
+        ...os,
+        layers: [...preview.layers, ...os.layers.slice(8)],
+      };
+      mockLoad.mockResolvedValue({ state: { currentKeymap: local } });
+      const { result } = renderHook(
+        () => useKeymapSharing(route === "cloud", applied),
+        { wrapper },
+      );
+      await act(async () => {
+        if (route === "cloud")
+          await result.current.prepare("apply", remote as never);
+        else
+          await result.current.prepare(
+            "apply",
+            undefined,
+            JSON.parse(JSON.stringify(remote.data)),
+          );
+      });
+      expect(result.current.review?.nativeRestore).toBe(true);
+      expect(restore).not.toHaveBeenCalled();
+      await act(async () => {
+        await result.current.confirm();
+      });
+      expect(result.current.error).toBeNull();
+      expect(plan).toHaveBeenCalledWith(expect.anything(), backup);
+      expect(restore).toHaveBeenCalledTimes(1);
+      expect(mockWrite).not.toHaveBeenCalled();
+      expect(applied).toHaveBeenCalledTimes(1);
+    },
+  );
+  it("uses the ordinary adapter when macros are excluded", async () => {
+    const { result } = renderHook(() => useKeymapSharing(false, applied), {
+      wrapper,
+    });
+    await act(async () => {
+      await result.current.prepare("apply", undefined, remote.data);
+    });
+    act(() =>
+      result.current.selectParts({ ...ALL_SHARING_PARTS, macros: false }),
+    );
+    expect(result.current.review?.nativeRestore).toBeFalsy();
+    mockLoad
+      .mockResolvedValueOnce({ state: { currentKeymap: os } })
+      .mockResolvedValueOnce({
+        state: {
+          currentKeymap: {
+            ...os,
+            layers: [...preview.layers, ...os.layers.slice(8)],
+          },
+        },
+      });
+    await act(async () => {
+      await result.current.confirm();
+    });
+    expect(mockWrite).toHaveBeenCalledTimes(1);
+    expect(plan).not.toHaveBeenCalled();
+    expect(restore).not.toHaveBeenCalled();
+  });
+  it("retains private runtime-only changes when updating a matching cloud preview", async () => {
+    const revised = {
+      ...backup,
+      runtime: { dance: { intervalMs: 197, entries: [] } },
+    };
+    snap.mockResolvedValue(revised);
+    mockLoad.mockResolvedValue({ state: { currentKeymap: preview } });
+    const { result } = renderHook(() => useKeymapSharing(true, applied), {
+      wrapper,
+    });
+    await act(async () => {
+      await result.current.prepare("save", remote as never);
+    });
+    const after = result.current.review!.after;
+    expect(migration.extractBackup(after)).toEqual(revised);
+    client.getKeymap
+      .mockResolvedValueOnce(remote)
+      .mockResolvedValueOnce({ ...remote, data: after });
+    await act(async () => {
+      await result.current.confirm();
+    });
+    expect(client.updateKeymap).toHaveBeenCalledWith(
+      remote.id,
+      expect.objectContaining({ data: after }),
+    );
+    expect(result.current.error).toBeNull();
+  });
+  it("refuses to upload a private snapshot when the record was made public after review", async () => {
+    const { result } = renderHook(() => useKeymapSharing(true, applied), {
+      wrapper,
+    });
+    await act(async () => {
+      await result.current.prepare("save", remote as never);
+    });
+    client.getKeymap.mockResolvedValueOnce({ ...remote, visibility: "public" });
+    await act(async () => {
+      await result.current.confirm();
+    });
+    expect(client.updateKeymap).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/visibility changed/);
+  });
+  it("does not restore when only the native snapshot changed after review", async () => {
+    const { result } = renderHook(() => useKeymapSharing(true, applied), {
+      wrapper,
+    });
+    await act(async () => {
+      await result.current.prepare("apply", remote as never);
+    });
+    snap.mockResolvedValue({ ...backup, settings: {} });
+    await act(async () => {
+      await result.current.confirm();
+    });
+    expect(result.current.error).toMatch(/keyboard changed/);
+    expect(plan).not.toHaveBeenCalled();
+    expect(mockWrite).not.toHaveBeenCalled();
+  });
+  it("refuses native writes while a runtime edit is pending", async () => {
+    const { result } = renderHook(
+      () =>
+        useKeymapSharing(
+          false,
+          applied,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          true,
+        ),
+      { wrapper },
+    );
+    await act(async () => {
+      await result.current.prepare("apply", undefined, remote.data);
+    });
+    await act(async () => {
+      await result.current.confirm();
+    });
+    expect(restore).not.toHaveBeenCalled();
+    expect(mockWrite).not.toHaveBeenCalled();
+  });
 });
