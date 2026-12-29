@@ -118,6 +118,7 @@ it("remaps sensor IDs, translates typed scalar PMW/LED writes, and enforces publ
   };
   let suffix = "@beef";
   let personal = false;
+  const writes: string[] = [];
   const rpc: Dya2ModuleRpc = async (id, payload) => {
     if (id === "cormoran__pmw3610")
       return sensor.Response.encode(
@@ -140,6 +141,7 @@ it("remaps sensor IDs, translates typed scalar PMW/LED writes, and enforces publ
     if (ref.customSubsystemIndex === 3) expect(key.endsWith(suffix)).toBe(true);
     const field = key.split("@")[0];
     if (writeSetting) {
+      writes.push(key);
       expect(writeSetting.mode).toBe(1);
       values[field] =
         writeSetting.value?.boolValue ?? writeSetting.value!.int32Value!;
@@ -153,6 +155,7 @@ it("remaps sensor IDs, translates typed scalar PMW/LED writes, and enforces publ
         getSetting: {
           setting: {
             ...ref,
+            hasUnsavedValue: field === "swap_xy",
             meta: { confidentiality: personal ? 1 : 2 },
             defaultValue:
               getSetting?.requireDefault &&
@@ -184,6 +187,7 @@ it("remaps sensor IDs, translates typed scalar PMW/LED writes, and enforces publ
   await writeDya2Modules(rpc, source, index);
   expect(values.cpi).toBe(600);
   expect(values.enabled).toBe(false);
+  expect(writes).toEqual(["enabled", "cpi@right", "swap_xy@right"]);
   verifyDya2Modules(source, await readDya2Modules(rpc, index));
   personal = true;
   await expect(readDya2Modules(rpc, index)).rejects.toThrow("non-public");
@@ -239,17 +243,18 @@ it("captures pre-reply list notifications and restores exact 1/60 scrolling on a
       ).finish();
     }
     writes.push(req);
-    return rip.Response.encode(
-      req.setScaleDivisor
-        ? { setScaleDivisor: {} }
-        : { setXyToScrollEnabled: {} },
-    ).finish();
+    const op = Object.entries(req).find(([, value]) => value !== undefined)![0];
+    return rip.Response.encode({ [op]: {} }).finish();
   };
   await writeDya2Modules(target, backup, index);
-  expect(writes).toEqual([
-    { setScaleDivisor: { id: 1, value: 60 } },
-    { setXyToScrollEnabled: { id: 1, enabled: true } },
-  ]);
+  expect(writes).toHaveLength(30);
+  expect(writes).toEqual(
+    expect.arrayContaining([
+      { setXySwapEnabled: { id: 0, enabled: true } },
+      { setScaleDivisor: { id: 1, value: 60 } },
+      { setXyToScrollEnabled: { id: 1, enabled: true } },
+    ]),
+  );
 });
 
 it("preserves unsupported activity overrides, ignores peripheral reports and blocks before writing", async () => {

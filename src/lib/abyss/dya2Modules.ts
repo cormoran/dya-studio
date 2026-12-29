@@ -189,6 +189,7 @@ async function capture(
   const value: Dya2Modules = {};
   const endpointIds: number[] = [];
   const processorIds = new Map<string, number>();
+  const unsaved = new Set<string>();
   let suffix = "";
   if (indexOf(DEFAULTS) !== undefined) {
     const reply = await channel(rpc, DEFAULTS, layers)({ getState: {} });
@@ -299,6 +300,7 @@ async function capture(
           custom.SettingConfidentiality.SETTING_CONFIDENTIALITY_RPC_PUBLIC
       )
         throw new Error("DYA2 unexpected or non-public setting: " + key);
+      if (item.hasUnsavedValue) unsaved.add(key);
       const scalar = requireValue(
         item.value?.int32Value ?? item.value?.boolValue,
         key,
@@ -346,6 +348,7 @@ async function capture(
   return {
     value: validateDya2Modules(value),
     processorIds,
+    unsaved,
     endpointIds,
     suffix,
   };
@@ -456,6 +459,7 @@ export async function writeDya2Modules(
     value: current,
     endpointIds,
     processorIds,
+    unsaved,
     suffix,
   } = await capture(rpc, indexOf, onNotify);
   checkDya2Modules(target, current);
@@ -500,9 +504,11 @@ export async function writeDya2Modules(
         requireValue(processorIds.get(name), name),
         desired,
       );
-      for (const field of Object.keys(requests) as (keyof Processor)[]) {
-        if (desired[field] === current.processors[name][field]) continue;
-        const request = requests[field];
+      // GetProcessor returns live values, including temporary overrides.
+      // Saving the staged bank would leave temporary values uncommitted.
+      // Reassert each field with the RPC default (persist). DYA OS writes
+      // flash only when the saved field differs.
+      for (const request of Object.values(requests)) {
         const reply = await processorCall(request);
         const op = Object.keys(request)[0] as keyof rip.Response;
         if (!reply[op]) throw new Error("DYA2 missing reply: " + op);
@@ -517,8 +523,8 @@ export async function writeDya2Modules(
     const actual: Record<string, boolean | number> | undefined =
       current[keyspace];
     for (const [field, next] of Object.entries(target[keyspace] ?? {})) {
-      if (next === actual?.[field]) continue;
       const key = field + ending;
+      if (next === actual?.[field] && !unsaved.has(key)) continue;
       const result = await settings({
         writeSetting: {
           setting: { customSubsystemIndex: requireValue(indexOf(id), id), key },
