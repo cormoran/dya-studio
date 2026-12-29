@@ -107,7 +107,14 @@ it("remaps sensor IDs, translates typed scalar PMW/LED writes, and enforces publ
     invert_x: true,
     invert_y: false,
     smart_algorithm: false,
-    report_interval_min_ms: 4,
+    report_interval_min_ms: 12,
+    force_awake: false,
+    run_downshift_ms: 128,
+    rest1_downshift_ms: 5000,
+    rest2_downshift_ms: 10000,
+    rest1_sample_ms: 20,
+    rest2_sample_ms: 100,
+    rest3_sample_ms: 500,
   };
   let suffix = "@beef";
   let personal = false;
@@ -115,7 +122,16 @@ it("remaps sensor IDs, translates typed scalar PMW/LED writes, and enforces publ
     if (id === "cormoran__pmw3610")
       return sensor.Response.encode(
         sensor.Response.create({
-          getInfo: { devices: [{ settingsId: suffix.slice(1) }] },
+          getInfo: {
+            devices: [
+              {
+                settingsId: suffix.slice(1),
+                runtimeConfig: {
+                  runDownshiftMs: suffix === "@right" ? 0 : 128,
+                },
+              },
+            ],
+          },
         }),
       ).finish();
     const { getSetting, writeSetting } = custom.Request.decode(payload);
@@ -138,6 +154,12 @@ it("remaps sensor IDs, translates typed scalar PMW/LED writes, and enforces publ
           setting: {
             ...ref,
             meta: { confidentiality: personal ? 1 : 2 },
+            defaultValue:
+              getSetting?.requireDefault &&
+              field === "force_awake" &&
+              value === true
+                ? { boolValue: false }
+                : undefined,
             value:
               typeof value === "number"
                 ? { int32Value: value }
@@ -148,6 +170,14 @@ it("remaps sensor IDs, translates typed scalar PMW/LED writes, and enforces publ
     ).finish();
   };
   const source = await readDya2Modules(rpc, index);
+  expect(source.pmw?.report_interval_min_ms).toBe(12);
+  expect(source.pmwPowerOverrides).toBeUndefined();
+  values.force_awake = true;
+  const nondefault = await readDya2Modules(rpc, index);
+  expect(nondefault.pmwPowerOverrides).toEqual({ force_awake: true });
+  expect(() => checkDya2Modules(nondefault, source)).toThrow(
+    "pmwPowerOverrides",
+  );
   suffix = "@right";
   values.cpi = 1200;
   values.enabled = true;

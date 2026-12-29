@@ -303,7 +303,12 @@ async function capture(
         item.value?.int32Value ?? item.value?.boolValue,
         key,
       );
-      if (!overridesOnly || item.defaultValue) output[field] = scalar;
+      // ZMK emits defaultValue only for edits (including a false default).
+      // Compare the scalar too if a provider always includes its defaults.
+      const initial =
+        item.defaultValue?.int32Value ?? item.defaultValue?.boolValue;
+      if (!overridesOnly || (initial !== undefined && initial !== scalar))
+        output[field] = scalar;
     }
     return output;
   }
