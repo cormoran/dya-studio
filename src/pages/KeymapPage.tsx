@@ -1070,7 +1070,6 @@ export function KeymapPage({
                     />
                   </div>
                   <KeymapSharingMenu
-                    restoreBlocked={hasUnsavedChanges || runtimeSaveBlocked}
                     keyboardRevision={JSON.stringify([
                       keymap.keymap,
                       runtimeCombo.combos,
@@ -1092,9 +1091,6 @@ export function KeymapPage({
                     }
                     onApplied={async () => {
                       await keymap.loadKeymapData();
-                      if (runtimeTapDance.isAvailable)
-                        await runtimeTapDance.load();
-                      if (isMacroAvailable) await loadRuntimeMacros();
                       if (isComboAvailable) {
                         await runtimeCombo.reload();
                         comboEditor.clearModified();

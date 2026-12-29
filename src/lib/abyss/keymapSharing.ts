@@ -1,21 +1,10 @@
-import {
-  keyboardHubKeyboardSchema,
-  keyboardHubKeymapSchema,
-} from "@keyboard-hub/schema";
+import { keyboardHubKeymapSchema } from "@keyboard-hub/schema";
 import type { KeymapDocument } from "./abyssExportPayload";
 
 export const KEYMAP_SCHEMA =
   "https://abyss.keyboard-hub.com/schemas/keymap/v1.json";
 
 export function parseSharedKeymap(value: unknown): KeymapDocument {
-  if (
-    (value as { $schema?: string })?.$schema ===
-    "https://abyss.keyboard-hub.com/schemas/keyboard/v1.json"
-  ) {
-    if (!keyboardHubKeyboardSchema.safeParse(value).success)
-      throw new Error("This file is not a valid KeyboardHub keyboard.");
-    value = (value as { keymap: unknown }).keymap;
-  }
   const parsed = keyboardHubKeymapSchema.safeParse({
     $schema: KEYMAP_SCHEMA,
     ...(value as object),
