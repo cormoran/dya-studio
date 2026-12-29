@@ -203,7 +203,9 @@ export function KeymapSharingPreview({
                       />
                       {t(
                         part === "keymap"
-                          ? "Keymap (layers & key bindings)"
+                          ? review.before.tapDances || review.after.tapDances
+                            ? "Keymap (layers, key bindings & tap dances)"
+                            : "Keymap (layers & key bindings)"
                           : part === "combos"
                             ? "Combos"
                             : "Macros",

@@ -12,7 +12,7 @@
 
 /** Which parts of the keymap the user chose to upload. */
 export interface AbyssSectionSelection {
-  /** Layer names and key bindings. */
+  /** Layer names, key bindings and indexed Tap Dance definitions. */
   keymap: boolean;
   combos: boolean;
   macros: boolean;
@@ -53,6 +53,7 @@ export type KeymapDocument = {
   modules?: unknown[];
   combos?: unknown[];
   macros?: unknown[];
+  tapDances?: unknown[];
   [key: string]: unknown;
 };
 
@@ -100,6 +101,11 @@ export function buildExportData(
     modules: selection.modules ? device.modules : base.modules,
     combos: selection.combos ? device.combos : base.combos,
     macros: selection.macros ? device.macros : base.macros,
+    // A keyboard without the subsystem has no definitions to export.
+    // Keep the saved collection unless the device supplied one (including []).
+    tapDances: selection.keymap
+      ? (device.tapDances ?? base.tapDances)
+      : base.tapDances,
   };
 }
 

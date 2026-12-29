@@ -204,6 +204,7 @@ export function KeymapDiffView({
         <Chip label={t("layer names")} count={counts.layerNames} />
         <Chip label={t("combos")} count={counts.combos} />
         <Chip label={t("macros")} count={counts.macros} />
+        <Chip label={t("Tapdances")} count={counts.tapDances} />
         <Chip label={t("modules")} count={counts.modules} />
       </div>
 
@@ -234,6 +235,10 @@ export function KeymapDiffView({
 
       <CollectionList title={t("Combos")} changes={diff.comboChanges} />
       <CollectionList title={t("Macros")} changes={diff.macroChanges} />
+      <CollectionList
+        title={t("Tapdances")}
+        changes={diff.tapDanceChanges ?? []}
+      />
 
       {moduleNames.map((name) => (
         <SectionCard

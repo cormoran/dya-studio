@@ -39,15 +39,22 @@ export async function rawBindingTargets(
 function hasUnsupportedBinding(
   value: unknown,
   names?: readonly string[],
+  blockedDances?: ReadonlySet<number>,
 ): boolean {
   if (!value || typeof value !== "object") return false;
   if ("type" in value) {
     if (value.type === "raw")
       return typeof rawEncoder !== "function" || !rawEncoder(value, names);
     if (value.type === "macro") return true;
+    if (
+      value.type === "tapDance" &&
+      "index" in value &&
+      typeof value.index === "number"
+    )
+      return blockedDances?.has(value.index) ?? false;
   }
   return Object.values(value).some((child) =>
-    hasUnsupportedBinding(child, names),
+    hasUnsupportedBinding(child, names, blockedDances),
   );
 }
 
@@ -67,14 +74,21 @@ export function splitWritableKeymapDiff(
 ) {
   const writable = { ...EMPTY_DIFF };
   const skipped = { ...EMPTY_DIFF };
+  // A trigger pointing to a skipped definition would run an unrelated
+  // destination action. Exclude those triggers, including ones in combos.
+  const blockedDances = new Set(
+    diff.tapDanceChanges
+      ?.filter((change) => hasUnsupportedBinding(change.to, names))
+      .map((change) => change.index),
+  );
   for (const key of Object.keys(diff) as (keyof KeymapDiff)[]) {
-    const changes = diff[key];
+    const changes = diff[key] ?? [];
     // Each array keeps its own element type; only the shared `to` payload is inspected.
     const blocked = changes.filter((change) =>
-      hasUnsupportedBinding(change.to, names),
+      hasUnsupportedBinding(change.to, names, blockedDances),
     );
     const supported = changes.filter(
-      (change) => !hasUnsupportedBinding(change.to, names),
+      (change) => !hasUnsupportedBinding(change.to, names, blockedDances),
     );
     Object.assign(skipped, { [key]: blocked });
     Object.assign(writable, { [key]: supported });
@@ -116,6 +130,10 @@ export function withoutSkippedChanges(
     macroChanges: diff.macroChanges.filter(
       (change) =>
         !skipped.macroChanges.some((skip) => skip.index === change.index),
+    ),
+    tapDanceChanges: diff.tapDanceChanges?.filter(
+      (change) =>
+        !skipped.tapDanceChanges?.some((skip) => skip.index === change.index),
     ),
     moduleChanges: diff.moduleChanges.filter(
       (change) =>
