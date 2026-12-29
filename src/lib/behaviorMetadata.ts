@@ -690,38 +690,32 @@ export function formatBehaviorBinding(
     }
   }
 
-  // Fallback: use behavior display name with params if present
-  if (binding.param1 !== 0) {
-    const param1 = formatBehaviorParam(
-      behavior,
-      binding.param1,
-      binding.param2,
-      1,
-      context,
-    );
-    if (binding.param2 !== 0) {
-      const param2 = formatBehaviorParam(
-        behavior,
-        binding.param1,
-        binding.param2,
-        2,
-        context,
+  // An unused RPC parameter and a valid slot zero both arrive as 0.
+  // Only infer zero-valued arguments from an unambiguous numeric signature.
+  const signature =
+    behavior.metadata.length === 1 ? behavior.metadata[0] : null;
+  const labels = [behavior.displayName];
+  for (const index of [1, 2] as const) {
+    const key = index === 1 ? "param1" : "param2";
+    const descriptions = signature?.[key];
+    if (
+      binding[key] !== 0 ||
+      (descriptions?.length === 1 &&
+        descriptions[0].range &&
+        filterMatchingBehaviorValueDescriptions(descriptions[0], 0))
+    ) {
+      labels.push(
+        formatBehaviorParam(
+          behavior,
+          binding.param1,
+          binding.param2,
+          index,
+          context,
+        ),
       );
-      return `${behavior.displayName} ${param1} ${param2}`;
     }
-    return `${behavior.displayName} ${param1}`;
-  } else if (binding.param2 !== 0) {
-    const param2 = formatBehaviorParam(
-      behavior,
-      binding.param1,
-      binding.param2,
-      2,
-      context,
-    );
-    return `${behavior.displayName} ${param2}`;
   }
-
-  return behavior.displayName;
+  return labels.join(" ");
 }
 
 export function filterMatchingBehaviorValueDescriptions(

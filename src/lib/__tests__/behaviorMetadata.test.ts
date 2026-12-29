@@ -86,3 +86,46 @@ describe("page-aware binding formatting", () => {
     expect(formatBehaviorParam(custom, 0xc006f, 0xc0070, 2, {})).toBe("☀-");
   });
 });
+
+describe("numeric behavior labels", () => {
+  const slot = { range: { min: 0, max: 3 } };
+  const selectClear: BehaviorDefinition = {
+    id: 21,
+    displayName: "BT Sel/Clr",
+    metadata: [{ param1: [slot], param2: [slot] }],
+  };
+
+  test.each([
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [3, 3],
+  ])("keeps hold slot %i and tap slot %i in order", (param1, param2) => {
+    for (const shortFormat of [true, false]) {
+      expect(
+        formatBehaviorBinding({ behaviorId: 21, param1, param2 }, selectClear, {
+          shortFormat,
+        }),
+      ).toBe(`BT Sel/Clr ${param1} ${param2}`);
+    }
+  });
+
+  test("omits unused or out-of-range zeros", () => {
+    const custom = { id: 1, displayName: "Custom" };
+    expect(formatBehaviorBinding(binding(0), { ...custom, metadata: [] })).toBe(
+      "Custom",
+    );
+    expect(
+      formatBehaviorBinding(binding(0), {
+        ...custom,
+        metadata: [{ param1: [slot], param2: [] }],
+      }),
+    ).toBe("Custom 0");
+    expect(
+      formatBehaviorBinding(binding(1), {
+        ...custom,
+        metadata: [{ param1: [slot], param2: [{ range: { min: 1, max: 3 } }] }],
+      }),
+    ).toBe("Custom 1");
+  });
+});
