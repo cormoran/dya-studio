@@ -341,7 +341,9 @@ function DemoSubsystemToggles() {
             />
             <span className="min-w-0">
               <span className="block text-xs font-medium text-[var(--color-text)] truncate">
-                {s.label}
+                {s.identifier === HALL_IDENTIFIER
+                  ? t("Magnetic sensors")
+                  : s.label}
               </span>
               <span className="block text-[10px] font-mono text-[var(--color-text-muted)] truncate">
                 {s.identifier}
@@ -351,6 +353,13 @@ function DemoSubsystemToggles() {
         ))}
       </div>
 
+      {enabled[HALL_IDENTIFIER] && (
+        <p className="mb-3 text-xs text-[var(--color-text-secondary)]">
+          {t(
+            "After reconnecting, turn on Stream in Keymap to see magnetic switch travel.",
+          )}
+        </p>
+      )}
       <ResponsiveButton
         label={reconnecting ? t("Reconnecting...") : t("Reconnect to apply")}
         className="btn-primary text-sm flex items-center gap-2 disabled:opacity-50"

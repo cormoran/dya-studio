@@ -12,6 +12,12 @@ export const languageLabels: Record<Language, string> = {
 };
 
 const ja: Record<string, string> = {
+  "Magnetic sensors": "磁気センサー",
+  "Reconnect to apply": "再接続して適用",
+  "After reconnecting, turn on Stream in Keymap to see magnetic switch travel.":
+    "再接続後、キーマップでストリームをオンにすると磁気スイッチの押し込み量を確認できます。",
+  "Changes reset when you reconnect to Demo.":
+    "デモに再接続すると設定は初期値に戻ります。",
   "Magnetic switches": "磁気スイッチ",
   "Edit triggers": "トリガーを編集",
   "Global threshold": "共通閾値",
@@ -2056,6 +2062,12 @@ const ja: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Magnetic sensors": "磁性传感器",
+  "Reconnect to apply": "重新连接以应用",
+  "After reconnecting, turn on Stream in Keymap to see magnetic switch travel.":
+    "重新连接后，在键位映射中开启输入流即可查看磁轴按压深度。",
+  "Changes reset when you reconnect to Demo.":
+    "重新连接演示模式时设置将恢复默认值。",
   "Magnetic switches": "磁轴",
   "Edit triggers": "编辑触发设置",
   "Global threshold": "全局阈值",

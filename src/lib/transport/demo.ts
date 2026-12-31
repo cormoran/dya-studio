@@ -50,6 +50,15 @@ import {
   PHYSICAL_LAYOUTS_IDENTIFIER,
 } from "./demo-physical-layouts";
 import {
+  DEMO_HALL_IDENTIFIER,
+  DEMO_HALL_INDEX,
+  HallHandler,
+} from "./demo-hall";
+import {
+  Request as HallRequest,
+  Response as HallResponse,
+} from "../../proto/cormoran/hall/hall";
+import {
   InputStreamHandler,
   INPUT_STREAM_IDENTIFIER,
 } from "./demo-input-stream";
@@ -249,6 +258,12 @@ class Keyboard {
   private runtimeComboHandler = new RuntimeComboHandler();
   private runtimeMacroHandler: RuntimeMacroHandler;
   private physicalLayoutsHandler = new PhysicalLayoutsHandler();
+  private hallHandler = isDemoSubsystemEnabled(DEMO_HALL_IDENTIFIER)
+    ? new HallHandler(() => {
+        const { activeLayoutIndex: index, layouts } = this.data.layouts;
+        return { index, count: layouts[index].keys.length };
+      })
+    : undefined;
   private inputStreamHandler = new InputStreamHandler();
   private customSettingsHandler: CustomSettingsHandler;
   private osDetectionHandler = new OsDetectionHandler();
@@ -286,6 +301,7 @@ class Keyboard {
   }
 
   private customSubsystems = [
+    { index: DEMO_HALL_INDEX, identifier: DEMO_HALL_IDENTIFIER, uiUrl: [] },
     { index: 17, identifier: "cormoran__runtime_tapdance", uiUrl: [] },
     {
       index: this.BLE_SUBSYSTEM_INDEX,
@@ -563,7 +579,9 @@ class Keyboard {
       rr.custom = {
         listCustomSubsystems: {
           subsystems: this.customSubsystems.filter((s) =>
-            isDemoSubsystemEnabled(s.identifier),
+            s.identifier === DEMO_HALL_IDENTIFIER
+              ? !!this.hallHandler
+              : isDemoSubsystemEnabled(s.identifier),
           ),
         },
       };
@@ -683,6 +701,10 @@ class Keyboard {
         } catch (e) {
           console.error("Physical Layouts subsystem error:", e);
         }
+      } else if (subsystemIndex === DEMO_HALL_INDEX && this.hallHandler) {
+        responseData = HallResponse.encode(
+          this.hallHandler.process(HallRequest.decode(data)),
+        ).finish();
       } else if (subsystemIndex === this.INPUT_STREAM_SUBSYSTEM_INDEX) {
         // Input Stream
         try {
@@ -1005,6 +1027,23 @@ class Keyboard {
       );
     });
 
+    this.hallHandler?.subscribe(
+      (payload) =>
+        callback(
+          Response.encode({
+            notification: {
+              custom: {
+                customNotification: {
+                  subsystemIndex: DEMO_HALL_INDEX,
+                  payload,
+                },
+              },
+            },
+          }).finish(),
+        ),
+      (position, pressed) =>
+        this.inputStreamHandler.keyEvent(position, pressed),
+    );
     this.inputStreamHandler.notify((payload: Uint8Array) => {
       callback(
         Response.encode({
@@ -1018,7 +1057,7 @@ class Keyboard {
           },
         }).finish(),
       );
-    });
+    }, !this.hallHandler);
 
     this.customSettingsHandler.notify((payload: Uint8Array) => {
       callback(
@@ -1069,6 +1108,8 @@ class Keyboard {
   /** Stop any demo-side background activity (e.g. the pmw3610 frame
    * stream's interval) when the transport disconnects. */
   disconnect() {
+    this.hallHandler?.disconnect();
+    this.inputStreamHandler.disconnect();
     this.pmw3610Handler.disconnect();
   }
 }

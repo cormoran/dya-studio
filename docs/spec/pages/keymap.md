@@ -107,6 +107,8 @@ KM-030: `cormoran__hall` 対応機のみ、接続後の Keymap に磁気スイ�
 
 KM-031: キーの tooltip に押し込み量、通常動作と設定済みの追加動作の割当・閾値を表示する。Edit triggers またはキー選択画面の Magnetic switches から通常閾値の個別指定・共通値への復帰、追加動作一つの選択・変更・削除と閾値を編集できる。通常の割当は従来のキー編集で変更する。Layout and display → Magnetic switches で Global threshold を変更すると継承キーに反映する。閾値は 3〜100% の整数で、追加動作は通常動作より浅くても深くてもよい。同値では Apply 不可。追加動作の選択は [共通 editor](../modules/binding-editor.md) から draft に戻る。Cancel で破棄、Apply で全レイヤー共通のスイッチ設定として即時反映し、永続化対応機では本体に保存、非対応機では再起動まで。キーマップの Save/Discard とは独立。失敗時は draft とエラーを表示し、値変更やキー解放後に再試行できる。根拠: S1、[HallEditor](../../../src/components/HallEditor.tsx)。
 
+KM-032: Demo の [Subsystems](subsystems.md) で Magnetic sensors を ON にして再接続すると、現在の物理配列の先頭から最大 80 キーを磁気スイッチとして扱う。Stream では各キーを順番に 0→100→0% と動かし、Input Stream も有効なら通常動作の閾値に合わせてキー押下・解放を通知する。初期共通閾値は 25%、先頭キーには追加動作 LShift を 75% で設定する。個別設定・追加動作・共通閾値の変更を試せる。共通値と継承キーの追加閾値が衝突した場合は適用せずエラーを表示する。設定は Demo 再接続で初期化し、磁気センサーの ON/OFF だけをブラウザに保持する。実際の HID 出力は行わない。根拠: 2026-12-31 ユーザー要求、[HallHandler](../../../src/lib/transport/demo-hall.ts)、[Demo transport](../../../src/lib/transport/demo.ts)。
+
 ## 代表ユーザーフロー
 
 ### 磁気スイッチ（KM-030/031）

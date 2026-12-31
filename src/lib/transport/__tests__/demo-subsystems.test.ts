@@ -1,3 +1,4 @@
+import { DEMO_HALL_IDENTIFIER } from "../demo-hall";
 import {
   DEMO_SUBSYSTEMS,
   FAST_KEYMAP_IDENTIFIER,
@@ -10,9 +11,11 @@ beforeEach(() => {
 });
 
 describe("demo-subsystems", () => {
-  it("defaults every subsystem on except fast-keymap", () => {
+  it("defaults every subsystem on except fast-keymap and magnetic sensors", () => {
     for (const s of DEMO_SUBSYSTEMS) {
-      const expected = s.identifier !== FAST_KEYMAP_IDENTIFIER;
+      const expected = ![FAST_KEYMAP_IDENTIFIER, DEMO_HALL_IDENTIFIER].includes(
+        s.identifier,
+      );
       expect(isDemoSubsystemEnabled(s.identifier)).toBe(expected);
     }
   });

@@ -1,6 +1,7 @@
 import { useState, type ComponentProps } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { KeycodeSelector } from "./KeycodeSelector";
+import { useConnection } from "../hooks/useConnection";
 import { useLanguage } from "../hooks/useLanguage";
 import type { Thresholds } from "../proto/cormoran/hall/hall";
 import { HallSettingError, type useHallScan } from "../hooks/useHallScan";
@@ -26,6 +27,7 @@ export function HallEditor({
   ...selector
 }: Props) {
   const { t } = useLanguage();
+  const { connectionMethod } = useConnection();
   const [custom, setCustom] = useState(!id || initial.primaryOverridden);
   const [primary, setPrimary] = useState(initial.primary);
   const [extra, setExtra] = useState(initial.extra);
@@ -97,9 +99,11 @@ export function HallEditor({
           <Dialog.Description className="text-xs text-[var(--color-text-secondary)]">
             {id ? t("Switch settings apply across layers.") : ""}{" "}
             {t(
-              initial.persistent
-                ? "Apply saves immediately on the keyboard."
-                : "Changes last until the keyboard restarts.",
+              connectionMethod === "demo"
+                ? "Changes reset when you reconnect to Demo."
+                : initial.persistent
+                  ? "Apply saves immediately on the keyboard."
+                  : "Changes last until the keyboard restarts.",
             )}
           </Dialog.Description>
           <fieldset disabled={busy} className="space-y-4">

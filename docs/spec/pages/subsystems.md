@@ -26,7 +26,7 @@
 - ready: `zmkApp.state.customSubsystems?.subsystems` を使用する。空または未取得は `No custom subsystems available...` を表示する。loading 専用表示はない。
 - supported: `SUPPORTED_SUBSYSTEM_IDENTIFIERS` にある既知 feature は折りたたみ `Already supported by DYA Studio` に置く。[Keymap](keymap.md) の磁気スイッチ設定が扱う `cormoran__hall`、Tapdances card が扱う `cormoran__runtime_tapdance` と、専用タブがない Fast Keymap も supported に分類する。firmware の index と `uiUrl` metadata は分類後もカードに表示する。
 - unsupported: dedicated UI がない item を先に card 表示する。`uiUrl` が空なら `No web UI available for this subsystem.`。
-- Demo: 接続 label が `Demo` の場合だけ `Demo: Subsystem Toggles`。checkbox 変更は直ちに browser state を変えるが、advertisement の反映は Reconnect 後。
+- Demo: 接続 label が `Demo` の場合だけ `Demo: Subsystem Toggles`。checkbox 変更は直ちに browser state を変えるが、advertisement の反映は Reconnect 後。Magnetic sensors（磁気センサー、初期 OFF）をチェックすると Stream の案内を表示する。Reconnect to apply（再接続して適用）で [Keymap の磁気スイッチ Demo](keymap.md)（KM-032）を有効化し、OFF で再接続すると専用 UI が消える。
 - approved / unapproved: http / https の legacy entry だけを移行対象とし、承認済み URL は SHA-256 digest で保持する。不正 URL は legacy storage から除外されるが、card の metadata URL が invalid のときの link click 挙動は未検証。
 
 ## 現行の機能仕様
