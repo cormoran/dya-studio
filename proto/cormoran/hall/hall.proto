@@ -128,7 +128,7 @@ message Snapshot {
     int32 result = 6;
     uint32 layout = 7;
     bool saved = 8;
-    uint32 target = 9; // Global key ID during a single-key measurement.
+    uint32 target = 9; // Single-key target or first failed release key on idle error.
     uint32 min_span = 10;
     fixed32 token = 11;
     uint32 pending_key = 12; // First key missing a saved profile or stable zero.

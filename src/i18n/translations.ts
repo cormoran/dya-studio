@@ -34,12 +34,10 @@ const ja: Record<string, string> = {
     "結果を確認できません。保存値を確認してから再試行してください。",
   "Calibration failed. Check the sensors and try again.":
     "校正に失敗しました。センサーを確認して再試行してください。",
-  "Release measurement failed. Keep all keys up for 0.5 s after starting. If it repeats, try one key at a time.":
-    "離鍵測定に失敗しました。開始後 0.5 秒はすべてのキーを離してください。繰り返す場合は1キーずつ校正してください。",
-  "Possible unstable keys in received samples: {{keys}}":
-    "受信した ADC 値が不安定なキー候補　{{keys}}",
-  "The received samples did not identify a key.":
-    "受信した値からは原因のキーを特定できませんでした。",
+  "Key {{id}} did not settle. Release all keys and try again.":
+    "キー {{id}} の離鍵値が安定しません。すべてのキーを離して再試行してください。",
+  "Key {{id}} reached the ADC limit. Check the sensor and wiring.":
+    "キー {{id}} の ADC 値が測定限界に達しました。センサーと配線を確認してください。",
   "Calibration updated.": "校正値を更新しました。",
   "Key {{id}} needs calibration or a stable release.":
     "キー {{id}} の校正または離鍵値の安定を待っています。",
@@ -2143,12 +2141,10 @@ const zh: Record<string, string> = {
     "未收到确认。请检查存储值后重试。",
   "Calibration failed. Check the sensors and try again.":
     "校准失败。请检查传感器后重试。",
-  "Release measurement failed. Keep all keys up for 0.5 s after starting. If it repeats, try one key at a time.":
-    "释放测量失败。开始后请保持所有按键松开 0.5 秒。若反复失败，请逐键校准。",
-  "Possible unstable keys in received samples: {{keys}}":
-    "采样中可能不稳定的按键　{{keys}}",
-  "The received samples did not identify a key.":
-    "收到的数据不足以确定具体按键。",
+  "Key {{id}} did not settle. Release all keys and try again.":
+    "按键 {{id}} 的释放值不稳定。请松开所有按键后重试。",
+  "Key {{id}} reached the ADC limit. Check the sensor and wiring.":
+    "按键 {{id}} 的 ADC 值达到测量极限。请检查传感器和接线。",
   "Calibration updated.": "校准值已更新。",
   "Key {{id}} needs calibration or a stable release.":
     "等待按键 {{id}} 校准或释放值稳定。",

@@ -4,7 +4,7 @@ import { useLanguage } from "../hooks/useLanguage";
 import { useConnection } from "../hooks/useConnection";
 import { useHallCalibration } from "../hooks/useHallCalibration";
 import {
-  releaseSuspects,
+  releaseError,
   calibrationPair,
   midpoint,
   type Sensor,
@@ -43,7 +43,7 @@ export function HallCalibration({
     sides[0];
   const first = side?.firstKey ?? 1;
   const id =
-    side?.target ||
+    active?.target ||
     (side && selection && selection >= first && selection < first + side.count
       ? selection
       : first);
@@ -57,8 +57,7 @@ export function HallCalibration({
   const progress = required.filter(done).length;
   const measuring = side?.phase === 3;
   const current = fresh(side);
-  const suspects =
-    side?.result === -22 && side.release ? releaseSuspects(side) : undefined;
+  const error = side && releaseError(side);
   function start(key: number) {
     void run(first, "startCalibration", { firstKey: first, key, layout });
   }
@@ -126,24 +125,12 @@ export function HallCalibration({
               <>
                 {!!side.result && (
                   <p role="alert">
-                    {suspects
-                      ? t(
-                          "Release measurement failed. Keep all keys up for 0.5 s after starting. If it repeats, try one key at a time.",
-                        )
+                    {error
+                      ? t(error, { id: side.target })
                       : t(
                           "Calibration failed. Check the sensors and try again.",
                         )}{" "}
                     ({side.result})
-                    {suspects && (
-                      <span className="block text-xs">
-                        {suspects.length
-                          ? t(
-                              "Possible unstable keys in received samples: {{keys}}",
-                              { keys: suspects.join(", ") },
-                            )
-                          : t("The received samples did not identify a key.")}
-                      </span>
-                    )}
                   </p>
                 )}
                 {!!side.pendingKey && !active && (
@@ -220,16 +207,21 @@ export function HallCalibration({
                     return (
                       <button
                         key={n}
-                        className={`min-w-0 text-xs py-1 rounded border ${n === id ? "border-[var(--color-electric)] ring-1 ring-[var(--color-electric)]" : "border-[var(--color-border)]"} ${!ready ? "opacity-40" : sensor?.fault ? "bg-red-500/30" : complete ? "bg-emerald-500/25" : ""}`}
+                        className={`min-w-0 text-xs py-1 rounded border ${n === id ? "border-[var(--color-electric)] ring-1 ring-[var(--color-electric)]" : "border-[var(--color-border)]"} ${!ready ? "opacity-40" : sensor?.fault || (error && n === side.target) ? "bg-red-500/30" : complete ? "bg-emerald-500/25" : ""}`}
                         aria-pressed={n === id}
-                        disabled={!!side.target}
+                        disabled={!!active?.target}
                         onClick={() => {
                           select(n);
                           clear();
                         }}
                       >
                         {n}
-                        {ready && (sensor?.fault ? " !" : complete ? " ✓" : "")}
+                        {ready &&
+                          (sensor?.fault || (error && n === side.target)
+                            ? " !"
+                            : complete
+                              ? " ✓"
+                              : "")}
                         <span className="block truncate">
                           {ready && sensor && sensor.position !== 255
                             ? binding(sensor.position)

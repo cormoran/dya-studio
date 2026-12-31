@@ -1,5 +1,5 @@
 import {
-  releaseSuspects,
+  releaseError,
   calibrationPair,
   mergeDiagnostics,
 } from "../hallCalibration";
@@ -49,47 +49,11 @@ it("keeps pages separate by half and resets records on new measurement or write"
   ).toBe(first);
 });
 
-it("attributes -22 to observed release only and keeps sampled candidates for that attempt", () => {
-  const frame = (phase: number, values: number[], target = 0) =>
-    Snapshot.create({
-      firstKey: 41,
-      count: 4,
-      phase,
-      target,
-      result: phase === 0 ? -22 : 0,
-      sensors: Uint8Array.from(
-        values.flatMap((raw) => [raw & 255, raw >> 8, ...Array(10).fill(0)]),
-      ),
-    });
-  const idle = frame(0, [1000, 1000, 1000, 1000]);
-  const first = mergeDiagnostics({}, idle, 0, 0);
-  expect(first[41]?.release).toBeUndefined();
-  const start = mergeDiagnostics(
-    first,
-    frame(2, [1000, 1000, 0, 4095]),
-    0,
-    100,
-  );
-  const next = mergeDiagnostics(
-    start,
-    frame(2, [1256, 1257, 1000, 1000]),
-    0,
-    500,
-  );
-  const failed = mergeDiagnostics(next, idle, 0, 600);
-  expect(releaseSuspects(failed[41]!)).toEqual([42, 43, 44]);
-  expect(releaseSuspects(mergeDiagnostics(failed, idle, 0, 700)[41]!)).toEqual([
-    42, 43, 44,
-  ]);
-  const retry = mergeDiagnostics(failed, frame(2, [0, 0, 0, 0], 44), 0, 800);
-  expect(releaseSuspects(mergeDiagnostics(retry, idle, 0, 1400)[41]!)).toEqual([
-    44,
-  ]);
-  expect(mergeDiagnostics(retry, idle, 0, 3000)[41]?.release).toBeUndefined();
-  expect(
-    mergeDiagnostics(retry, { ...idle, token: 5 }, 0, 900)[41]?.release,
-  ).toBeUndefined();
-  expect(
-    mergeDiagnostics(retry, frame(3, [1100]), 0, 900)[41]?.release,
-  ).toBeUndefined();
+it("distinguishes a failed release from an active target or a manual write error", () => {
+  const side = { phase: 0, target: 42, result: -11 };
+  expect(releaseError(side)).toContain("settle");
+  expect(releaseError({ ...side, result: -34 })).toContain("ADC");
+  expect(releaseError({ ...side, phase: 3 })).toBeUndefined();
+  expect(releaseError({ ...side, target: 0, result: -34 })).toBeUndefined();
+  expect(releaseError({ ...side, result: -22 })).toBeUndefined();
 });

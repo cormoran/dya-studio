@@ -177,7 +177,7 @@ export interface Snapshot {
   result: number;
   layout: number;
   saved: boolean;
-  /** Global key ID during a single-key measurement. */
+  /** Single-key target or first failed release key on idle error. */
   target: number;
   minSpan: number;
   token: number;
