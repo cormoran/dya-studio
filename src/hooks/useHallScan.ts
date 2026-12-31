@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from "react";
+import { pageBase } from "../lib/hallCalibration";
 import { ZMKAppContext } from "@cormoran/zmk-studio-react-hook";
 import { useCustomSubsystem } from "./useCustomSubsystem";
 import {
@@ -11,13 +12,13 @@ import {
 export const HALL_IDENTIFIER = "cormoran__hall";
 export class HallSettingError extends Error {}
 
-const codec = {
+export const codec = {
   encode: (request: Request) => Request.encode(request).finish(),
   decode: (payload: Uint8Array) => Response.decode(payload),
 };
 type Call = (request: Request) => Promise<Response | null>;
 
-async function invoke(call: Call, request: Request) {
+export async function invoke(call: Call, request: Request) {
   const response = await call(request);
   if (response?.error) {
     const errors: Record<number, string> = {
@@ -82,24 +83,15 @@ export function hallPositions(
   layout: number,
   keyCount: number,
 ) {
-  const { firstKey, count, sensors } = page;
-  const base = firstKey > 40 ? 41 : 1;
+  const { firstKey, sensors } = page;
   const positions = new Map<number, number>();
-  if (
-    page.layout !== layout ||
-    firstKey < 1 ||
-    count > 40 ||
-    sensors.length % 10 ||
-    sensors.length > 80 ||
-    firstKey + sensors.length / 10 > base + count
-  )
-    return positions;
-  // Each 10-byte diagnostic record carries the active layout position
+  if (!pageBase(page, layout)) return positions;
+  // Each 12-byte diagnostic record carries the active layout position
   // at offset 6. Sensor IDs are one-based and need not follow key order.
-  for (let i = 0; i < sensors.length; i += 10) {
+  for (let i = 0; i < sensors.length; i += 12) {
     const position = sensors[i + 6];
     if (position !== 255 && position < keyCount)
-      positions.set(position, firstKey + i / 10);
+      positions.set(position, firstKey + i / 12);
   }
   return positions;
 }
@@ -314,12 +306,13 @@ export function useHallScan(
     id: number,
     primary: number,
     extra: Thresholds["extra"],
+    polarity: Thresholds["polarity"] = 0,
   ) {
     const value = await readThresholds(
       call,
-      id && !primary && !extra
+      id && !primary && !extra && !polarity
         ? { clear: { key: id } }
-        : { set: { key: id, primary, extra } },
+        : { set: { key: id, primary, extra, polarity } },
     );
     setData((old) => {
       if (!old || old.session !== session) return old;
@@ -332,6 +325,7 @@ export function useHallScan(
             value: {
               ...key.value,
               globalPrimary: value.primary,
+              globalPolarity: value.globalPolarity,
               primary: key.value.primaryOverridden
                 ? key.value.primary
                 : value.primary,

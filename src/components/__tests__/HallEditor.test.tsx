@@ -29,7 +29,7 @@ it("rejects equal thresholds and preserves zero parameters for earlier extra tri
   expect(apply).not.toHaveBeenCalled();
   fireEvent.click(save);
   await waitFor(() => expect(close).toHaveBeenCalled());
-  expect(apply).toHaveBeenCalledWith(41, 0, { ...extra, threshold: 3 });
+  expect(apply).toHaveBeenCalledWith(41, 0, { ...extra, threshold: 3 }, 0);
 });
 it("keeps the draft on failure and supports removing the extra trigger", async () => {
   const { apply, close } = setup();
@@ -42,7 +42,7 @@ it("keeps the draft on failure and supports removing the extra trigger", async (
   fireEvent.click(screen.getByText("Apply"));
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(close).not.toHaveBeenCalled();
-  expect(apply).toHaveBeenCalledWith(41, 100, undefined);
+  expect(apply).toHaveBeenCalledWith(41, 100, undefined, 0);
   fireEvent.click(screen.getByText("Cancel"));
   expect(apply).toHaveBeenCalledTimes(1);
 });

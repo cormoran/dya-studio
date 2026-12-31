@@ -29,6 +29,7 @@ export function HallEditor({
   const { t } = useLanguage();
   const { connectionMethod } = useConnection();
   const [custom, setCustom] = useState(!id || initial.primaryOverridden);
+  const [polarity, setPolarity] = useState(initial.polarity);
   const [primary, setPrimary] = useState(initial.primary);
   const [extra, setExtra] = useState(initial.extra);
   const [selecting, setSelecting] = useState(false);
@@ -48,7 +49,7 @@ export function HallEditor({
   async function save() {
     setBusy(true);
     try {
-      await apply(id, custom ? primary : 0, extra);
+      await apply(id, custom ? primary : 0, extra, polarity);
       close();
     } catch (e) {
       setError(
@@ -117,6 +118,23 @@ export function HallEditor({
                 {t("Use global threshold")}
               </label>
             )}
+            <label className="flex justify-between items-center">
+              {t("Sensor polarity")}
+              <select
+                className="bg-[var(--color-surface)] p-1 rounded border border-[var(--color-border)]"
+                value={polarity}
+                onChange={(e) =>
+                  setPolarity(Number(e.target.value) as Thresholds["polarity"])
+                }
+              >
+                <option value={0}>
+                  {t(id ? "Use global polarity" : "Automatic")}
+                </option>
+                <option value={1}>{t("Increasing")}</option>
+                <option value={2}>{t("Decreasing")}</option>
+                {!!id && <option value={3}>{t("Automatic")}</option>}
+              </select>
+            </label>
             {slider(
               t(id ? "Primary threshold" : "Global threshold"),
               effective,

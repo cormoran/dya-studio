@@ -1,5 +1,6 @@
 import {
   type Request,
+  type Polarity,
   type Response,
   type SetRequest,
   Snapshot,
@@ -15,6 +16,33 @@ const invalid = { error: { code: -22 } };
 
 export class HallHandler {
   private global = 25;
+  private polarity: Polarity = 0;
+  private layouts = new Map<number, Map<number, Uint8Array>>();
+  private currentLayout?: number;
+  private get profiles() {
+    const { index } = this.layout();
+    let profiles = this.layouts.get(index);
+    if (!profiles) {
+      profiles = new Map();
+      this.layouts.set(index, profiles);
+    }
+    return profiles;
+  }
+  private syncLayout() {
+    const { index } = this.layout();
+    if (index !== this.currentLayout) {
+      this.draft = undefined;
+      this.tokens.clear();
+      this.currentLayout = index;
+    }
+    if (this.draft && Date.now() - this.draft.start >= 180000)
+      this.draft = undefined;
+  }
+  private tokens = new Map<number, number>();
+  private draft?: { first: number; target: number; start: number };
+  private monitor?: ReturnType<typeof setInterval>;
+  private monitorExpiry?: ReturnType<typeof setTimeout>;
+  private step = 0;
   private overrides = new Map<number, SetRequest>([
     // Demonstrate both trigger colors immediately with an extra Left Shift.
     [
@@ -22,6 +50,7 @@ export class HallHandler {
       {
         key: 1,
         primary: 0,
+        polarity: 0,
         extra: { threshold: 75, behaviorId: 10, param1: 0xe1, param2: 0 },
       },
     ],
@@ -57,6 +86,8 @@ export class HallHandler {
       overridden: !!record,
       extra: record?.extra,
       persistent: false,
+      polarity: key ? (record?.polarity ?? 0) : this.polarity,
+      globalPolarity: this.polarity,
     };
   }
 
@@ -79,6 +110,7 @@ export class HallHandler {
             return { error: { code: -17 } };
         }
         this.global = primary;
+        this.polarity = set.polarity;
       } else {
         if (primary && !valid(primary)) return invalid;
         if (
@@ -87,15 +119,22 @@ export class HallHandler {
             extra.threshold === (primary || this.global))
         )
           return invalid;
-        if (!primary && !extra) this.overrides.delete(key);
+        if (!primary && !extra && !set.polarity) this.overrides.delete(key);
         else this.overrides.set(key, set);
       }
       return { set: { thresholds: this.thresholds(key) } };
     }
     if (diagnostics) {
       clearTimeout(this.diagnostics);
-      if (diagnostics.enabled)
-        this.diagnostics = setTimeout(() => this.positions(), 0);
+      this.stopMonitor();
+      if (diagnostics.enabled) {
+        if (diagnostics.positionsOnly)
+          this.diagnostics = setTimeout(() => this.positions(true), 0);
+        else {
+          this.monitor = setInterval(() => this.positions(false), 150);
+          this.monitorExpiry = setTimeout(() => this.stopMonitor(), 10000);
+        }
+      }
       return { diagnostics: {} };
     }
     if (stream) {
@@ -108,26 +147,137 @@ export class HallHandler {
       } else this.stop();
       return { stream };
     }
-    return invalid;
+    return this.calibrate(request);
   }
 
+  private count(first: number) {
+    return Math.min(40, this.layout().count - first + 1);
+  }
+  private calibrate({
+    startCalibration: start,
+    saveCalibration: save,
+    cancelCalibration: cancel,
+    setCalibration: edit,
+  }: Request): Response {
+    this.syncLayout();
+    if (edit) {
+      const { key, layout, count, endpoints, token } = edit;
+      const first = key > 40 ? 41 : 1;
+      if (
+        this.draft ||
+        !token ||
+        key < 1 ||
+        key >= first + count ||
+        count !== this.count(first) ||
+        layout !== this.layout().index ||
+        endpoints.length !== 2
+      )
+        return invalid;
+      if (!endpoints[0] && !endpoints[1]) this.profiles.delete(key);
+      else if (Math.abs(endpoints[0] - endpoints[1]) < 4) return invalid;
+      else this.profiles.set(key, endpoints);
+      this.tokens.set(first, token);
+      return { setCalibration: {} };
+    }
+    const first = (start ?? save ?? cancel)?.firstKey;
+    if (!first || ![1, 41].includes(first) || this.count(first) < 1)
+      return invalid;
+    if (start) {
+      if (
+        this.draft ||
+        start.layout !== this.layout().index ||
+        (start.key &&
+          (start.key < first || start.key >= first + this.count(first)))
+      )
+        return invalid;
+      this.draft = { first, target: start.key, start: Date.now() };
+      this.tokens.delete(first);
+      return { startCalibration: {} };
+    }
+    if (this.draft?.first !== first) return invalid;
+    if (save) {
+      const { target } = this.draft;
+      const total = target ? 1 : this.count(first);
+      if (this.captured() < total) return invalid;
+      for (let i = 0; i < total; i++)
+        this.profiles.set((target || first) + i, Uint8Array.of(64, 192));
+    }
+    this.draft = undefined;
+    return save ? { saveCalibration: {} } : { cancelCalibration: {} };
+  }
+  private captured() {
+    return this.draft
+      ? Math.floor((Date.now() - this.draft.start - 500) / 180)
+      : -1;
+  }
+  private stopMonitor() {
+    clearInterval(this.monitor);
+    clearTimeout(this.monitorExpiry);
+    this.monitor = undefined;
+  }
   private send(snapshot: Partial<Snapshot>) {
     this.notify?.(Snapshot.encode(Snapshot.create(snapshot)).finish());
   }
 
-  private positions() {
-    const { index, count } = this.layout();
-    for (let start = 0; start < Math.min(count, 80); start += 8) {
-      const sensors = new Uint8Array(Math.min(8, count - start) * 10);
-      for (let i = 0; i < sensors.length; i += 10)
-        sensors[i + 6] = start + i / 10;
-      this.send({
-        firstKey: start + 1,
-        count: Math.min(40, count - (start >= 40 ? 40 : 0)),
-        layout: index,
-        sensors,
-      });
+  private positions(positionsOnly: boolean) {
+    this.syncLayout();
+    for (const first of [1, 41]) {
+      const count = this.count(first);
+      const draft = this.draft?.first === first ? this.draft : undefined;
+      const target = draft?.target ?? 0;
+      const phase = draft ? (this.captured() < 0 ? 2 : 3) : 0;
+      const ids = Array.from({ length: count }, (_, i) => first + i);
+      for (let start = 0; start < count; start += 6) {
+        const sensors = new Uint8Array(Math.min(6, count - start) * 12);
+        const data = new DataView(sensors.buffer);
+        for (let i = 0; i < sensors.length; i += 12) {
+          const offset = start + i / 12;
+          const key = first + offset;
+          sensors[i + 6] = key - 1;
+          if (positionsOnly) {
+            sensors[i + 8] = 255;
+            continue;
+          }
+          const stored = this.profiles.get(key);
+          const measuring = phase === 3 && (!target || target === key);
+          const done = this.captured() > (target ? 0 : offset);
+          const up = measuring ? 1032 : (stored?.[0] ?? 64) * 16 + 8;
+          const down = measuring
+            ? done
+              ? 3080
+              : 0
+            : (stored?.[1] ?? 192) * 16 + 8;
+          const level = phase
+            ? measuring && done
+              ? 100
+              : 0
+            : Math.max(
+                0,
+                100 - Math.abs(((this.step + key * 3) % 32) - 12) * 10,
+              );
+          data.setUint16(i, Math.round(up + ((down - up) * level) / 100), true);
+          data.setUint16(i + 2, up, true);
+          data.setUint16(i + 4, down, true);
+          sensors[i + 8] = level;
+          if (stored) {
+            sensors[i + 7] = 1;
+            sensors.set(stored, i + 10);
+          }
+        }
+        this.send({
+          firstKey: first + start,
+          count,
+          layout: this.layout().index,
+          sensors,
+          phase,
+          target,
+          minSpan: 64,
+          token: this.tokens.get(first),
+          saved: ids.every((id) => this.profiles.has(id)),
+        });
+      }
     }
+    this.step++;
   }
 
   private sample() {
@@ -167,6 +317,8 @@ export class HallHandler {
   }
 
   disconnect() {
+    this.stopMonitor();
+    this.draft = undefined;
     clearTimeout(this.diagnostics);
     this.keyEvent = undefined;
     this.notify = undefined;

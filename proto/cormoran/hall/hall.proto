@@ -11,10 +11,18 @@ message Extra {
     uint32 param2 = 4;
 }
 
+enum Polarity {
+    DEFAULT = 0; // Inherit on a key, automatic for the global setting.
+    INCREASING = 1;
+    DECREASING = 2;
+    AUTOMATIC = 3; // Follow calibration even with a forced global setting.
+}
+
 message SetRequest {
     uint32 key = 1;
     uint32 primary = 2; // Zero inherits the global threshold for an individual key.
     Extra extra = 4;
+    Polarity polarity = 5;
 }
 
 message ClearRequest { uint32 key = 1; }
@@ -30,11 +38,26 @@ message DiagnosticsRequest {
 }
 message DiagnosticsResponse {}
 
-message StartCalibrationRequest { uint32 first_key = 1; }
+message StartCalibrationRequest {
+    uint32 first_key = 1;
+    uint32 key = 2; // Zero measures the entire half.
+    uint32 layout = 3;
+}
 message StartCalibrationResponse {}
 
 message SaveCalibrationRequest { uint32 first_key = 1; }
 message SaveCalibrationResponse {}
+
+// Contiguous keys within one active half. One pair of 8-bit bins per key.
+// A zero pair clears the saved override. Diagnostics echo token after commit.
+message SetCalibrationRequest {
+    uint32 key = 1;
+    uint32 layout = 2;
+    uint32 count = 3; // Expected switch count of the active half.
+    bytes endpoints = 4;
+    fixed32 token = 5;
+}
+message SetCalibrationResponse {}
 
 message CancelCalibrationRequest { uint32 first_key = 1; }
 message CancelCalibrationResponse {}
@@ -50,6 +73,7 @@ message Request {
         StartCalibrationRequest start_calibration = 13;
         SaveCalibrationRequest save_calibration = 14;
         CancelCalibrationRequest cancel_calibration = 15;
+        SetCalibrationRequest set_calibration = 16;
     }
 }
 
@@ -59,6 +83,8 @@ message Thresholds {
     uint32 global_primary = 2;
     bool primary_overridden = 5;
     Extra extra = 6;
+    Polarity polarity = 7; // Configured value, including inheritance.
+    Polarity global_polarity = 8;
     bool overridden = 3;
     bool persistent = 4;
 }
@@ -87,6 +113,7 @@ message Response {
         StartCalibrationResponse start_calibration = 13;
         SaveCalibrationResponse save_calibration = 14;
         CancelCalibrationResponse cancel_calibration = 15;
+        SetCalibrationResponse set_calibration = 16;
         ErrorResponse error = 11;
     }
 }
@@ -94,11 +121,15 @@ message Response {
 message Snapshot {
     uint32 first_key = 1;
     bytes levels = 2;
-    // Diagnostic pages carry up to eight 10-byte records instead of levels.
+    // Diagnostic pages carry up to six 12-byte records instead of levels.
     bytes sensors = 3;
     uint32 phase = 4;
     uint32 count = 5;
     int32 result = 6;
     uint32 layout = 7;
     bool saved = 8;
+    uint32 target = 9; // Global key ID during a single-key measurement.
+    uint32 min_span = 10;
+    fixed32 token = 11;
+    uint32 pending_key = 12; // First key missing a saved profile or stable zero.
 }

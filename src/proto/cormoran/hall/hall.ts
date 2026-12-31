@@ -9,6 +9,26 @@ import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 
 export const protobufPackage = "cormoran.hall";
 
+export const Polarity = {
+  /** DEFAULT - Inherit on a key, automatic for the global setting. */
+  DEFAULT: 0,
+  INCREASING: 1,
+  DECREASING: 2,
+  /** AUTOMATIC - Follow calibration even with a forced global setting. */
+  AUTOMATIC: 3,
+  UNRECOGNIZED: -1,
+} as const;
+
+export type Polarity = typeof Polarity[keyof typeof Polarity];
+
+export namespace Polarity {
+  export type DEFAULT = typeof Polarity.DEFAULT;
+  export type INCREASING = typeof Polarity.INCREASING;
+  export type DECREASING = typeof Polarity.DECREASING;
+  export type AUTOMATIC = typeof Polarity.AUTOMATIC;
+  export type UNRECOGNIZED = typeof Polarity.UNRECOGNIZED;
+}
+
 /** Key 0 selects the global defaults. Only individual keys can be cleared. */
 export interface GetRequest {
   key: number;
@@ -26,6 +46,7 @@ export interface SetRequest {
   /** Zero inherits the global threshold for an individual key. */
   primary: number;
   extra: Extra | undefined;
+  polarity: Polarity;
 }
 
 export interface ClearRequest {
@@ -47,6 +68,9 @@ export interface DiagnosticsResponse {
 
 export interface StartCalibrationRequest {
   firstKey: number;
+  /** Zero measures the entire half. */
+  key: number;
+  layout: number;
 }
 
 export interface StartCalibrationResponse {
@@ -57,6 +81,22 @@ export interface SaveCalibrationRequest {
 }
 
 export interface SaveCalibrationResponse {
+}
+
+/**
+ * Contiguous keys within one active half. One pair of 8-bit bins per key.
+ * A zero pair clears the saved override. Diagnostics echo token after commit.
+ */
+export interface SetCalibrationRequest {
+  key: number;
+  layout: number;
+  /** Expected switch count of the active half. */
+  count: number;
+  endpoints: Uint8Array;
+  token: number;
+}
+
+export interface SetCalibrationResponse {
 }
 
 export interface CancelCalibrationRequest {
@@ -75,6 +115,7 @@ export interface Request {
   startCalibration?: StartCalibrationRequest | undefined;
   saveCalibration?: SaveCalibrationRequest | undefined;
   cancelCalibration?: CancelCalibrationRequest | undefined;
+  setCalibration?: SetCalibrationRequest | undefined;
 }
 
 /** Effective values after the operation, including inherited defaults. */
@@ -82,7 +123,12 @@ export interface Thresholds {
   primary: number;
   globalPrimary: number;
   primaryOverridden: boolean;
-  extra: Extra | undefined;
+  extra:
+    | Extra
+    | undefined;
+  /** Configured value, including inheritance. */
+  polarity: Polarity;
+  globalPolarity: Polarity;
   overridden: boolean;
   persistent: boolean;
 }
@@ -117,19 +163,26 @@ export interface Response {
   startCalibration?: StartCalibrationResponse | undefined;
   saveCalibration?: SaveCalibrationResponse | undefined;
   cancelCalibration?: CancelCalibrationResponse | undefined;
+  setCalibration?: SetCalibrationResponse | undefined;
   error?: ErrorResponse | undefined;
 }
 
 export interface Snapshot {
   firstKey: number;
   levels: Uint8Array;
-  /** Diagnostic pages carry up to eight 10-byte records instead of levels. */
+  /** Diagnostic pages carry up to six 12-byte records instead of levels. */
   sensors: Uint8Array;
   phase: number;
   count: number;
   result: number;
   layout: number;
   saved: boolean;
+  /** Global key ID during a single-key measurement. */
+  target: number;
+  minSpan: number;
+  token: number;
+  /** First key missing a saved profile or stable zero. */
+  pendingKey: number;
 }
 
 function createBaseGetRequest(): GetRequest {
@@ -261,7 +314,7 @@ export const Extra: MessageFns<Extra> = {
 };
 
 function createBaseSetRequest(): SetRequest {
-  return { key: 0, primary: 0, extra: undefined };
+  return { key: 0, primary: 0, extra: undefined, polarity: 0 };
 }
 
 export const SetRequest: MessageFns<SetRequest> = {
@@ -274,6 +327,9 @@ export const SetRequest: MessageFns<SetRequest> = {
     }
     if (message.extra !== undefined) {
       Extra.encode(message.extra, writer.uint32(34).fork()).join();
+    }
+    if (message.polarity !== 0) {
+      writer.uint32(40).int32(message.polarity);
     }
     return writer;
   },
@@ -309,6 +365,14 @@ export const SetRequest: MessageFns<SetRequest> = {
           message.extra = Extra.decode(reader, reader.uint32());
           continue;
         }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.polarity = reader.int32() as any;
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -326,6 +390,7 @@ export const SetRequest: MessageFns<SetRequest> = {
     message.key = object.key ?? 0;
     message.primary = object.primary ?? 0;
     message.extra = (object.extra !== undefined && object.extra !== null) ? Extra.fromPartial(object.extra) : undefined;
+    message.polarity = object.polarity ?? 0;
     return message;
   },
 };
@@ -527,13 +592,19 @@ export const DiagnosticsResponse: MessageFns<DiagnosticsResponse> = {
 };
 
 function createBaseStartCalibrationRequest(): StartCalibrationRequest {
-  return { firstKey: 0 };
+  return { firstKey: 0, key: 0, layout: 0 };
 }
 
 export const StartCalibrationRequest: MessageFns<StartCalibrationRequest> = {
   encode(message: StartCalibrationRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.firstKey !== 0) {
       writer.uint32(8).uint32(message.firstKey);
+    }
+    if (message.key !== 0) {
+      writer.uint32(16).uint32(message.key);
+    }
+    if (message.layout !== 0) {
+      writer.uint32(24).uint32(message.layout);
     }
     return writer;
   },
@@ -553,6 +624,22 @@ export const StartCalibrationRequest: MessageFns<StartCalibrationRequest> = {
           message.firstKey = reader.uint32();
           continue;
         }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.key = reader.uint32();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.layout = reader.uint32();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -568,6 +655,8 @@ export const StartCalibrationRequest: MessageFns<StartCalibrationRequest> = {
   fromPartial(object: DeepPartial<StartCalibrationRequest>): StartCalibrationRequest {
     const message = createBaseStartCalibrationRequest();
     message.firstKey = object.firstKey ?? 0;
+    message.key = object.key ?? 0;
+    message.layout = object.layout ?? 0;
     return message;
   },
 };
@@ -686,6 +775,134 @@ export const SaveCalibrationResponse: MessageFns<SaveCalibrationResponse> = {
   },
 };
 
+function createBaseSetCalibrationRequest(): SetCalibrationRequest {
+  return { key: 0, layout: 0, count: 0, endpoints: new Uint8Array(0), token: 0 };
+}
+
+export const SetCalibrationRequest: MessageFns<SetCalibrationRequest> = {
+  encode(message: SetCalibrationRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.key !== 0) {
+      writer.uint32(8).uint32(message.key);
+    }
+    if (message.layout !== 0) {
+      writer.uint32(16).uint32(message.layout);
+    }
+    if (message.count !== 0) {
+      writer.uint32(24).uint32(message.count);
+    }
+    if (message.endpoints.length !== 0) {
+      writer.uint32(34).bytes(message.endpoints);
+    }
+    if (message.token !== 0) {
+      writer.uint32(45).fixed32(message.token);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): SetCalibrationRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseSetCalibrationRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.key = reader.uint32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.layout = reader.uint32();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.count = reader.uint32();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.endpoints = reader.bytes();
+          continue;
+        }
+        case 5: {
+          if (tag !== 45) {
+            break;
+          }
+
+          message.token = reader.fixed32();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  create(base?: DeepPartial<SetCalibrationRequest>): SetCalibrationRequest {
+    return SetCalibrationRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<SetCalibrationRequest>): SetCalibrationRequest {
+    const message = createBaseSetCalibrationRequest();
+    message.key = object.key ?? 0;
+    message.layout = object.layout ?? 0;
+    message.count = object.count ?? 0;
+    message.endpoints = object.endpoints ?? new Uint8Array(0);
+    message.token = object.token ?? 0;
+    return message;
+  },
+};
+
+function createBaseSetCalibrationResponse(): SetCalibrationResponse {
+  return {};
+}
+
+export const SetCalibrationResponse: MessageFns<SetCalibrationResponse> = {
+  encode(_: SetCalibrationResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): SetCalibrationResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseSetCalibrationResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  create(base?: DeepPartial<SetCalibrationResponse>): SetCalibrationResponse {
+    return SetCalibrationResponse.fromPartial(base ?? {});
+  },
+  fromPartial(_: DeepPartial<SetCalibrationResponse>): SetCalibrationResponse {
+    const message = createBaseSetCalibrationResponse();
+    return message;
+  },
+};
+
 function createBaseCancelCalibrationRequest(): CancelCalibrationRequest {
   return { firstKey: 0 };
 }
@@ -776,6 +993,7 @@ function createBaseRequest(): Request {
     startCalibration: undefined,
     saveCalibration: undefined,
     cancelCalibration: undefined,
+    setCalibration: undefined,
   };
 }
 
@@ -804,6 +1022,9 @@ export const Request: MessageFns<Request> = {
     }
     if (message.cancelCalibration !== undefined) {
       CancelCalibrationRequest.encode(message.cancelCalibration, writer.uint32(122).fork()).join();
+    }
+    if (message.setCalibration !== undefined) {
+      SetCalibrationRequest.encode(message.setCalibration, writer.uint32(130).fork()).join();
     }
     return writer;
   },
@@ -879,6 +1100,14 @@ export const Request: MessageFns<Request> = {
           message.cancelCalibration = CancelCalibrationRequest.decode(reader, reader.uint32());
           continue;
         }
+        case 16: {
+          if (tag !== 130) {
+            break;
+          }
+
+          message.setCalibration = SetCalibrationRequest.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -913,6 +1142,9 @@ export const Request: MessageFns<Request> = {
     message.cancelCalibration = (object.cancelCalibration !== undefined && object.cancelCalibration !== null)
       ? CancelCalibrationRequest.fromPartial(object.cancelCalibration)
       : undefined;
+    message.setCalibration = (object.setCalibration !== undefined && object.setCalibration !== null)
+      ? SetCalibrationRequest.fromPartial(object.setCalibration)
+      : undefined;
     return message;
   },
 };
@@ -923,6 +1155,8 @@ function createBaseThresholds(): Thresholds {
     globalPrimary: 0,
     primaryOverridden: false,
     extra: undefined,
+    polarity: 0,
+    globalPolarity: 0,
     overridden: false,
     persistent: false,
   };
@@ -941,6 +1175,12 @@ export const Thresholds: MessageFns<Thresholds> = {
     }
     if (message.extra !== undefined) {
       Extra.encode(message.extra, writer.uint32(50).fork()).join();
+    }
+    if (message.polarity !== 0) {
+      writer.uint32(56).int32(message.polarity);
+    }
+    if (message.globalPolarity !== 0) {
+      writer.uint32(64).int32(message.globalPolarity);
     }
     if (message.overridden !== false) {
       writer.uint32(24).bool(message.overridden);
@@ -990,6 +1230,22 @@ export const Thresholds: MessageFns<Thresholds> = {
           message.extra = Extra.decode(reader, reader.uint32());
           continue;
         }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.polarity = reader.int32() as any;
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.globalPolarity = reader.int32() as any;
+          continue;
+        }
         case 3: {
           if (tag !== 24) {
             break;
@@ -1024,6 +1280,8 @@ export const Thresholds: MessageFns<Thresholds> = {
     message.globalPrimary = object.globalPrimary ?? 0;
     message.primaryOverridden = object.primaryOverridden ?? false;
     message.extra = (object.extra !== undefined && object.extra !== null) ? Extra.fromPartial(object.extra) : undefined;
+    message.polarity = object.polarity ?? 0;
+    message.globalPolarity = object.globalPolarity ?? 0;
     message.overridden = object.overridden ?? false;
     message.persistent = object.persistent ?? false;
     return message;
@@ -1288,6 +1546,7 @@ function createBaseResponse(): Response {
     startCalibration: undefined,
     saveCalibration: undefined,
     cancelCalibration: undefined,
+    setCalibration: undefined,
     error: undefined,
   };
 }
@@ -1317,6 +1576,9 @@ export const Response: MessageFns<Response> = {
     }
     if (message.cancelCalibration !== undefined) {
       CancelCalibrationResponse.encode(message.cancelCalibration, writer.uint32(122).fork()).join();
+    }
+    if (message.setCalibration !== undefined) {
+      SetCalibrationResponse.encode(message.setCalibration, writer.uint32(130).fork()).join();
     }
     if (message.error !== undefined) {
       ErrorResponse.encode(message.error, writer.uint32(90).fork()).join();
@@ -1395,6 +1657,14 @@ export const Response: MessageFns<Response> = {
           message.cancelCalibration = CancelCalibrationResponse.decode(reader, reader.uint32());
           continue;
         }
+        case 16: {
+          if (tag !== 130) {
+            break;
+          }
+
+          message.setCalibration = SetCalibrationResponse.decode(reader, reader.uint32());
+          continue;
+        }
         case 11: {
           if (tag !== 90) {
             break;
@@ -1437,6 +1707,9 @@ export const Response: MessageFns<Response> = {
     message.cancelCalibration = (object.cancelCalibration !== undefined && object.cancelCalibration !== null)
       ? CancelCalibrationResponse.fromPartial(object.cancelCalibration)
       : undefined;
+    message.setCalibration = (object.setCalibration !== undefined && object.setCalibration !== null)
+      ? SetCalibrationResponse.fromPartial(object.setCalibration)
+      : undefined;
     message.error = (object.error !== undefined && object.error !== null)
       ? ErrorResponse.fromPartial(object.error)
       : undefined;
@@ -1454,6 +1727,10 @@ function createBaseSnapshot(): Snapshot {
     result: 0,
     layout: 0,
     saved: false,
+    target: 0,
+    minSpan: 0,
+    token: 0,
+    pendingKey: 0,
   };
 }
 
@@ -1482,6 +1759,18 @@ export const Snapshot: MessageFns<Snapshot> = {
     }
     if (message.saved !== false) {
       writer.uint32(64).bool(message.saved);
+    }
+    if (message.target !== 0) {
+      writer.uint32(72).uint32(message.target);
+    }
+    if (message.minSpan !== 0) {
+      writer.uint32(80).uint32(message.minSpan);
+    }
+    if (message.token !== 0) {
+      writer.uint32(93).fixed32(message.token);
+    }
+    if (message.pendingKey !== 0) {
+      writer.uint32(96).uint32(message.pendingKey);
     }
     return writer;
   },
@@ -1557,6 +1846,38 @@ export const Snapshot: MessageFns<Snapshot> = {
           message.saved = reader.bool();
           continue;
         }
+        case 9: {
+          if (tag !== 72) {
+            break;
+          }
+
+          message.target = reader.uint32();
+          continue;
+        }
+        case 10: {
+          if (tag !== 80) {
+            break;
+          }
+
+          message.minSpan = reader.uint32();
+          continue;
+        }
+        case 11: {
+          if (tag !== 93) {
+            break;
+          }
+
+          message.token = reader.fixed32();
+          continue;
+        }
+        case 12: {
+          if (tag !== 96) {
+            break;
+          }
+
+          message.pendingKey = reader.uint32();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1579,6 +1900,10 @@ export const Snapshot: MessageFns<Snapshot> = {
     message.result = object.result ?? 0;
     message.layout = object.layout ?? 0;
     message.saved = object.saved ?? false;
+    message.target = object.target ?? 0;
+    message.minSpan = object.minSpan ?? 0;
+    message.token = object.token ?? 0;
+    message.pendingKey = object.pendingKey ?? 0;
     return message;
   },
 };

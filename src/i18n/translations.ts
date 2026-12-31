@@ -16,6 +16,52 @@ const ja: Record<string, string> = {
   "Primary trigger": "通常動作",
   "Extra trigger": "追加動作",
   "Edit binding": "割り当てを編集",
+  "Sensor polarity": "センサーの極性",
+  "Use global polarity": "共通設定を使う",
+  Automatic: "自動",
+  Increasing: "押すと増加",
+  Decreasing: "押すと減少",
+  "Magnetic switch calibration": "磁気スイッチの校正",
+  "Magnetic input is paused. Close this panel and release all keys to resume.":
+    "磁気キーの入力を停止中です。再開するには画面を閉じ、すべてのキーを離してください。",
+  "Demo presses keys automatically. Reconnecting resets changes.":
+    "デモでは自動でキーを押します。再接続すると設定は初期値に戻ります。",
+  "Sensor connection failed. Retrying…":
+    "センサーとの通信に失敗しました。再試行中…",
+  "Waiting for confirmation…": "結果を確認中…",
+  "Waiting for sensor data…": "センサーの受信待ち…",
+  "No confirmation. Check the stored values before retrying.":
+    "結果を確認できません。保存値を確認してから再試行してください。",
+  "Calibration failed. Check the sensors and try again.":
+    "校正に失敗しました。センサーを確認して再試行してください。",
+  "Calibration updated.": "校正値を更新しました。",
+  "Key {{id}} needs calibration or a stable release.":
+    "キー {{id}} の校正または離鍵値の安定を待っています。",
+  "Bottom out each key": "対象キーを底まで押してください",
+  "Measuring release. Keep all keys up.":
+    "離鍵値を測定中です。キーを離したままにしてください。",
+  "Save within three minutes or cancel to discard.":
+    "3分以内に保存してください。キャンセルすると測定値を破棄します。",
+  "Release all keys before starting.": "開始前にすべてのキーを離してください。",
+  "All keys calibrated.": "全キー校正済み",
+  "Calibrate this half": "片側全体を校正",
+  "Calibrate key {{id}}": "キー {{id}} だけ校正",
+  Released: "離鍵時",
+  Bottom: "底打ち時",
+  Measured: "測定値",
+  "Active values": "適用値",
+  "Stored values": "保存値",
+  "Sensor fault. Check the switch and restart calibration.":
+    "センサー異常です。スイッチを確認し、校正をやり直してください。",
+  "Manual calibration": "手動校正",
+  "Copy live ADC": "現在の ADC 値を使う",
+  "Rounded values: {{up}} → {{down}}": "丸め後の保存値　{{up}} → {{down}}",
+  "Use integers 1–4094 at least {{span}} apart after rounding.":
+    "1〜4094 の整数で、丸め後の差が {{span}} 以上になるように入力してください。",
+  "Clear this saved pair? This half may stop responding until recalibrated.":
+    "このキーの校正値を消去しますか？ 再校正するまでこの側の入力が停止する場合があります。",
+  "Reset key": "キーをリセット",
+  "Save key": "このキーを保存",
   "Magnetic sensors": "磁気センサー",
   "Reconnect to apply": "再接続して適用",
   "After reconnecting, turn on Stream in Keymap to see magnetic switch travel.":
@@ -2074,6 +2120,50 @@ const zh: Record<string, string> = {
   "Primary trigger": "主要行为",
   "Extra trigger": "额外行为",
   "Edit binding": "编辑绑定",
+  "Sensor polarity": "传感器极性",
+  "Use global polarity": "使用全局极性",
+  Automatic: "自动",
+  Increasing: "按下时增加",
+  Decreasing: "按下时减少",
+  "Magnetic switch calibration": "磁性开关校准",
+  "Magnetic input is paused. Close this panel and release all keys to resume.":
+    "磁键输入已暂停。关闭面板并松开所有按键即可恢复。",
+  "Demo presses keys automatically. Reconnecting resets changes.":
+    "演示会自动按键。重新连接后恢复默认设置。",
+  "Sensor connection failed. Retrying…": "传感器连接失败。正在重试…",
+  "Waiting for confirmation…": "正在等待确认…",
+  "Waiting for sensor data…": "等待传感器数据…",
+  "No confirmation. Check the stored values before retrying.":
+    "未收到确认。请检查存储值后重试。",
+  "Calibration failed. Check the sensors and try again.":
+    "校准失败。请检查传感器后重试。",
+  "Calibration updated.": "校准值已更新。",
+  "Key {{id}} needs calibration or a stable release.":
+    "等待按键 {{id}} 校准或释放值稳定。",
+  "Bottom out each key": "请将目标按键按到底",
+  "Measuring release. Keep all keys up.": "正在测量释放值。请松开所有按键。",
+  "Save within three minutes or cancel to discard.":
+    "请在三分钟内保存。取消将丢弃测量值。",
+  "Release all keys before starting.": "开始前请松开所有按键。",
+  "All keys calibrated.": "全部按键已校准",
+  "Calibrate this half": "校准此侧",
+  "Calibrate key {{id}}": "仅校准按键 {{id}}",
+  Released: "松开",
+  Bottom: "按到底",
+  Measured: "测量值",
+  "Active values": "生效值",
+  "Stored values": "存储值",
+  "Sensor fault. Check the switch and restart calibration.":
+    "传感器异常。请检查开关并重新校准。",
+  "Manual calibration": "手动校准",
+  "Copy live ADC": "使用当前 ADC 值",
+  "Rounded values: {{up}} → {{down}}": "取整后的值　{{up}} → {{down}}",
+  "Use integers 1–4094 at least {{span}} apart after rounding.":
+    "请输入 1–4094 的整数，取整后差值至少为 {{span}}。",
+  "Clear this saved pair? This half may stop responding until recalibrated.":
+    "清除此按键的校准值？重新校准前此侧可能无法输入。",
+  "Reset key": "重置按键",
+  "Save key": "保存此按键",
   "Magnetic sensors": "磁性传感器",
   "Reconnect to apply": "重新连接以应用",
   "After reconnecting, turn on Stream in Keymap to see magnetic switch travel.":
