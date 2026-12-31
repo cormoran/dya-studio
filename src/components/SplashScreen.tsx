@@ -3,7 +3,11 @@ import { motion } from "framer-motion";
 import { IconBluetooth, IconUsb, IconDeviceDesktop } from "@tabler/icons-react";
 import { useState, useCallback } from "react";
 import type { MouseEvent } from "react";
-import type { ConnectionMethod } from "../contexts/DeviceConnectionContext";
+import { usbSupport } from "../lib/transport/usb";
+import type {
+  ConnectionContextValue,
+  ConnectionMethod,
+} from "../contexts/DeviceConnectionContext";
 import { ConnectionNoticeDialog } from "./ConnectionNoticeDialog";
 import { hasAcceptedNotice } from "../lib/connectionNoticeStorage";
 import { LanguageToggle } from "./LanguageToggle";
@@ -18,7 +22,7 @@ import githubMarkWhite from "../assets/github/GitHub_Invertocat_White.svg";
 import maintainerAvatar from "../assets/maintainer/cormoran707.jpg";
 
 interface SplashScreenProps {
-  onConnect: (method: ConnectionMethod) => void;
+  onConnect: ConnectionContextValue["onConnect"];
   isConnecting: boolean;
   error: string | null;
   /** Navigate to the standalone release notes page. */
@@ -85,13 +89,17 @@ export function SplashScreen({
   const { t } = useLanguage();
   const { theme } = useTheme();
   const version = getCurrentVersion();
-  const [usbAttempt, setUsbAttempt] = useState(false);
+  const [usbAttempt, setUsbAttempt] = useState<
+    "WebUSB" | "Web Serial" | null | undefined
+  >(undefined);
+  const { transport, serial } = usbSupport();
   const startConnection = useCallback(
-    (method: ConnectionMethod) => {
-      setUsbAttempt(method === "serial");
-      onConnect(method);
+    (method: ConnectionMethod, override?: "Web Serial") => {
+      setUsbAttempt(method === "serial" ? (override ?? transport) : undefined);
+      if (override) onConnect(method, override);
+      else onConnect(method);
     },
-    [onConnect],
+    [onConnect, transport],
   );
   // Dialog state
   const [showNotice, setShowNotice] = useState(false);
@@ -320,6 +328,18 @@ export function SplashScreen({
           <p className="text-sm whitespace-pre-line text-red-500">
             {t(connectionErrorMessage(error))}
           </p>
+          {usbAttempt === "WebUSB" &&
+            error.startsWith("WebUSB claimInterface(") &&
+            serial && (
+              <button
+                type="button"
+                className="mt-2 rounded border px-3 py-2 text-sm text-[var(--color-text)]"
+                disabled={isConnecting}
+                onClick={() => startConnection("serial", "Web Serial")}
+              >
+                {t("Retry with Web Serial")}
+              </button>
+            )}
           <ConnectionErrorDetails key={error} error={error} usb={usbAttempt} />
         </motion.div>
       )}

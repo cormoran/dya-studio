@@ -215,3 +215,43 @@ test("includes USB API availability with the failed manual attempt", async () =>
   );
   Reflect.deleteProperty(navigator, "usb");
 });
+
+test("offers a user-initiated serial retry after Android WebUSB claim failure", () => {
+  const spy = jest
+    .spyOn(navigator, "userAgent", "get")
+    .mockReturnValue("Android Chrome/159");
+  Object.assign(navigator, {
+    usb: { requestDevice: jest.fn() },
+    serial: { requestPort: jest.fn() },
+  });
+  try {
+    const onConnect = jest.fn();
+    const splash = (error: string | null) => (
+      <SplashScreen
+        onConnect={onConnect}
+        isConnecting={false}
+        error={error}
+        onShowReleaseNotes={jest.fn()}
+        onShowDeveloperGuide={jest.fn()}
+      />
+    );
+    const { rerender } = render(splash(null));
+    fireEvent.click(screen.getByLabelText("Connect via USB"));
+    fireEvent.click(screen.getByText("Agree to start"));
+    rerender(
+      splash(
+        "WebUSB claimInterface(1): NetworkError: Unable to claim interface.",
+      ),
+    );
+    expect(onConnect).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Retry with Web Serial"));
+    expect(onConnect).toHaveBeenLastCalledWith("serial", "Web Serial");
+    rerender(splash("Connection timed out"));
+    expect(screen.getByText(/USB: Web Serial /)).toBeInTheDocument();
+    expect(screen.queryByText("Retry with Web Serial")).not.toBeInTheDocument();
+  } finally {
+    spy.mockRestore();
+    Reflect.deleteProperty(navigator, "usb");
+    Reflect.deleteProperty(navigator, "serial");
+  }
+});

@@ -7,18 +7,19 @@ export function ConnectionErrorDetails({
   usb,
 }: {
   error: string;
-  usb: boolean;
+  usb?: "WebUSB" | "Web Serial" | null;
 }) {
   const { t } = useLanguage();
   const [status, setStatus] = useState<"copied" | "failed">();
-  const { transport, webUsb, serial } = usbSupport();
+  const { webUsb, serial } = usbSupport();
   const chrome = navigator.userAgent.match(/Chrome\/\d+/)?.[0];
-  const environment = usb
-    ? [
-        `USB: ${transport ?? "unavailable"} (WebUSB=${webUsb}, Web Serial=${serial})`,
-        `Android=${/\bAndroid\b/i.test(navigator.userAgent)}, ${chrome ?? "Chrome unknown"}, secureContext=${window.isSecureContext}`,
-      ].join("\n")
-    : "";
+  const environment =
+    usb !== undefined
+      ? [
+          `USB: ${usb ?? "unavailable"} (WebUSB=${webUsb}, Web Serial=${serial})`,
+          `Android=${/\bAndroid\b/i.test(navigator.userAgent)}, ${chrome ?? "Chrome unknown"}, secureContext=${window.isSecureContext}`,
+        ].join("\n")
+      : "";
   const report = [error, environment].filter(Boolean).join("\n");
   async function copy() {
     try {

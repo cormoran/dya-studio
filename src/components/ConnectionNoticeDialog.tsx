@@ -161,7 +161,7 @@ export function ConnectionNoticeDialog({
               </p>
               <ConnectionErrorDetails
                 error="WebUSB and Web Serial are not supported in this browser."
-                usb
+                usb={null}
               />
             </div>
           )}

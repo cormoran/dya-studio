@@ -21,14 +21,23 @@ export function usbSupport() {
       : serial
         ? "Web Serial"
         : null;
-  return { webUsb, serial, transport };
+  return { webUsb, serial, transport } as const;
 }
 
 export function isUsbConnectionAvailable() {
   return usbSupport().transport !== null;
 }
 
-export async function connect(): Promise<RpcTransport> {
+export async function connect(override?: "Web Serial"): Promise<RpcTransport> {
+  if (override === "Web Serial") {
+    try {
+      return await connectSerial();
+    } catch (error) {
+      const reason =
+        error instanceof Error && error.cause ? error.cause : error;
+      throw new Error(`Web Serial: ${String(reason)}`, { cause: error });
+    }
+  }
   const { transport } = usbSupport();
   if (transport === "WebUSB") return connectWebUsb();
   if (transport === "Web Serial") return connectSerial();

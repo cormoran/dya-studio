@@ -1265,6 +1265,7 @@ const ja: Record<string, string> = {
   "USB connection unavailable": "USB 接続を利用できません",
   "Open this page over HTTPS in a browser that supports WebUSB or Web Serial.":
     "WebUSB または Web Serial に対応したブラウザーで、このページを HTTPS で開いてください。",
+  "Retry with Web Serial": "Web Serial で再試行",
   "Copy error details": "エラーの詳細をコピー",
   "Select the details below and copy them manually.":
     "下の詳細を選択して手動でコピーしてください。",
@@ -3125,6 +3126,7 @@ const zh: Record<string, string> = {
   "USB connection unavailable": "无法使用 USB 连接",
   "Open this page over HTTPS in a browser that supports WebUSB or Web Serial.":
     "请使用支持 WebUSB 或 Web Serial 的浏览器通过 HTTPS 打开此页面。",
+  "Retry with Web Serial": "使用 Web Serial 重试",
   "Copy error details": "复制错误详情",
   "Select the details below and copy them manually.":
     "请选择下方的详情并手动复制。",
