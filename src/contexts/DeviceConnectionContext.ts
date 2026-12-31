@@ -7,7 +7,7 @@ export interface ConnectionContextValue {
   deviceName: string | undefined;
   /** Transport used by the current connected session. */
   connectionMethod?: ConnectionMethod;
-  onConnect: (method: ConnectionMethod, usbOverride?: "Web Serial") => void;
+  onConnect: (method: ConnectionMethod) => void;
   onDisconnect: () => void;
   isLoading: boolean;
   error: string | null;

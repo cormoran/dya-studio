@@ -18,6 +18,7 @@ type WebUsbEndpointLike = {
 type WebUsbAlternateInterfaceLike = {
   alternateSetting: number;
   interfaceClass: number;
+  interfaceSubclass: number;
   endpoints: WebUsbEndpointLike[];
 };
 
@@ -69,6 +70,7 @@ type WebUsbDeviceLike = {
 type WebUsbCdcEndpoints = {
   interfaceNumber: number;
   alternateSetting: number;
+  controlInterface?: number;
   inEndpoint: WebUsbEndpointLike;
   outEndpoint: WebUsbEndpointLike;
 };
@@ -92,6 +94,7 @@ export async function connect(): Promise<RpcTransport> {
 
   let stage = "requestDevice";
   let selected: WebUsbDeviceLike | undefined;
+  const claimed: number[] = [];
   try {
     const device = await usb.requestDevice({ filters: webUsbCdcFilters });
     selected = device;
@@ -115,7 +118,25 @@ export async function connect(): Promise<RpcTransport> {
     }
 
     stage = `claimInterface(${endpoints.interfaceNumber})`;
-    await device.claimInterface(endpoints.interfaceNumber);
+    try {
+      await device.claimInterface(endpoints.interfaceNumber);
+    } catch (error) {
+      // Android can bind cdc_acm to both interfaces. Chromium recognizes
+      // the ACM control descriptor for driver handoff, not the bulk pair.
+      const control = endpoints.controlInterface;
+      if (
+        control === undefined ||
+        !(error instanceof DOMException) ||
+        error.name !== "NetworkError"
+      )
+        throw error;
+      stage = `claimInterface(${control}) CDC ACM control after data ${endpoints.interfaceNumber} failed`;
+      await device.claimInterface(control);
+      claimed.push(control);
+      stage = `claimInterface(${endpoints.interfaceNumber}) data retry after CDC ACM control ${control}`;
+      await device.claimInterface(endpoints.interfaceNumber);
+    }
+    claimed.push(endpoints.interfaceNumber);
 
     if (endpoints.alternateSetting !== 0) {
       stage = "selectAlternateInterface";
@@ -127,7 +148,7 @@ export async function connect(): Promise<RpcTransport> {
 
     stage = "create streams";
     const abortController = new AbortController();
-    const close = createWebUsbCloseHandler(device, endpoints.interfaceNumber);
+    const close = createWebUsbCloseHandler(device, claimed);
     abortController.signal.addEventListener("abort", () => void close(), {
       once: true,
     });
@@ -148,7 +169,7 @@ export async function connect(): Promise<RpcTransport> {
     };
   } catch (caught) {
     if (selected?.opened)
-      await closeWebUsbDevice(selected).catch((closeError) => {
+      await closeWebUsbDevice(selected, claimed).catch((closeError) => {
         console.warn(
           "Failed to close ZMK WebUSB device after error.",
           closeError,
@@ -184,7 +205,20 @@ function findWebUsbCdcEndpoints(
         outEndpoint,
       };
       candidates.push(candidate);
-      if (alternate.interfaceClass === 0x0a) return candidate;
+      if (alternate.interfaceClass === 0x0a) {
+        // Only use the adjacent ACM control interface of a CDC data pair.
+        const control = configuration?.interfaces.find(
+          (entry) =>
+            entry.interfaceNumber === usbInterface.interfaceNumber - 1 &&
+            entry.alternates.some(
+              (alt) =>
+                alt.alternateSetting === 0 &&
+                alt.interfaceClass === 0x02 &&
+                alt.interfaceSubclass === 0x02,
+            ),
+        );
+        return { ...candidate, controlInterface: control?.interfaceNumber };
+      }
     }
   }
 
@@ -277,33 +311,31 @@ async function writeWebUsbChunks(
   }
 }
 
-function createWebUsbCloseHandler(
-  device: WebUsbDeviceLike,
-  interfaceNumber: number,
-) {
+function createWebUsbCloseHandler(device: WebUsbDeviceLike, claimed: number[]) {
   let closePromise: Promise<void> | null = null;
   return () => {
-    closePromise ??= closeWebUsbDevice(device, interfaceNumber).catch(
-      (caught) => {
-        console.warn("Failed to close ZMK WebUSB device.", caught);
-      },
-    );
+    closePromise ??= closeWebUsbDevice(device, claimed).catch((caught) => {
+      console.warn("Failed to close ZMK WebUSB device.", caught);
+    });
     return closePromise;
   };
 }
 
-async function closeWebUsbDevice(
-  device: WebUsbDeviceLike,
-  interfaceNumber?: number,
-) {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    await delay(attempt === 0 ? 0 : 50);
+async function closeWebUsbDevice(device: WebUsbDeviceLike, claimed: number[]) {
+  await delay(0);
+  // Release data before control. A failed release must not prevent close().
+  for (const number of [...claimed].reverse()) {
+    if (!device.opened) return;
     try {
-      if (interfaceNumber !== undefined) {
-        await device.releaseInterface(interfaceNumber).catch((caught) => {
-          if (!isWebUsbDeviceAlreadyClosed(caught)) throw caught;
-        });
-      }
+      await device.releaseInterface(number);
+    } catch (error) {
+      if (!isWebUsbDeviceAlreadyClosed(error))
+        console.warn("Failed to release WebUSB interface.", error);
+    }
+  }
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    if (attempt > 0) await delay(50);
+    try {
       if (device.opened) await device.close();
       return;
     } catch (caught) {

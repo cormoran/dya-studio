@@ -210,14 +210,14 @@ export function DeviceConnectionProvider({
   }, []);
 
   const handleConnect = useCallback(
-    async (method: ConnectionMethod, usbOverride?: "Web Serial") => {
+    async (method: ConnectionMethod) => {
       let connectFn: () => Promise<RpcTransport>;
       if (method === "ble") {
         connectFn = connectBLE;
       } else if (method === "demo") {
         connectFn = connectDemo;
       } else {
-        connectFn = () => connectUSB(usbOverride);
+        connectFn = connectUSB;
       }
       attemptedMethodRef.current = method;
       setConnectionMethod(method);

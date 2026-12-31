@@ -32,31 +32,6 @@ describe("USB transport selection", () => {
     delete (navigator as NavigatorWithOptionalTransport).usb;
   });
 
-  test("explicit serial retry bypasses WebUSB and retains the browser failure", async () => {
-    const spy = jest
-      .spyOn(navigator, "userAgent", "get")
-      .mockReturnValue(androidChromeUserAgent);
-    try {
-      Object.assign(navigator, {
-        usb: { requestDevice: jest.fn() },
-        serial: { requestPort: jest.fn() },
-      });
-      jest.mocked(connectSerial).mockRejectedValueOnce(
-        new Error("Failed to open the serial port.", {
-          cause: new DOMException("Busy", "NetworkError"),
-        }),
-      );
-      await expect(connect("Web Serial")).rejects.toThrow(
-        "Web Serial: NetworkError: Busy",
-      );
-      expect(connectWebUsb).not.toHaveBeenCalled();
-      await connect();
-      expect(connectWebUsb).toHaveBeenCalledTimes(1);
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
   test("uses WebUSB for Android Chrome", async () => {
     Object.assign(navigator, {
       usb: { requestDevice: jest.fn() },
