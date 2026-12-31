@@ -17,7 +17,9 @@ type WebUsbEndpointLike = {
 
 type WebUsbAlternateInterfaceLike = {
   alternateSetting: number;
+  interfaceName?: string | null;
   interfaceClass: number;
+  interfaceSubclass: number;
   endpoints: WebUsbEndpointLike[];
 };
 
@@ -52,6 +54,16 @@ type WebUsbDeviceLike = {
     interfaceNumber: number,
     alternateSetting: number,
   ) => Promise<void>;
+  controlTransferOut: (
+    setup: {
+      requestType: "class";
+      recipient: "interface";
+      request: number;
+      value: number;
+      index: number;
+    },
+    data?: Uint8Array,
+  ) => Promise<{ status: "ok" | "stall" }>;
   transferIn: (
     endpointNumber: number,
     length: number,
@@ -59,7 +71,7 @@ type WebUsbDeviceLike = {
   transferOut: (
     endpointNumber: number,
     data: Uint8Array,
-  ) => Promise<{ status: "ok" | "stall" }>;
+  ) => Promise<{ status: "ok" | "stall"; bytesWritten?: number }>;
   clearHalt?: (
     direction: "in" | "out",
     endpointNumber: number,
@@ -69,6 +81,7 @@ type WebUsbDeviceLike = {
 type WebUsbCdcEndpoints = {
   interfaceNumber: number;
   alternateSetting: number;
+  controlInterface?: number;
   inEndpoint: WebUsbEndpointLike;
   outEndpoint: WebUsbEndpointLike;
 };
@@ -86,22 +99,56 @@ const webUsbCdcFilters: WebUsbDeviceFilterLike[] = [
   { classCode: 0x0a },
 ];
 
+const closing = new WeakMap<WebUsbDeviceLike, Promise<void>>();
+
+// Mirror the Web Serial port's 12500 baud, 8N1 and assert DTR/RTS.
+// Some devices only implement a subset of ACM. Keep bulk I/O usable.
+async function startCdc(
+  device: WebUsbDeviceLike,
+  index: number,
+  claimed: number[],
+) {
+  if (!claimed.includes(index)) {
+    try {
+      await device.claimInterface(index);
+      claimed.unshift(index);
+    } catch {
+      // Some devices allow only the data interface to be claimed.
+      return false;
+    }
+  }
+  const coding = new Uint8Array(7);
+  new DataView(coding.buffer).setUint32(0, 12500, true);
+  coding[6] = 8;
+  const setup = {
+    requestType: "class",
+    recipient: "interface",
+    index,
+  } as const;
+  await device
+    .controlTransferOut({ ...setup, request: 0x20, value: 0 }, coding)
+    .catch(() => undefined);
+  const signals = await device
+    .controlTransferOut({ ...setup, request: 0x22, value: 3 })
+    .catch(() => undefined);
+  return signals?.status === "ok";
+}
+
 export async function connect(): Promise<RpcTransport> {
   const usb = (navigator as NavigatorWithWebUsb).usb;
   if (!usb) throw new Error("WebUSB is not available in this browser");
 
-  const device = await usb.requestDevice({ filters: webUsbCdcFilters });
-  await device.open().catch((caught) => {
-    if (caught instanceof DOMException && caught.name === "NetworkError") {
-      throw new Error(
-        "Failed to open the WebUSB device. Check the permissions of the device and verify it is not in use by another process.",
-        { cause: caught },
-      );
-    }
-    throw caught;
-  });
-
+  let stage = "requestDevice";
+  let selected: WebUsbDeviceLike | undefined;
+  const claimed: number[] = [];
+  let activeControl: number | undefined;
   try {
+    const device = await usb.requestDevice({ filters: webUsbCdcFilters });
+    await closing.get(device);
+    selected = device;
+    stage = "open";
+    await device.open();
+    stage = "selectConfiguration";
     if (!device.configuration) {
       const configurationValue = device.configurations[0]?.configurationValue;
       if (configurationValue === undefined) {
@@ -110,6 +157,7 @@ export async function connect(): Promise<RpcTransport> {
       await device.selectConfiguration(configurationValue);
     }
 
+    stage = "find CDC endpoints";
     const endpoints = findWebUsbCdcEndpoints(device.configuration);
     if (!endpoints) {
       throw new Error(
@@ -117,22 +165,41 @@ export async function connect(): Promise<RpcTransport> {
       );
     }
 
-    await device.claimInterface(endpoints.interfaceNumber).catch((caught) => {
-      throw new Error(
-        "Failed to claim the CDC interface on the WebUSB device. Check that it is not in use by another app or browser tab.",
-        { cause: caught },
-      );
-    });
+    const control = endpoints.controlInterface;
+    stage = `claimInterface(${endpoints.interfaceNumber})`;
+    try {
+      await device.claimInterface(endpoints.interfaceNumber);
+    } catch (error) {
+      // Android can bind cdc_acm to both interfaces. Chromium recognizes
+      // the ACM control descriptor for driver handoff, not the bulk pair.
+      if (
+        control === undefined ||
+        !(error instanceof DOMException) ||
+        error.name !== "NetworkError"
+      )
+        throw error;
+      stage = `claimInterface(${control}) CDC ACM control after data ${endpoints.interfaceNumber} failed`;
+      await device.claimInterface(control);
+      claimed.push(control);
+      stage = `claimInterface(${endpoints.interfaceNumber}) data retry after CDC ACM control ${control}`;
+      await device.claimInterface(endpoints.interfaceNumber);
+    }
+    claimed.push(endpoints.interfaceNumber);
 
     if (endpoints.alternateSetting !== 0) {
+      stage = "selectAlternateInterface";
       await device.selectAlternateInterface?.(
         endpoints.interfaceNumber,
         endpoints.alternateSetting,
       );
     }
 
+    if (control !== undefined && (await startCdc(device, control, claimed))) {
+      activeControl = control;
+    }
+    stage = "create streams";
     const abortController = new AbortController();
-    const close = createWebUsbCloseHandler(device, endpoints.interfaceNumber);
+    const close = createWebUsbCloseHandler(device, claimed, activeControl);
     abortController.signal.addEventListener("abort", () => void close(), {
       once: true,
     });
@@ -152,20 +219,29 @@ export async function connect(): Promise<RpcTransport> {
       ),
     };
   } catch (caught) {
-    await closeWebUsbDevice(device).catch((closeError) => {
-      console.warn(
-        "Failed to close ZMK WebUSB device after error.",
-        closeError,
+    if (selected?.opened)
+      await closeWebUsbDevice(selected, claimed, activeControl).catch(
+        (closeError) => {
+          console.warn(
+            "Failed to close ZMK WebUSB device after error.",
+            closeError,
+          );
+        },
       );
-    });
-    throw caught;
+    const reason =
+      caught instanceof Error || caught instanceof DOMException
+        ? `${caught.name}: ${caught.message}`
+        : String(caught);
+    throw new Error(`WebUSB ${stage}: ${reason}`, { cause: caught });
   }
 }
 
-function findWebUsbCdcEndpoints(
-  configuration: WebUsbConfigurationLike | null,
-): WebUsbCdcEndpoints | null {
-  const candidates: WebUsbCdcEndpoints[] = [];
+function findWebUsbCdcEndpoints(configuration: WebUsbConfigurationLike | null) {
+  const candidates: (WebUsbCdcEndpoints & {
+    studio: boolean;
+    consolePort: boolean;
+  })[] = [];
+  let fallback: WebUsbCdcEndpoints | undefined;
 
   for (const usbInterface of configuration?.interfaces ?? []) {
     for (const alternate of usbInterface.alternates) {
@@ -183,12 +259,47 @@ function findWebUsbCdcEndpoints(
         inEndpoint,
         outEndpoint,
       };
-      candidates.push(candidate);
-      if (alternate.interfaceClass === 0x0a) return candidate;
+      fallback ??= candidate;
+      if (alternate.interfaceClass === 0x0a) {
+        // Only use the adjacent ACM control interface of a CDC data pair.
+        const control = configuration?.interfaces.find(
+          (entry) =>
+            entry.interfaceNumber === usbInterface.interfaceNumber - 1 &&
+            entry.alternates.some(
+              (alt) =>
+                alt.alternateSetting === 0 &&
+                alt.interfaceClass === 0x02 &&
+                alt.interfaceSubclass === 0x02,
+            ),
+        );
+        const names = [
+          alternate.interfaceName,
+          control?.alternates.find((alt) => alt.alternateSetting === 0)
+            ?.interfaceName,
+        ].join(" ");
+        candidates.push({
+          ...candidate,
+          controlInterface: control?.interfaceNumber,
+          studio: /studio|\brpc\b/i.test(names),
+          consolePort: /console|logging|shell|debug/i.test(names),
+        });
+        break; // alternate settings of one data interface are not separate ports
+      }
     }
   }
 
-  return candidates[0] ?? null;
+  // ZMK USB logging exposes console first and Studio second. Prefer explicit names.
+  candidates.sort((a, b) => a.interfaceNumber - b.interfaceNumber);
+  const usable = candidates.filter((port) => !port.consolePort);
+  const dualAcm =
+    usable.length === 2 &&
+    usable.every((port) => port.controlInterface !== undefined);
+  return (
+    candidates.find((port) => port.studio) ??
+    (dualAcm ? usable[1] : usable[0]) ??
+    candidates[0] ??
+    fallback
+  );
 }
 
 function createWebUsbReadableStream(
@@ -212,6 +323,7 @@ async function pumpWebUsbIn(
   signal: AbortSignal,
   controller: ReadableStreamDefaultController<Uint8Array>,
 ) {
+  let waitingForFrame = true;
   while (!signal.aborted) {
     try {
       const result = await device.transferIn(
@@ -228,7 +340,14 @@ async function pumpWebUsbIn(
         throw new Error(`WebUSB transferIn failed with ${result.status}.`);
       }
       if (result.data?.byteLength) {
-        controller.enqueue(dataViewToUint8Array(result.data));
+        const bytes = dataViewToUint8Array(result.data);
+        // Ignore startup noise only until the first Studio start-of-frame.
+        if (waitingForFrame) {
+          const start = bytes.indexOf(0xab);
+          if (start < 0) continue;
+          waitingForFrame = false;
+          controller.enqueue(bytes.subarray(start));
+        } else controller.enqueue(bytes);
       }
     } catch (caught) {
       if (!signal.aborted) controller.error(caught);
@@ -271,6 +390,13 @@ async function writeWebUsbChunks(
       await device.clearHalt?.("out", endpoint.endpointNumber);
       throw new Error("WebUSB transferOut stalled.");
     }
+    if (
+      result.status === "ok" &&
+      result.bytesWritten !== undefined &&
+      result.bytesWritten !== slice.length
+    ) {
+      throw new Error("Incomplete WebUSB write.");
+    }
     if (result.status !== "ok") {
       throw new Error(`WebUSB transferOut failed with ${result.status}.`);
     }
@@ -279,31 +405,53 @@ async function writeWebUsbChunks(
 
 function createWebUsbCloseHandler(
   device: WebUsbDeviceLike,
-  interfaceNumber: number,
+  claimed: number[],
+  activeControl?: number,
 ) {
   let closePromise: Promise<void> | null = null;
   return () => {
-    closePromise ??= closeWebUsbDevice(device, interfaceNumber).catch(
+    closePromise ??= closeWebUsbDevice(device, claimed, activeControl).catch(
       (caught) => {
         console.warn("Failed to close ZMK WebUSB device.", caught);
       },
     );
+    closing.set(device, closePromise);
     return closePromise;
   };
 }
 
 async function closeWebUsbDevice(
   device: WebUsbDeviceLike,
-  interfaceNumber?: number,
+  claimed: number[],
+  activeControl?: number,
 ) {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    await delay(attempt === 0 ? 0 : 50);
+  await delay(0);
+  if (activeControl !== undefined && device.opened) {
+    await device
+      .controlTransferOut({
+        requestType: "class",
+        recipient: "interface",
+        request: 0x22,
+        value: 0,
+        index: activeControl,
+      })
+      .catch(() => {
+        /* unplugged during cleanup */
+      });
+  }
+  // Release data before control. A failed release must not prevent close().
+  for (const number of [...claimed].reverse()) {
+    if (!device.opened) return;
     try {
-      if (interfaceNumber !== undefined) {
-        await device.releaseInterface(interfaceNumber).catch((caught) => {
-          if (!isWebUsbDeviceAlreadyClosed(caught)) throw caught;
-        });
-      }
+      await device.releaseInterface(number);
+    } catch (error) {
+      if (!isWebUsbDeviceAlreadyClosed(error))
+        console.warn("Failed to release WebUSB interface.", error);
+    }
+  }
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    if (attempt > 0) await delay(50);
+    try {
       if (device.opened) await device.close();
       return;
     } catch (caught) {

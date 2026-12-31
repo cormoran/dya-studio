@@ -170,3 +170,23 @@ test.each([
     expect(callback).toHaveBeenCalledTimes(1);
   },
 );
+
+test("copies visible error details and offers manual selection on clipboard rejection", async () => {
+  const writeText = jest
+    .fn()
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error("denied"));
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  render(localizedSplash("ja", serialError));
+  fireEvent.click(screen.getByText("エラーの詳細"));
+  const copy = screen.getByText("エラーの詳細をコピー");
+  fireEvent.click(copy);
+  expect(await screen.findByText("コピーしました！")).toBeInTheDocument();
+  expect(writeText).toHaveBeenCalledWith(serialError);
+  fireEvent.click(copy);
+  expect(await screen.findByText(/手動でコピー/)).toBeInTheDocument();
+  expect(screen.getByText(serialError)).toBeVisible();
+});

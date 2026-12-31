@@ -1,6 +1,10 @@
 /** Map transport wording at the presentation boundary; retain the raw error for diagnostics. */
 export function connectionErrorMessage(error: string): string {
+  if (/^WebUSB requestDevice: NotFoundError/.test(error)) {
+    return "No USB device was selected. If the keyboard was missing, check the USB cable and USB permissions, then try again.";
+  }
   if (
+    /^WebUSB (open:|claimInterface\()/.test(error) ||
     /failed to (?:open (?:the )?(?:serial port|webusb device)|claim the CDC interface)|port.*already open|device.*in use/i.test(
       error,
     )

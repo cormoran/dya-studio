@@ -8,7 +8,6 @@ import {
 
 jest.mock("@cormoran/zmk-studio-react-hook", () => ({
   connectSerial: jest.fn(),
-  isWebSerialSupported: jest.fn(() => "serial" in navigator),
 }));
 
 jest.mock("../webUsb", () => ({
@@ -33,6 +32,10 @@ describe("USB transport selection", () => {
   });
 
   test("uses WebUSB for Android Chrome", async () => {
+    Object.assign(navigator, {
+      usb: { requestDevice: jest.fn() },
+      serial: { requestPort: jest.fn() },
+    });
     await connectWithUserAgent(androidChromeUserAgent);
 
     expect(connectWebUsb).toHaveBeenCalledTimes(1);
@@ -40,10 +43,30 @@ describe("USB transport selection", () => {
   });
 
   test("uses Web Serial for non-Android Chrome", async () => {
+    Object.assign(navigator, {
+      usb: { requestDevice: jest.fn() },
+      serial: { requestPort: jest.fn() },
+    });
     await connectWithUserAgent(desktopChromeUserAgent);
 
     expect(connectSerial).toHaveBeenCalledTimes(1);
     expect(connectWebUsb).not.toHaveBeenCalled();
+  });
+
+  test("falls back to WebUSB when Chrome reports a desktop UA without Web Serial", async () => {
+    Object.assign(navigator, { usb: { requestDevice: jest.fn() } });
+    expect(isUsbConnectionAvailable()).toBe(true);
+    await connectWithUserAgent(desktopChromeUserAgent);
+    expect(connectWebUsb).toHaveBeenCalledTimes(1);
+  });
+
+  test("uses Web Serial on Android when WebUSB is unavailable", async () => {
+    Object.assign(navigator, {
+      serial: { requestPort: jest.fn() },
+      usb: undefined,
+    });
+    await connectWithUserAgent(androidChromeUserAgent);
+    expect(connectSerial).toHaveBeenCalledTimes(1);
   });
 
   test("detects Android Chrome user agents", () => {
