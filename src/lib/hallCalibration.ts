@@ -28,6 +28,7 @@ export type Sensor = {
 };
 type Half = Omit<Snapshot, "sensors" | "levels"> & {
   keys: Map<number, Sensor>;
+  release?: Map<number, { low: number; high: number }>;
   time: number;
 };
 export type Halves = Partial<Record<number, Half>>;
@@ -62,11 +63,40 @@ export function mergeDiagnostics(
       ? prior.keys
       : undefined,
   );
+  // Only attribute EINVAL to release when we saw the measurement itself.
+  // The driver also uses EINVAL for rejected configuration writes.
+  const recent =
+    prior &&
+    prior.layout === layout &&
+    prior.count === count &&
+    prior.token === token &&
+    time - prior.time < 1800
+      ? prior
+      : undefined;
+  const release =
+    phase === 2
+      ? new Map(
+          recent?.phase === 2 && recent.target === target
+            ? recent.release
+            : undefined,
+        )
+      : phase === 0 && result === -22
+        ? recent?.release
+        : undefined;
   const data = new DataView(sensors.buffer, sensors.byteOffset, sensors.length);
   for (let i = 0; i < sensors.length; i += 12) {
-    keys.set(page.firstKey + i / 12, {
+    const id = page.firstKey + i / 12;
+    const raw = data.getUint16(i, true);
+    if (phase === 2 && release && (!target || target === id)) {
+      const prev = release.get(id);
+      release.set(id, {
+        low: Math.min(prev?.low ?? raw, raw),
+        high: Math.max(prev?.high ?? raw, raw),
+      });
+    }
+    keys.set(id, {
       time,
-      raw: data.getUint16(i, true),
+      raw,
       up: data.getUint16(i + 2, true),
       down: data.getUint16(i + 4, true),
       position: sensors[i + 6],
@@ -91,6 +121,7 @@ export function mergeDiagnostics(
       pendingKey,
       minSpan,
       keys,
+      release,
       time,
     },
   };
@@ -101,4 +132,15 @@ export function calibrationPair(up: number, down: number, minSpan: number) {
     return;
   const pair = Uint8Array.of(up >> 4, down >> 4);
   if (Math.abs(pair[0] - pair[1]) * 16 >= Math.max(1, minSpan)) return pair;
+}
+
+// Diagnostic pages are sampled much less often than the scanner runs.
+// A clean page cannot rule out a transient between notifications.
+export function releaseSuspects(side: Half) {
+  return Array.from(side.release ?? [])
+    .filter(
+      ([, range]) =>
+        range.low === 0 || range.high >= 4095 || range.high - range.low > 32,
+    )
+    .map(([id]) => id);
 }

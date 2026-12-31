@@ -3,7 +3,12 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useLanguage } from "../hooks/useLanguage";
 import { useConnection } from "../hooks/useConnection";
 import { useHallCalibration } from "../hooks/useHallCalibration";
-import { calibrationPair, midpoint, type Sensor } from "../lib/hallCalibration";
+import {
+  releaseSuspects,
+  calibrationPair,
+  midpoint,
+  type Sensor,
+} from "../lib/hallCalibration";
 
 const button =
   "rounded-lg border border-[var(--color-border)] px-3 py-2 hover:border-[var(--color-electric)] disabled:opacity-40";
@@ -52,6 +57,8 @@ export function HallCalibration({
   const progress = required.filter(done).length;
   const measuring = side?.phase === 3;
   const current = fresh(side);
+  const suspects =
+    side?.result === -22 && side.release ? releaseSuspects(side) : undefined;
   function start(key: number) {
     void run(first, "startCalibration", { firstKey: first, key, layout });
   }
@@ -119,8 +126,24 @@ export function HallCalibration({
               <>
                 {!!side.result && (
                   <p role="alert">
-                    {t("Calibration failed. Check the sensors and try again.")}{" "}
+                    {suspects
+                      ? t(
+                          "Release measurement failed. Keep all keys up for 0.5 s after starting. If it repeats, try one key at a time.",
+                        )
+                      : t(
+                          "Calibration failed. Check the sensors and try again.",
+                        )}{" "}
                     ({side.result})
+                    {suspects && (
+                      <span className="block text-xs">
+                        {suspects.length
+                          ? t(
+                              "Possible unstable keys in received samples: {{keys}}",
+                              { keys: suspects.join(", ") },
+                            )
+                          : t("The received samples did not identify a key.")}
+                      </span>
+                    )}
                   </p>
                 )}
                 {!!side.pendingKey && !active && (
