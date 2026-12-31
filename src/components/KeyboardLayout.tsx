@@ -1,3 +1,4 @@
+import type { useHallScan } from "../hooks/useHallScan";
 /**
  * KeyboardLayout Component
  *
@@ -34,6 +35,8 @@ const MIN_SCALE = 0.8;
 const MAX_SCALE = 1.2;
 
 interface KeyboardLayoutProps {
+  hall?: ReturnType<typeof useHallScan>["current"];
+  onEditHall?: (position: number) => void;
   /** Physical layout configuration */
   layout: PhysicalLayout;
   /** Current layer to display */
@@ -146,6 +149,8 @@ export function KeyboardLayout({
   keyboardLayout,
   modules = [],
   highlightedKeys,
+  hall,
+  onEditHall,
   runtimeMacros = [],
   ariaLabel,
   combos = [],
@@ -359,6 +364,8 @@ export function KeyboardLayout({
       >
         {layout.keys.map((key, position) => {
           const binding = layer.bindings[position];
+          const sensor = hall?.keys.get(position);
+          const extra = sensor?.value.extra;
           const modified = isBindingModified(layer.id, position);
           const originalKnown =
             isBindingOriginalKnown?.(layer.id, position) ?? true;
@@ -385,6 +392,20 @@ export function KeyboardLayout({
               key={position}
               attrs={adjustedKey}
               keyPosition={position}
+              hall={
+                sensor && hall?.session && onEditHall
+                  ? {
+                      ...sensor,
+                      levels: hall.session.levels,
+                      extraName: extra
+                        ? behaviors.has(extra.behaviorId)
+                          ? getKeyLongDisplayName(position, extra)
+                          : getBindingDescription(extra)
+                        : undefined,
+                      edit: () => onEditHall(position),
+                    }
+                  : undefined
+              }
               binding={binding}
               isModified={modified}
               isOriginalKnown={originalKnown}

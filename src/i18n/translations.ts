@@ -12,6 +12,34 @@ export const languageLabels: Record<Language, string> = {
 };
 
 const ja: Record<string, string> = {
+  "Magnetic switches": "磁気スイッチ",
+  "Edit triggers": "トリガーを編集",
+  "Global threshold": "共通閾値",
+  "Use global threshold": "共通閾値を使う",
+  "Primary threshold": "通常動作の閾値",
+  "Extra threshold": "追加動作の閾値",
+  "Extra behavior": "追加動作",
+  "Remove extra behavior": "追加動作を削除",
+  "Choose two different thresholds.":
+    "通常動作と追加動作には異なる閾値を指定してください。",
+  "Switch settings apply across layers.":
+    "スイッチの設定は全レイヤー共通です。",
+  "Apply saves immediately on the keyboard.":
+    "「適用」でキーボードにすぐ保存されます。",
+  "Changes last until the keyboard restarts.":
+    "変更はキーボードを再起動するまで有効です。",
+  "Could not apply magnetic switch settings.":
+    "磁気スイッチの設定を適用できませんでした。",
+  "Could not load magnetic switch data.":
+    "磁気スイッチのデータを取得できませんでした。",
+  "Release the magnetic keys and try again.":
+    "磁気スイッチから指を離して再試行してください。",
+  "An extra trigger already uses this threshold.":
+    "追加動作と同じ閾値です。別の値を選んでください。",
+  "Storage full. Clear individual magnetic switch settings.":
+    "保存領域が不足しています。不要なキー別設定を解除してください。",
+  "Check the magnetic switch settings and try again.":
+    "磁気スイッチの設定を確認して再試行してください。",
   "only for hardware with a rotary encoder":
     "ロータリーエンコーダー搭載機種のみ",
   "only for supported pointing hardware; include inertia where supported":
@@ -2028,6 +2056,25 @@ const ja: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Magnetic switches": "磁轴",
+  "Edit triggers": "编辑触发设置",
+  "Global threshold": "全局阈值",
+  "Use global threshold": "使用全局阈值",
+  "Primary threshold": "主要触发阈值",
+  "Extra threshold": "额外触发阈值",
+  "Extra behavior": "额外行为",
+  "Remove extra behavior": "移除额外行为",
+  "Choose two different thresholds.": "请设置两个不同的阈值。",
+  "Switch settings apply across layers.": "磁轴设置适用于所有层。",
+  "Apply saves immediately on the keyboard.": "点击应用后立即保存到键盘。",
+  "Changes last until the keyboard restarts.": "更改在键盘重启前有效。",
+  "Could not apply magnetic switch settings.": "无法应用磁轴设置。",
+  "Could not load magnetic switch data.": "无法读取磁轴数据。",
+  "Release the magnetic keys and try again.": "请松开磁轴后重试。",
+  "An extra trigger already uses this threshold.": "此阈值与额外行为冲突。",
+  "Storage full. Clear individual magnetic switch settings.":
+    "存储已满。请清除不需要的单键设置。",
+  "Check the magnetic switch settings and try again.": "请检查磁轴设置并重试。",
   "only for hardware with a rotary encoder": "仅限配有旋转编码器的硬件",
   "only for supported pointing hardware; include inertia where supported":
     "仅限受支持的指针设备，支持时启用惯性",

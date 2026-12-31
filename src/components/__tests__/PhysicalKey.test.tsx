@@ -5,6 +5,7 @@
  */
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HallLevels } from "../../hooks/useHallScan";
 import { PhysicalKey } from "../PhysicalKey";
 
 const attrs = { width: 100, height: 100, x: 0, y: 0, r: 0, rx: 0, ry: 0 };
@@ -181,4 +182,27 @@ describe("PhysicalKey — label fitting", () => {
       expect(screen.getByText("A")).toHaveStyle({ whiteSpace: "nowrap" });
     },
   );
+});
+
+it("fills from the bottom and switches colors at both magnetic thresholds, including an earlier extra", () => {
+  const levels = new HallLevels();
+  renderKey({
+    hall: {
+      levels,
+      id: 42,
+      value: { primary: 70, extra: { threshold: 20 } },
+      extraName: "Shift",
+      edit: jest.fn(),
+    },
+  });
+  const button = screen.getByRole("button", { name: "Key position 0: A" });
+  function sample(n: number) {
+    act(() => levels.update(41, Uint8Array.of(0, n)));
+    return button.style.backgroundImage;
+  }
+  expect(sample(19)).toMatch(/to top.*56, *189, *248.*19%/);
+  expect(sample(20)).toMatch(/16, *185, *129.*20%/);
+  expect(sample(70)).toMatch(/249, *115, *22.*70%/);
+  expect(sample(100)).toContain("100%");
+  expect(sample(0)).toBe("");
 });

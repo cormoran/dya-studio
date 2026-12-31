@@ -4,7 +4,15 @@
  * Renders a single key in the physical keyboard layout.
  * Supports positioning, rotation, sizing, and interactive states.
  */
-import { useState, useMemo, useRef, useLayoutEffect } from "react";
+import type { HallLevels } from "../hooks/useHallScan";
+import type { Thresholds } from "../proto/cormoran/hall/hall";
+import {
+  useSyncExternalStore,
+  useState,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+} from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   IconArrowBigUp,
@@ -24,7 +32,15 @@ import { useLanguage } from "../hooks/useLanguage";
 // Base unit size for 1U key in pixels at scale 1.0
 const BASE_UNIT_SIZE = 54;
 
+const noSubscription = () => () => {};
 interface PhysicalKeyProps {
+  hall?: {
+    id: number;
+    value: Thresholds;
+    levels: HallLevels;
+    extraName?: string;
+    edit: () => void;
+  };
   /** Physical attributes of the key (position, size, rotation) */
   attrs: KeyPhysicalAttrs;
   /** Key position index in the layout */
@@ -90,8 +106,22 @@ export function PhysicalKey({
   onResetToDefault,
   scale = 1.0,
   combos = [],
+  hall,
 }: PhysicalKeyProps) {
   const { t } = useLanguage();
+  const level = useSyncExternalStore(
+    hall?.levels.subscribe ?? noSubscription,
+    () => hall?.levels.get(hall.id) ?? 0,
+  );
+  const stages = hall
+    ? Number(level >= hall.value.primary) +
+      Number(level >= (hall.value.extra?.threshold ?? Infinity))
+    : 0;
+  const fill = [
+    "rgba(56,189,248,.38)",
+    "rgba(16,185,129,.48)",
+    "rgba(249,115,22,.54)",
+  ][stages];
   const [isHovered, setIsHovered] = useState(false);
   const keyRef = useRef<HTMLButtonElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -217,6 +247,13 @@ export function PhysicalKey({
       onClick={onClick}
       aria-label={accessibleName}
       aria-current={isSelected ? "true" : undefined}
+      style={
+        level
+          ? {
+              backgroundImage: `linear-gradient(to top, ${fill} ${level}%, transparent ${level}%)`,
+            }
+          : undefined
+      }
       data-key-position={keyPosition}
       data-binding-label={longDisplayName || displayName}
     >
@@ -291,7 +328,7 @@ export function PhysicalKey({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <Tooltip.Provider delayDuration={200} disableHoverableContent>
+      <Tooltip.Provider delayDuration={200} disableHoverableContent={!hall}>
         <Tooltip.Root>
           <Tooltip.Trigger asChild>{keyContent}</Tooltip.Trigger>
           <Tooltip.Portal>
@@ -300,6 +337,28 @@ export function PhysicalKey({
               sideOffset={5}
             >
               <div className="space-y-1">
+                {hall && (
+                  <button
+                    type="button"
+                    onClick={hall.edit}
+                    className="block text-left rounded border border-[var(--color-border)] p-2 w-full hover:border-[var(--color-electric)]"
+                  >
+                    <span className="block font-semibold text-[var(--color-electric)]">
+                      {t("Magnetic switches")} · {level}%
+                    </span>
+                    <span className="block">
+                      {hall.value.primary}% · {longDisplayName || displayName}
+                    </span>
+                    {hall.value.extra && (
+                      <span className="block">
+                        {hall.value.extra.threshold}% · {hall.extraName}
+                      </span>
+                    )}
+                    <span className="block underline">
+                      {t("Edit triggers")}
+                    </span>
+                  </button>
+                )}
                 {/* Always show displayName */}
                 <div>
                   <span className="font-medium">

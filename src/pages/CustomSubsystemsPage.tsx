@@ -23,6 +23,7 @@ import { DEVICE_INFO_SUBSYSTEM_IDENTIFIER } from "../hooks/useDeviceInfo";
 import { WATCHDOG_SUBSYSTEM_IDENTIFIER } from "../hooks/useWatchdog";
 import { PMW3610_SUBSYSTEM_IDENTIFIER } from "../hooks/usePmw3610";
 import { CUSTOM_SETTINGS_IDENTIFIER } from "../hooks/useCustomSettings";
+import { HALL_IDENTIFIER } from "../hooks/useHallScan";
 import { INPUT_STREAM_IDENTIFIER } from "../hooks/useInputStream";
 import { PHYSICAL_LAYOUTS_IDENTIFIERS } from "../hooks/usePhysicalLayoutModules";
 import { KSCAN_DIAGNOSTICS_SUBSYSTEM_IDENTIFIER } from "../hooks/useKscanDiagnostics";
@@ -46,6 +47,7 @@ const SUPPORTED_SUBSYSTEM_IDENTIFIERS = new Set<string>([
   PMW3610_SUBSYSTEM_IDENTIFIER,
   CUSTOM_SETTINGS_IDENTIFIER,
   INPUT_STREAM_IDENTIFIER,
+  HALL_IDENTIFIER,
   ...PHYSICAL_LAYOUTS_IDENTIFIERS,
   KSCAN_DIAGNOSTICS_SUBSYSTEM_IDENTIFIER,
   RUNTIME_COMBO_IDENTIFIER,

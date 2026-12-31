@@ -1,0 +1,104 @@
+syntax = "proto3";
+package cormoran.hall;
+
+// Key 0 selects the global defaults. Only individual keys can be cleared.
+message GetRequest { uint32 key = 1; }
+
+message Extra {
+    uint32 threshold = 1;
+    uint32 behavior_id = 2;
+    uint32 param1 = 3;
+    uint32 param2 = 4;
+}
+
+message SetRequest {
+    uint32 key = 1;
+    uint32 primary = 2; // Zero inherits the global threshold for an individual key.
+    Extra extra = 4;
+}
+
+message ClearRequest { uint32 key = 1; }
+
+message StreamRequest {
+    bool enabled = 1;
+    uint32 floor = 2;
+}
+
+message DiagnosticsRequest {
+    bool enabled = 1;
+    bool positions_only = 2;
+}
+message DiagnosticsResponse {}
+
+message StartCalibrationRequest { uint32 first_key = 1; }
+message StartCalibrationResponse {}
+
+message SaveCalibrationRequest { uint32 first_key = 1; }
+message SaveCalibrationResponse {}
+
+message CancelCalibrationRequest { uint32 first_key = 1; }
+message CancelCalibrationResponse {}
+
+message Request {
+    reserved 1 to 6; // Former flat request.
+    oneof request_type {
+        GetRequest get = 7;
+        SetRequest set = 8;
+        ClearRequest clear = 9;
+        StreamRequest stream = 10;
+        DiagnosticsRequest diagnostics = 12;
+        StartCalibrationRequest start_calibration = 13;
+        SaveCalibrationRequest save_calibration = 14;
+        CancelCalibrationRequest cancel_calibration = 15;
+    }
+}
+
+// Effective values after the operation, including inherited defaults.
+message Thresholds {
+    uint32 primary = 1;
+    uint32 global_primary = 2;
+    bool primary_overridden = 5;
+    Extra extra = 6;
+    bool overridden = 3;
+    bool persistent = 4;
+}
+
+message GetResponse { Thresholds thresholds = 1; }
+
+message SetResponse { Thresholds thresholds = 1; }
+
+message ClearResponse { Thresholds thresholds = 1; }
+
+message StreamResponse {
+    bool enabled = 1;
+    uint32 floor = 2;
+}
+
+message ErrorResponse { int32 code = 1; }
+
+message Response {
+    reserved 1 to 5; // Former flat response.
+    oneof response_type {
+        GetResponse get = 7;
+        SetResponse set = 8;
+        ClearResponse clear = 9;
+        StreamResponse stream = 10;
+        DiagnosticsResponse diagnostics = 12;
+        StartCalibrationResponse start_calibration = 13;
+        SaveCalibrationResponse save_calibration = 14;
+        CancelCalibrationResponse cancel_calibration = 15;
+        ErrorResponse error = 11;
+    }
+}
+
+message Snapshot {
+    uint32 first_key = 1;
+    bytes levels = 2;
+    // Diagnostic pages carry up to eight 10-byte records instead of levels.
+    bytes sensors = 3;
+    uint32 phase = 4;
+    uint32 count = 5;
+    int32 result = 6;
+    uint32 layout = 7;
+    bool saved = 8;
+}
