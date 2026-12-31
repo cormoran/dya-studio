@@ -24,7 +24,11 @@ import { formatBehaviorBinding } from "../lib/behaviorMetadata";
 import type { KeyboardLayoutType } from "../lib/keyboardLayouts";
 import type { Combo } from "../hooks/useRuntimeCombo";
 import { hasLayer } from "./macroCombo/comboUtils";
-import { adjacentComboCenter, comboPreviewCenter } from "./comboPreview";
+import {
+  adjacentComboCenter,
+  comboPreviewCenter,
+  extraBindingSlot,
+} from "./comboPreview";
 import { useComboDrag } from "./useComboDrag";
 import { useLanguage } from "../hooks/useLanguage";
 
@@ -350,6 +354,10 @@ export function KeyboardLayout({
     number: comboNumbers.get(combo.index) ?? 1,
   }));
 
+  const centers = comboLabels.flatMap(
+    ({ combo, center }) =>
+      (drag?.index === combo.index ? drag.center : center) ?? [],
+  );
   return (
     <div
       ref={containerRef}
@@ -400,6 +408,9 @@ export function KeyboardLayout({
                   ? {
                       ...sensor,
                       levels: hall.session.levels,
+                      slot: extra
+                        ? extraBindingSlot(key, centers, BASE_UNIT_SIZE * scale)
+                        : undefined,
                       extraName: extra
                         ? behaviors.has(extra.behaviorId)
                           ? getKeyLongDisplayName(position, extra)

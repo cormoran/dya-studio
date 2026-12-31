@@ -114,3 +114,48 @@ export function comboDropPositions(
     return overlaps ? [position] : [];
   });
 }
+
+/** Widest unobstructed interval along the bottom of a key, in local CSS pixels. */
+export function extraBindingSlot(
+  key: KeyPhysicalAttrs,
+  centers: Point[],
+  unit: number,
+) {
+  const px = unit / 100;
+  const width = Math.max(20, key.width * px);
+  const height = Math.max(20, key.height * px);
+  const angle = (key.r * Math.PI) / 18000;
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  // Project the axis-aligned 0.5U combo squares onto the key's local axes.
+  const radius = unit * 0.25 * (Math.abs(cos) + Math.abs(sin)) + 1;
+  // Prefer the bottom, away from the combo badges. A vertical combo
+  // can occupy the entire bottom edge of a small key.
+  for (const top of [false, true]) {
+    let gaps = [[4, width - 4]];
+    for (const center of centers) {
+      const dx = center.x - key.rx,
+        dy = center.y - key.ry;
+      const x = (key.rx + dx * cos + dy * sin - key.x) * px;
+      const y = (key.ry - dx * sin + dy * cos - key.y) * px;
+      const edge = top ? y : height - y;
+      if (edge - radius > 17 || edge + radius < 4) continue;
+      gaps = gaps
+        .flatMap(([left, right]) => [
+          [left, Math.min(right, x - radius)],
+          [Math.max(left, x + radius), right],
+        ])
+        .filter(([left, right]) => right > left);
+    }
+    const gap = gaps.sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
+    if (!gap || gap[1] - gap[0] < 7) continue;
+    const [left, right] = gap;
+    return {
+      left: left - 3,
+      width: right - left,
+      compact: top || width < 44 || height < 40 || right - left < 15,
+      top,
+    };
+  }
+  return undefined;
+}

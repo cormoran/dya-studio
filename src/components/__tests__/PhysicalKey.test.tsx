@@ -232,6 +232,18 @@ describe("Key preview touch details", () => {
     });
     const key = screen.getByRole("button", { name: "Key position 0: A" });
     tap(key);
+    expect(props.onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    function hold() {
+      jest.useFakeTimers();
+      touch(key, "pointerdown");
+      act(() => jest.advanceTimersByTime(550));
+      touch(key, "pointerup");
+      fireEvent.click(key);
+      jest.useRealTimers();
+    }
+    props.onClick.mockClear();
+    hold();
     expect(props.onClick).not.toHaveBeenCalled();
     const details = await screen.findByRole("dialog");
     expect(details).toHaveTextContent(
@@ -241,7 +253,7 @@ describe("Key preview touch details", () => {
     fireEvent.click(screen.getByText("Edit triggers"));
     expect(edit).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
-    tap(key);
+    hold();
     fireEvent.click(screen.getByText("Edit binding"));
     expect(props.onClick).toHaveBeenCalledTimes(1);
     fireEvent.click(key);
@@ -269,3 +281,25 @@ describe("Key preview touch details", () => {
     }
   });
 });
+
+it.each([true, false])(
+  "keeps Tap Dance and combo labels separate from the extra trigger (compact=%s)",
+  (compact) => {
+    const { container } = renderKey({
+      displayName: "TD 2",
+      combos: [{ index: 0, showBadge: true, badgeNumber: 3, label: "Esc" }],
+      hall: {
+        levels: new HallLevels(),
+        id: 1,
+        value: { primary: 25, extra: { threshold: 75 } },
+        extraName: "LShift",
+        slot: { left: 1, width: 50, compact, top: false },
+      },
+    });
+    expect(screen.getByText("TD 2")).toBeVisible();
+    expect(screen.getByText("3")).toBeVisible();
+    const extra = container.querySelector("[data-hall-extra]")!;
+    expect(extra.querySelector("svg")).toBeInTheDocument();
+    expect(extra.textContent).toBe(compact ? "" : "LShift");
+  },
+);

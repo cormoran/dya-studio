@@ -19,6 +19,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   IconAdjustmentsHorizontal,
   IconPencil,
+  IconMagnet,
   IconArrowBigUp,
   IconBrandWindows,
   IconChevronUp,
@@ -44,6 +45,7 @@ interface PhysicalKeyProps {
     value: Thresholds;
     levels: HallLevels;
     extraName?: string;
+    slot?: { left: number; width: number; compact: boolean; top: boolean };
     edit: () => void;
   };
   /** Physical attributes of the key (position, size, rotation) */
@@ -162,6 +164,12 @@ export function PhysicalKey({
   }, [attrs, scale]);
 
   const legend = getKanaLegend(displayName);
+  const slot = hall?.slot;
+  const showExtraName =
+    slot &&
+    !slot.compact &&
+    !(isHovered && (isModified || isChangedFromDefault));
+  const extraLabel = useRef<HTMLSpanElement>(null);
 
   // Calculate dynamic font size based on scale
   const fontSize = useMemo(() => {
@@ -183,6 +191,10 @@ export function PhysicalKey({
       const availableWidth = label.clientWidth;
       if (availableWidth <= 0) return;
 
+      const extra = extraLabel.current;
+      if (extra)
+        extra.style.visibility =
+          extra.scrollWidth > extra.clientWidth ? "hidden" : "visible";
       label.style.fontSize = `${fontSize}px`;
       content.style.display = "inline-block";
       content.style.whiteSpace = "nowrap";
@@ -223,7 +235,15 @@ export function PhysicalKey({
       themeObserver.disconnect();
       document.fonts?.removeEventListener("loadingdone", fitLabel);
     };
-  }, [fontSize, minFontSize, displayName]);
+  }, [
+    fontSize,
+    minFontSize,
+    displayName,
+    hall?.extraName,
+    slot?.width,
+    slot?.compact,
+    showExtraName,
+  ]);
 
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const touch = useRef(false);
@@ -317,9 +337,8 @@ export function PhysicalKey({
       }}
       onClick={(event) => {
         cancelHold();
-        if (touch.current && (hall || held.current)) {
+        if (touch.current && held.current) {
           event.preventDefault();
-          if (!held.current) openDetails(event.currentTarget);
         } else onClick();
         touch.current = false;
       }}
@@ -327,7 +346,11 @@ export function PhysicalKey({
         touch.current = false;
       }}
       data-hall={hall ? "" : undefined}
-      aria-haspopup={hall ? "dialog" : undefined}
+      aria-description={
+        hall?.value.extra
+          ? t("Extra behavior") + " · " + hall.extraName
+          : undefined
+      }
       aria-label={accessibleName}
       aria-current={isSelected ? "true" : undefined}
       style={
@@ -366,7 +389,10 @@ export function PhysicalKey({
                 : "text-[var(--color-text)]"
           }
         `}
-        style={{ fontSize: `${fontSize}px` }}
+        style={{
+          fontSize: `${fontSize}px`,
+          marginBottom: slot && !slot.compact ? 9 : undefined,
+        }}
         title={hall ? undefined : displayName}
       >
         <span
@@ -385,6 +411,39 @@ export function PhysicalKey({
           )}
         </span>
       </span>
+
+      {slot && hall?.value.extra && (
+        <span
+          aria-hidden="true"
+          data-hall-extra=""
+          className="pointer-events-none absolute flex items-center gap-0.5 text-[10px] leading-[11px] font-medium text-[var(--color-text-secondary)]"
+          style={{
+            left: slot.left,
+            width: slot.width,
+            top: slot.top ? 1 : undefined,
+            bottom: slot.top ? undefined : 2,
+            justifyContent: slot.top
+              ? "flex-end"
+              : slot.compact
+                ? "flex-start"
+                : "center",
+          }}
+        >
+          <IconMagnet
+            size={Math.min(slot.width, slot.compact ? 10 : 12)}
+            stroke={2.3}
+            className="shrink-0"
+          />
+          {showExtraName && (
+            <span
+              ref={extraLabel}
+              className="min-w-0 overflow-hidden whitespace-nowrap"
+            >
+              {hall.extraName}
+            </span>
+          )}
+        </span>
+      )}
 
       {/* Modified indicator */}
       {isModified && (
