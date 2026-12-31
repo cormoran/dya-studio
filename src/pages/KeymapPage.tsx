@@ -1,3 +1,5 @@
+import { useHallScan } from "../hooks/useHallScan";
+import { HallEditor } from "../components/HallEditor";
 import type { AiKeyboard } from "../lib/aiKeyboard";
 import {
   MacroItemPreview,
@@ -314,6 +316,52 @@ export function KeymapPage({
     [macroEditor, requireUnlocked, runtimeMacro.macros],
   );
 
+  const [hallOnlyStream, setHallOnlyStream] = useState(false);
+  const streaming = inputStream.isAvailable
+    ? inputStream.isEnabled
+    : hallOnlyStream;
+  const hall = useHallScan(
+    isTabActive &&
+      !locked &&
+      connection.isConnected &&
+      keymap.isFullyLoaded &&
+      !!currentLayout,
+    keymap.physicalLayouts?.activeLayoutIndex ?? 0,
+    currentLayout?.keys.length ?? 0,
+    streaming,
+  );
+  const [hallTarget, setHallTarget] = useState<{
+    session: typeof hall.session;
+    position: number | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!hall.session) setHallOnlyStream(false);
+  }, [hall.session]);
+  const hallPosition = hallTarget?.position;
+  const hallKey =
+    hallPosition != null ? hall.current?.keys.get(hallPosition) : undefined;
+  const hallValue =
+    hallPosition === null ? hall.current?.global : hallKey?.value;
+  const hallLabel =
+    hallPosition == null
+      ? t("Global threshold")
+      : t("Key position {{position}}: {{binding}}", {
+          position: hallPosition,
+          binding: formatBehaviorBinding(
+            currentLayer?.bindings[hallPosition],
+            keymap.behaviors.get(
+              currentLayer?.bindings[hallPosition]?.behaviorId ?? -1,
+            ) ?? null,
+            {
+              layers: layersForSelector,
+              keyboardLayout: keyboardLayoutContext.layout,
+              runtimeMacros: runtimeMacro.macros,
+            },
+          ),
+        });
+  function editHall(position: number | null) {
+    if (requireUnlocked()) setHallTarget({ session: hall.session, position });
+  }
   // Get current binding for selected key
   const currentBinding = useMemo(() => {
     if (selectedKeyPosition === null || !currentLayer) return null;
@@ -1153,6 +1201,14 @@ export function KeymapPage({
             <p className="text-sm text-red-400">{t(keymap.error)}</p>
           </div>
         )}
+        {hall.error && (
+          <div role="alert" className="glass-card p-3 mb-3 text-sm">
+            {t("Could not load magnetic switch data.")}{" "}
+            <button type="button" className="underline" onClick={hall.retry}>
+              {t("Retry")}
+            </button>
+          </div>
+        )}
         {inputStream.error && (
           <div
             role="alert"
@@ -1361,7 +1417,7 @@ export function KeymapPage({
                 <div className="keymap-preview glass-card p-3 sm:p-6 relative">
                   <div className="mb-2 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-                      {inputStream.isAvailable && (
+                      {(inputStream.isAvailable || hall.available) && (
                         <EditorTooltip
                           content={t(
                             "Highlight keys pressed on your keyboard when turned on",
@@ -1370,9 +1426,12 @@ export function KeymapPage({
                           <label className="flex min-h-9 cursor-pointer flex-col justify-center items-center gap-0.5 text-[10px] leading-3 text-[var(--color-text-muted)] sm:min-h-8 sm:flex-row sm:gap-1.5 sm:text-xs">
                             <span>{t("Stream")}</span>
                             <Switch.Root
-                              checked={inputStream.isEnabled}
+                              checked={streaming}
                               onCheckedChange={() =>
-                                void inputStream.toggleStream()
+                                inputStream.isAvailable
+                                  ? void inputStream.toggleStream()
+                                  : requireUnlocked() &&
+                                    setHallOnlyStream(!streaming)
                               }
                               disabled={
                                 inputStream.isToggling || keymap.isLoading
@@ -1474,6 +1533,28 @@ export function KeymapPage({
                             <h3 className="text-sm font-medium text-[var(--color-text)]">
                               {t("Layout and display")}
                             </h3>
+                            {hall.available && (
+                              <Popover.Close asChild>
+                                <button
+                                  type="button"
+                                  className="text-sm text-left flex w-full justify-between gap-2 items-center rounded-lg border border-[var(--color-border)] p-2 hover:border-[var(--color-electric)]"
+                                  disabled={!locked && !hall.current}
+                                  onClick={() => editHall(null)}
+                                >
+                                  <span>
+                                    {t("Magnetic switches")}
+                                    <span className="block text-xs text-[var(--color-text-muted)]">
+                                      {t("Global threshold")}
+                                    </span>
+                                  </span>
+                                  <strong>
+                                    {hall.current
+                                      ? hall.current.global.primary + "%"
+                                      : "—"}
+                                  </strong>
+                                </button>
+                              </Popover.Close>
+                            )}
                             {/* Physical Layout Selector (if multiple layouts) */}
                             {keymap.physicalLayouts &&
                               keymap.physicalLayouts.layouts.length > 1 && (
@@ -1588,6 +1669,7 @@ export function KeymapPage({
                     {inputStream.isEnabled && <BrowserKeyInputOverlay />}
                   </div>
                   <KeyboardLayout
+                    touchDetails
                     layout={currentLayout}
                     layer={currentLayer}
                     layers={keymap.keymap.layers}
@@ -1629,6 +1711,8 @@ export function KeymapPage({
                         : []
                     }
                     highlightedKeys={inputStream.highlightedKeys}
+                    hall={hall.current}
+                    onEditHall={editHall}
                     ariaLabel={t("Keyboard layout for {{layer}}", {
                       layer:
                         currentLayer.name ||
@@ -2110,6 +2194,19 @@ export function KeymapPage({
         }
       />
 
+      {hallValue && hallTarget?.session === hall.session && (
+        <HallEditor
+          id={hallKey?.id ?? 0}
+          initial={hallValue}
+          label={hallLabel}
+          apply={hall.apply}
+          close={() => setHallTarget(null)}
+          behaviors={keymap.behaviors}
+          layers={layersForSelector}
+          keyboardLayout={keyboardLayoutContext.layout}
+          runtimeMacros={runtimeMacro.macros}
+        />
+      )}
       {/* Keycode Selector Dialog */}
       <KeycodeSelector
         open={showKeycodeSelector && isTabActive && connection.isConnected}
@@ -2121,98 +2218,114 @@ export function KeymapPage({
         busy={isApplyingBinding}
         error={keymap.error}
         toolbar={
-          selectorMode === "floating" &&
-          selectedKeyPosition !== null &&
-          currentLayer ? (
-            <div className="flex shrink-0 items-center gap-1">
-              <div className="flex gap-1 shrink-0">
-                <EditorTooltip content={t("Automatically select the next key")}>
-                  <button
-                    type="button"
-                    aria-label={t("Auto advance")}
-                    aria-pressed={autoAdvance}
-                    disabled={isApplyingBinding}
-                    onClick={() => setAutoAdvance(!autoAdvance)}
-                    className={`inline-flex items-center gap-1.5 p-1 sm:px-2 rounded disabled:opacity-40 ${autoAdvance ? "bg-[var(--color-electric)]/15 text-[var(--color-electric)]" : "text-[var(--color-text-muted)] hover:bg-[var(--color-border)]"}`}
-                  >
-                    <IconPlayerTrackNext size={16} />
-                    <span className="hidden whitespace-nowrap text-xs sm:inline">
-                      {t("Auto advance")}
-                    </span>
-                  </button>
-                </EditorTooltip>
-                <EditorTooltip content={t("Edit the previous key")}>
-                  <button
-                    type="button"
-                    className="p-1 rounded hover:bg-[var(--color-border)] disabled:opacity-40"
-                    aria-label={t("Previous key")}
-                    disabled={isApplyingBinding || selectedKeyPosition === 0}
-                    onClick={() => handleKeyClick(selectedKeyPosition - 1)}
-                  >
-                    <IconChevronLeft size={16} />
-                  </button>
-                </EditorTooltip>
-                <EditorTooltip content={t("Edit the next key")}>
-                  <button
-                    type="button"
-                    className="p-1 rounded hover:bg-[var(--color-border)] disabled:opacity-40"
-                    aria-label={t("Next key")}
-                    disabled={
-                      isApplyingBinding ||
-                      selectedKeyPosition + 1 >=
-                        Math.min(
-                          currentLayer.bindings.length,
-                          currentLayout?.keys.length ?? 0,
-                        )
-                    }
-                    onClick={() => handleKeyClick(selectedKeyPosition + 1)}
-                  >
-                    <IconChevronRight size={16} />
-                  </button>
-                </EditorTooltip>
-                <EditorTooltip
-                  content={t(
-                    "Edit in a dialog that covers the keyboard preview",
-                  )}
+          <>
+            {selectedKeyPosition !== null &&
+              hall.current?.keys.has(selectedKeyPosition) && (
+                <button
+                  type="button"
+                  className="p-1 text-[var(--color-electric)]"
+                  title={t("Magnetic switches")}
+                  aria-label={t("Magnetic switches")}
+                  onClick={() => editHall(selectedKeyPosition)}
                 >
-                  <button
-                    type="button"
-                    className="p-1 rounded hover:bg-[var(--color-border)] disabled:opacity-40"
-                    aria-label={t("Dialog mode")}
-                    onClick={() => {
-                      selectionRevision.current += 1;
-                      setSelectorMode("modal");
-                    }}
-                  >
-                    <IconArrowsMaximize size={16} />
-                  </button>
-                </EditorTooltip>
-              </div>
-            </div>
-          ) : (
-            <EditorTooltip
-              content={t(
-                mobile
-                  ? "Edit in a bottom sheet below the keyboard preview"
-                  : "Edit beside the keyboard preview while keeping it visible",
+                  <IconSettings size={16} />
+                </button>
               )}
-            >
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 p-1 sm:px-2 rounded hover:bg-[var(--color-border)]"
-                aria-label={t(mobile ? "Sheet mode" : "Floating mode")}
-                onClick={() => {
-                  selectionRevision.current += 1;
-                  setSelectorMode("floating");
-                }}
+            {selectorMode === "floating" &&
+            selectedKeyPosition !== null &&
+            currentLayer ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <div className="flex gap-1 shrink-0">
+                  <EditorTooltip
+                    content={t("Automatically select the next key")}
+                  >
+                    <button
+                      type="button"
+                      aria-label={t("Auto advance")}
+                      aria-pressed={autoAdvance}
+                      disabled={isApplyingBinding}
+                      onClick={() => setAutoAdvance(!autoAdvance)}
+                      className={`inline-flex items-center gap-1.5 p-1 sm:px-2 rounded disabled:opacity-40 ${autoAdvance ? "bg-[var(--color-electric)]/15 text-[var(--color-electric)]" : "text-[var(--color-text-muted)] hover:bg-[var(--color-border)]"}`}
+                    >
+                      <IconPlayerTrackNext size={16} />
+                      <span className="hidden whitespace-nowrap text-xs sm:inline">
+                        {t("Auto advance")}
+                      </span>
+                    </button>
+                  </EditorTooltip>
+                  <EditorTooltip content={t("Edit the previous key")}>
+                    <button
+                      type="button"
+                      className="p-1 rounded hover:bg-[var(--color-border)] disabled:opacity-40"
+                      aria-label={t("Previous key")}
+                      disabled={isApplyingBinding || selectedKeyPosition === 0}
+                      onClick={() => handleKeyClick(selectedKeyPosition - 1)}
+                    >
+                      <IconChevronLeft size={16} />
+                    </button>
+                  </EditorTooltip>
+                  <EditorTooltip content={t("Edit the next key")}>
+                    <button
+                      type="button"
+                      className="p-1 rounded hover:bg-[var(--color-border)] disabled:opacity-40"
+                      aria-label={t("Next key")}
+                      disabled={
+                        isApplyingBinding ||
+                        selectedKeyPosition + 1 >=
+                          Math.min(
+                            currentLayer.bindings.length,
+                            currentLayout?.keys.length ?? 0,
+                          )
+                      }
+                      onClick={() => handleKeyClick(selectedKeyPosition + 1)}
+                    >
+                      <IconChevronRight size={16} />
+                    </button>
+                  </EditorTooltip>
+                  <EditorTooltip
+                    content={t(
+                      "Edit in a dialog that covers the keyboard preview",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className="p-1 rounded hover:bg-[var(--color-border)] disabled:opacity-40"
+                      aria-label={t("Dialog mode")}
+                      onClick={() => {
+                        selectionRevision.current += 1;
+                        setSelectorMode("modal");
+                      }}
+                    >
+                      <IconArrowsMaximize size={16} />
+                    </button>
+                  </EditorTooltip>
+                </div>
+              </div>
+            ) : (
+              <EditorTooltip
+                content={t(
+                  mobile
+                    ? "Edit in a bottom sheet below the keyboard preview"
+                    : "Edit beside the keyboard preview while keeping it visible",
+                )}
               >
-                <IconAppWindow size={16} />
-                <span className="hidden whitespace-nowrap text-xs sm:inline">
-                  {t("Floating mode")}
-                </span>
-              </button>
-            </EditorTooltip>
-          )
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 p-1 sm:px-2 rounded hover:bg-[var(--color-border)]"
+                  aria-label={t(mobile ? "Sheet mode" : "Floating mode")}
+                  onClick={() => {
+                    selectionRevision.current += 1;
+                    setSelectorMode("floating");
+                  }}
+                >
+                  <IconAppWindow size={16} />
+                  <span className="hidden whitespace-nowrap text-xs sm:inline">
+                    {t("Floating mode")}
+                  </span>
+                </button>
+              </EditorTooltip>
+            )}
+          </>
         }
         onClose={closeSelector}
         onSelect={handleBindingSelect}

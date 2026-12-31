@@ -4,9 +4,22 @@
  * Renders a single key in the physical keyboard layout.
  * Supports positioning, rotation, sizing, and interactive states.
  */
-import { useState, useMemo, useRef, useLayoutEffect } from "react";
+import type { HallLevels } from "../hooks/useHallScan";
+import type { Thresholds } from "../proto/cormoran/hall/hall";
+import {
+  useEffect,
+  useSyncExternalStore,
+  useState,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+} from "react";
+import * as Popover from "@radix-ui/react-popover";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
+  IconAdjustmentsHorizontal,
+  IconPencil,
+  IconMagnet,
   IconArrowBigUp,
   IconBrandWindows,
   IconChevronUp,
@@ -24,7 +37,17 @@ import { useLanguage } from "../hooks/useLanguage";
 // Base unit size for 1U key in pixels at scale 1.0
 const BASE_UNIT_SIZE = 54;
 
+const noSubscription = () => () => {};
 interface PhysicalKeyProps {
+  touchDetails?: boolean;
+  hall?: {
+    id: number;
+    value: Thresholds;
+    levels: HallLevels;
+    extraName?: string;
+    slot?: { left: number; width: number; compact: boolean; top: boolean };
+    edit: () => void;
+  };
   /** Physical attributes of the key (position, size, rotation) */
   attrs: KeyPhysicalAttrs;
   /** Key position index in the layout */
@@ -90,8 +113,19 @@ export function PhysicalKey({
   onResetToDefault,
   scale = 1.0,
   combos = [],
+  touchDetails = true,
+  hall,
 }: PhysicalKeyProps) {
   const { t } = useLanguage();
+  const level = useSyncExternalStore(
+    hall?.levels.subscribe ?? noSubscription,
+    () => hall?.levels.get(hall.id) ?? 0,
+  );
+  const stages = hall
+    ? Number(level >= hall.value.primary) +
+      Number(level >= (hall.value.extra?.threshold ?? Infinity))
+    : 0;
+  const fill = stageColors[stages].fill;
   const [isHovered, setIsHovered] = useState(false);
   const keyRef = useRef<HTMLButtonElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -130,6 +164,12 @@ export function PhysicalKey({
   }, [attrs, scale]);
 
   const legend = getKanaLegend(displayName);
+  const slot = hall?.slot;
+  const showExtraName =
+    slot &&
+    !slot.compact &&
+    !(isHovered && (isModified || isChangedFromDefault));
+  const extraLabel = useRef<HTMLSpanElement>(null);
 
   // Calculate dynamic font size based on scale
   const fontSize = useMemo(() => {
@@ -151,6 +191,10 @@ export function PhysicalKey({
       const availableWidth = label.clientWidth;
       if (availableWidth <= 0) return;
 
+      const extra = extraLabel.current;
+      if (extra)
+        extra.style.visibility =
+          extra.scrollWidth > extra.clientWidth ? "hidden" : "visible";
       label.style.fontSize = `${fontSize}px`;
       content.style.display = "inline-block";
       content.style.whiteSpace = "nowrap";
@@ -191,7 +235,59 @@ export function PhysicalKey({
       themeObserver.disconnect();
       document.fonts?.removeEventListener("loadingdone", fitLabel);
     };
-  }, [fontSize, minFontSize, displayName]);
+  }, [
+    fontSize,
+    minFontSize,
+    displayName,
+    hall?.extraName,
+    slot?.width,
+    slot?.compact,
+    showExtraName,
+  ]);
+
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const touch = useRef(false);
+  const held = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelHold = () => clearTimeout(timer.current);
+  // A retained, inactive Keymap tab must not leave a portal over another page.
+  if (!touchDetails && anchor) setAnchor(null);
+  useEffect(() => () => clearTimeout(timer.current), [touchDetails]);
+  const openDetails = (button: HTMLButtonElement) => {
+    held.current = true;
+    setAnchor(button);
+  };
+  const closeDetails = () => setAnchor(null);
+  const actions = (tapped: boolean) => (
+    <div className="mt-2.5 flex gap-1.5 text-[11px] leading-4">
+      {tapped && (
+        <button
+          type="button"
+          className="flex flex-1 items-center justify-center gap-1 rounded-md bg-[var(--color-border)] min-h-9 px-1.5 text-[var(--color-text)] font-medium"
+          onClick={() => {
+            closeDetails();
+            onClick();
+          }}
+        >
+          <IconPencil size={14} />
+          {t("Edit binding")}
+        </button>
+      )}
+      {hall && (
+        <button
+          type="button"
+          className="flex flex-1 items-center justify-center gap-1 rounded-md bg-[var(--color-electric)]/10 hover:bg-[var(--color-electric)]/20 px-1.5 py-1.5 text-[var(--color-electric)] font-medium"
+          onClick={() => {
+            closeDetails();
+            hall.edit();
+          }}
+        >
+          <IconAdjustmentsHorizontal size={14} />
+          {t("Edit triggers")}
+        </button>
+      )}
+    </div>
+  );
 
   // Key content
   const keyContent = (
@@ -210,13 +306,60 @@ export function PhysicalKey({
               : isModified
                 ? "bg-[var(--color-neon)]/10 border-[var(--color-neon)]/50 hover:border-[var(--color-neon)]"
                 : isChangedFromDefault
-                  ? "bg-[var(--color-surface)] border-[var(--color-electric)]/30 hover:border-[var(--color-electric)]/60 hover:bg-[var(--color-electric)]/5"
-                  : "bg-[var(--color-surface)] border-[var(--color-border)] hover:border-[var(--color-electric)]/50 hover:bg-[var(--color-electric)]/5"
+                  ? "bg-[var(--color-surface)] border-[var(--color-electric)]/30" +
+                    (hall
+                      ? ""
+                      : " hover:border-[var(--color-electric)]/60 hover:bg-[var(--color-electric)]/5")
+                  : hall
+                    ? "bg-[var(--color-surface)] border-[var(--color-border)]"
+                    : "bg-[var(--color-surface)] border-[var(--color-border)] hover:border-[var(--color-electric)]/50 hover:bg-[var(--color-electric)]/5"
         }
       `}
-      onClick={onClick}
+      onPointerDown={(event) => {
+        if (!touchDetails) return;
+        cancelHold();
+        held.current = false;
+        touch.current =
+          event.pointerType === "touch" || event.pointerType === "pen";
+        const button = event.currentTarget;
+        if (touch.current)
+          timer.current = setTimeout(() => openDetails(button), 500);
+      }}
+      onPointerCancel={() => {
+        cancelHold();
+        touch.current = false;
+        closeDetails();
+      }}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onContextMenu={(event) => {
+        if (touch.current) event.preventDefault();
+      }}
+      onClick={(event) => {
+        cancelHold();
+        if (touch.current && held.current) {
+          event.preventDefault();
+        } else onClick();
+        touch.current = false;
+      }}
+      onKeyDown={() => {
+        touch.current = false;
+      }}
+      data-hall={hall ? "" : undefined}
+      aria-description={
+        hall?.value.extra
+          ? t("Extra behavior") + " · " + hall.extraName
+          : undefined
+      }
       aria-label={accessibleName}
       aria-current={isSelected ? "true" : undefined}
+      style={
+        level
+          ? {
+              backgroundImage: `linear-gradient(to top, ${fill} ${level}%, transparent ${level}%)`,
+            }
+          : undefined
+      }
       data-key-position={keyPosition}
       data-binding-label={longDisplayName || displayName}
     >
@@ -246,8 +389,11 @@ export function PhysicalKey({
                 : "text-[var(--color-text)]"
           }
         `}
-        style={{ fontSize: `${fontSize}px` }}
-        title={displayName}
+        style={{
+          fontSize: `${fontSize}px`,
+          marginBottom: slot && !slot.compact ? 9 : undefined,
+        }}
+        title={hall ? undefined : displayName}
       >
         <span
           ref={labelContentRef}
@@ -266,6 +412,39 @@ export function PhysicalKey({
         </span>
       </span>
 
+      {slot && hall?.value.extra && (
+        <span
+          aria-hidden="true"
+          data-hall-extra=""
+          className="pointer-events-none absolute flex items-center gap-0.5 text-[10px] leading-[11px] font-medium text-[var(--color-text-secondary)]"
+          style={{
+            left: slot.left,
+            width: slot.width,
+            top: slot.top ? 1 : undefined,
+            bottom: slot.top ? undefined : 2,
+            justifyContent: slot.top
+              ? "flex-end"
+              : slot.compact
+                ? "flex-start"
+                : "center",
+          }}
+        >
+          <IconMagnet
+            size={Math.min(slot.width, slot.compact ? 10 : 12)}
+            stroke={2.3}
+            className="shrink-0"
+          />
+          {showExtraName && (
+            <span
+              ref={extraLabel}
+              className="min-w-0 overflow-hidden whitespace-nowrap"
+            >
+              {hall.extraName}
+            </span>
+          )}
+        </span>
+      )}
+
       {/* Modified indicator */}
       {isModified && (
         <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--color-neon)]" />
@@ -283,6 +462,80 @@ export function PhysicalKey({
     </button>
   );
 
+  const details = (
+    <div className="space-y-1.5 [overflow-wrap:anywhere]">
+      {hall ? (
+        <HallSummary
+          value={hall.value}
+          level={level}
+          primaryName={longDisplayName || displayName}
+          extraName={hall.extraName}
+          stages={stages}
+        />
+      ) : (
+        <>
+          {/* Always show displayName */}
+          <div>
+            <span className="font-medium">
+              {longDisplayName || displayName}
+            </span>
+          </div>
+          {/* Show binding description only if different from displayName */}
+          {bindingDescription &&
+            bindingDescription !== displayName &&
+            longDisplayName !== bindingDescription && (
+              <div>
+                <span className="text-[var(--color-text-muted)]">
+                  {t("Binding")}:{" "}
+                </span>
+                <span>{bindingDescription}</span>
+              </div>
+            )}
+        </>
+      )}
+      {combos.map((combo) => (
+        <div key={combo.index}>
+          <span className="text-[var(--color-text-muted)]">{t("Combo")}: </span>
+          <span>
+            {combo.name || `${t("Combo")} ${combo.index}`} · {combo.label}
+          </span>
+        </div>
+      ))}
+      {/* Original binding info when modified and still known */}
+      {isModified && isOriginalKnown && originalDisplayName && (
+        <div>
+          <span className="text-[var(--color-text-muted)]">
+            {t("Original")}:{" "}
+          </span>
+          <span>{originalDisplayName}</span>
+        </div>
+      )}
+      {/* A lost original falls back to the default below. */}
+      {isModified && !isOriginalKnown && (
+        <div>
+          <span className="text-[var(--color-text-muted)]">
+            {t("Original")}:{" "}
+          </span>
+          <span>{t("Unknown")}</span>
+        </div>
+      )}
+      {/* Show changed defaults and fallbacks for unknown originals. */}
+      {((isChangedFromDefault && !isModified) ||
+        (isModified && !isOriginalKnown)) &&
+        defaultDisplayName && (
+          <div>
+            <span className="text-[var(--color-text-muted)]">
+              {t("Default")}:{" "}
+            </span>
+            <span className="text-[var(--color-electric)]">
+              {defaultDisplayName}
+            </span>
+          </div>
+        )}
+    </div>
+  );
+  const panel =
+    "p-3 rounded-xl bg-[var(--color-surface-elevated)] border border-[var(--color-border)] text-xs text-[var(--color-text-secondary)] shadow-lg max-w-[min(20rem,calc(100vw-24px))] overflow-y-auto";
   // Always wrap with tooltip to show binding info
   return (
     <div
@@ -291,83 +544,71 @@ export function PhysicalKey({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <Tooltip.Provider delayDuration={200} disableHoverableContent>
+      <Tooltip.Provider delayDuration={200} disableHoverableContent={!hall}>
         <Tooltip.Root>
           <Tooltip.Trigger asChild>{keyContent}</Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content
-              className="px-3 py-2 rounded bg-[var(--color-surface-elevated)] border border-[var(--color-border)] text-xs text-[var(--color-text-secondary)] shadow-lg z-50 max-w-xs"
-              sideOffset={5}
-            >
-              <div className="space-y-1">
-                {/* Always show displayName */}
-                <div>
-                  <span className="font-medium">
-                    {longDisplayName || displayName}
-                  </span>
-                </div>
-                {/* Show binding description only if different from displayName */}
-                {bindingDescription &&
-                  bindingDescription !== displayName &&
-                  longDisplayName !== bindingDescription && (
-                    <div>
-                      <span className="text-[var(--color-text-muted)]">
-                        {t("Binding")}:{" "}
-                      </span>
-                      <span>{bindingDescription}</span>
-                    </div>
-                  )}
-                {combos.map((combo) => (
-                  <div key={combo.index}>
-                    <span className="text-[var(--color-text-muted)]">
-                      {t("Combo")}:{" "}
-                    </span>
-                    <span>
-                      {combo.name || `${t("Combo")} ${combo.index}`} ·{" "}
-                      {combo.label}
-                    </span>
-                  </div>
-                ))}
-                {/* Original binding info when modified and still known */}
-                {isModified && isOriginalKnown && originalDisplayName && (
-                  <div>
-                    <span className="text-[var(--color-text-muted)]">
-                      {t("Original")}:{" "}
-                    </span>
-                    <span>{originalDisplayName}</span>
-                  </div>
+          {!anchor && (
+            <Tooltip.Portal>
+              <Tooltip.Content
+                className={
+                  hall
+                    ? panel +
+                      " z-50 w-60 max-h-[var(--radix-tooltip-content-available-height)]"
+                    : "px-3 py-2 rounded bg-[var(--color-surface-elevated)] border border-[var(--color-border)] text-xs text-[var(--color-text-secondary)] shadow-lg z-50 max-w-xs"
+                }
+                aria-label={
+                  hall
+                    ? [
+                        longDisplayName || displayName,
+                        hall.value.primary + "%",
+                        hall.extraName,
+                        hall.value.extra && hall.value.extra.threshold + "%",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : undefined
+                }
+                collisionPadding={10}
+                sideOffset={5}
+              >
+                {details}
+                {hall && actions(false)}
+                {!hall && (
+                  <Tooltip.Arrow className="fill-[var(--color-surface-elevated)]" />
                 )}
-                {/* Original lost (e.g. after a tab switch): we can't recover the
-                  saved value, so say so and fall back to the default below. */}
-                {isModified && !isOriginalKnown && (
-                  <div>
-                    <span className="text-[var(--color-text-muted)]">
-                      {t("Original")}:{" "}
-                    </span>
-                    <span>{t("Unknown")}</span>
-                  </div>
-                )}
-                {/* Default binding: shown when the persisted value differs from it
-                  (changed-from-default), or as the fall-back reference for a
-                  modified key whose original is unknown. */}
-                {((isChangedFromDefault && !isModified) ||
-                  (isModified && !isOriginalKnown)) &&
-                  defaultDisplayName && (
-                    <div>
-                      <span className="text-[var(--color-text-muted)]">
-                        {t("Default")}:{" "}
-                      </span>
-                      <span className="text-[var(--color-electric)]">
-                        {defaultDisplayName}
-                      </span>
-                    </div>
-                  )}
-              </div>
-              <Tooltip.Arrow className="fill-[var(--color-surface-elevated)]" />
-            </Tooltip.Content>
-          </Tooltip.Portal>
+              </Tooltip.Content>
+            </Tooltip.Portal>
+          )}
         </Tooltip.Root>
       </Tooltip.Provider>
+
+      {anchor && (
+        <Popover.Root
+          open
+          onOpenChange={(open) => {
+            if (!open) closeDetails();
+          }}
+        >
+          <Popover.Anchor virtualRef={{ current: anchor }} />
+          <Popover.Portal>
+            <Popover.Content
+              aria-label={accessibleName}
+              className={
+                panel +
+                " w-72 z-[10001] max-h-[var(--radix-popover-content-available-height)]"
+              }
+              side="top"
+              sideOffset={6}
+              collisionPadding={12}
+              onCloseAutoFocus={(event) => event.preventDefault()}
+              onOpenAutoFocus={(event) => event.preventDefault()}
+            >
+              {details}
+              {actions(true)}
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      )}
 
       {/* Keep reset actions as siblings of the main key button so the DOM
           never contains an invalid nested button. */}
@@ -475,5 +716,93 @@ function iconReplace(str: string): React.ReactNode {
           [] as (string | React.ReactNode)[],
         )}
     </>
+  );
+}
+
+const stageColors = [
+  { accent: "#38bdf8", fill: "rgba(56,189,248,.38)" },
+  { accent: "#10b981", fill: "rgba(16,185,129,.48)" },
+  { accent: "#f97316", fill: "rgba(249,115,22,.54)" },
+];
+
+function HallSummary({
+  value,
+  level,
+  primaryName,
+  extraName,
+  stages,
+}: {
+  value: Thresholds;
+  level: number;
+  primaryName: string;
+  extraName?: string;
+  stages: number;
+}) {
+  const { t } = useLanguage();
+  const rows = [
+    {
+      name: primaryName,
+      label: t("Primary trigger"),
+      threshold: value.primary,
+    },
+  ];
+  if (value.extra)
+    rows.push({
+      name: extraName || "#" + value.extra.behaviorId,
+      label: t("Extra trigger"),
+      threshold: value.extra.threshold,
+    });
+  rows.sort((a, b) => a.threshold - b.threshold);
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between font-medium">
+        {t("Key travel")}
+        <strong className="text-sm tabular-nums text-[var(--color-text)]">
+          {level}%
+        </strong>
+      </div>
+      <div
+        aria-hidden="true"
+        className="relative h-1.5 rounded-full bg-[var(--color-border)]"
+      >
+        <div
+          className="h-full rounded-full"
+          style={{
+            width: level + "%",
+            backgroundColor: stageColors[stages].accent,
+          }}
+        />
+        {rows.map((row, i) => (
+          <span
+            key={row.label}
+            className="absolute -top-0.5 h-2.5 w-0.5 -translate-x-1/2 rounded-full ring-1 ring-[var(--color-surface-elevated)]"
+            style={{
+              left: row.threshold + "%",
+              backgroundColor: stageColors[i + 1].accent,
+            }}
+          />
+        ))}
+      </div>
+      {rows.map((row, i) => (
+        <div key={row.label} className="flex gap-2 items-center">
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-full border-2"
+            style={{
+              borderColor: stageColors[i + 1].accent,
+              backgroundColor:
+                level >= row.threshold
+                  ? stageColors[i + 1].accent
+                  : "transparent",
+            }}
+          />
+          <span>{row.label}</span>
+          <strong className="flex-1 text-right text-[var(--color-text)]">
+            {row.name}
+          </strong>
+          <span className="w-9 text-right tabular-nums">{row.threshold}%</span>
+        </div>
+      ))}
+    </div>
   );
 }

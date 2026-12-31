@@ -1,4 +1,4 @@
-import { adjacentComboCenter } from "../comboPreview";
+import { adjacentComboCenter, extraBindingSlot } from "../comboPreview";
 import type { KeyPhysicalAttrs } from "../../hooks/useKeymap";
 
 const key = (x: number, y: number, r = 0): KeyPhysicalAttrs => ({
@@ -34,4 +34,16 @@ describe("adjacentComboCenter", () => {
     expect(center?.x).toBeCloseTo(-50);
     expect(center?.y).toBeCloseTo(100);
   });
+});
+
+it("avoids side and bottom combo controls, including on a rotated key", () => {
+  const left = extraBindingSlot(key(0, 0), [{ x: 0, y: 50 }], 54)!;
+  expect(left.left + 3).toBeGreaterThan(13.5);
+  expect(extraBindingSlot(key(0, 0), [{ x: 50, y: 100 }], 36)).toMatchObject({
+    top: true,
+    compact: true,
+  });
+  expect(
+    extraBindingSlot(key(0, 0, 9000), [{ x: -100, y: 50 }], 36),
+  ).toMatchObject({ top: true, compact: true });
 });

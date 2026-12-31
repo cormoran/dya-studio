@@ -24,38 +24,34 @@ export class InputStreamHandler {
     return { error: { message: "Unknown input stream request" } };
   }
 
-  notify(callback: (payload: Uint8Array) => void) {
-    setInterval(() => {
+  private timer?: ReturnType<typeof setInterval>;
+  private release?: ReturnType<typeof setTimeout>;
+  private callback?: (payload: Uint8Array) => void;
+
+  keyEvent(position: number, pressed: boolean) {
+    if (!this.enabled) return;
+    this.callback?.(
+      Notification.encode({
+        keyEvent: { position, pressed, behaviorId: 0, param1: 0, param2: 0 },
+      }).finish(),
+    );
+  }
+
+  notify(callback: (payload: Uint8Array) => void, automatic = true) {
+    this.callback = callback;
+    // Magnetic keyboards derive their key events from sensor travel.
+    if (!automatic) return;
+    this.timer = setInterval(() => {
       if (!this.enabled) return;
-
       const position = this.position;
-      this.position = (this.position + 1) % 24;
-
-      callback(
-        Notification.encode({
-          keyEvent: {
-            position,
-            pressed: true,
-            behaviorId: 0,
-            param1: 0,
-            param2: 0,
-          },
-        }).finish(),
-      );
-
-      setTimeout(() => {
-        callback(
-          Notification.encode({
-            keyEvent: {
-              position,
-              pressed: false,
-              behaviorId: 0,
-              param1: 0,
-              param2: 0,
-            },
-          }).finish(),
-        );
-      }, 220);
+      this.position = (position + 1) % 24;
+      this.keyEvent(position, true);
+      this.release = setTimeout(() => this.keyEvent(position, false), 220);
     }, 700);
+  }
+  disconnect() {
+    clearInterval(this.timer);
+    clearTimeout(this.release);
+    this.callback = undefined;
   }
 }

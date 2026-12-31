@@ -23,6 +23,7 @@ import { DEVICE_INFO_SUBSYSTEM_IDENTIFIER } from "../hooks/useDeviceInfo";
 import { WATCHDOG_SUBSYSTEM_IDENTIFIER } from "../hooks/useWatchdog";
 import { PMW3610_SUBSYSTEM_IDENTIFIER } from "../hooks/usePmw3610";
 import { CUSTOM_SETTINGS_IDENTIFIER } from "../hooks/useCustomSettings";
+import { HALL_IDENTIFIER } from "../hooks/useHallScan";
 import { INPUT_STREAM_IDENTIFIER } from "../hooks/useInputStream";
 import { PHYSICAL_LAYOUTS_IDENTIFIERS } from "../hooks/usePhysicalLayoutModules";
 import { KSCAN_DIAGNOSTICS_SUBSYSTEM_IDENTIFIER } from "../hooks/useKscanDiagnostics";
@@ -46,6 +47,7 @@ const SUPPORTED_SUBSYSTEM_IDENTIFIERS = new Set<string>([
   PMW3610_SUBSYSTEM_IDENTIFIER,
   CUSTOM_SETTINGS_IDENTIFIER,
   INPUT_STREAM_IDENTIFIER,
+  HALL_IDENTIFIER,
   ...PHYSICAL_LAYOUTS_IDENTIFIERS,
   KSCAN_DIAGNOSTICS_SUBSYSTEM_IDENTIFIER,
   RUNTIME_COMBO_IDENTIFIER,
@@ -339,7 +341,9 @@ function DemoSubsystemToggles() {
             />
             <span className="min-w-0">
               <span className="block text-xs font-medium text-[var(--color-text)] truncate">
-                {s.label}
+                {s.identifier === HALL_IDENTIFIER
+                  ? t("Magnetic sensors")
+                  : s.label}
               </span>
               <span className="block text-[10px] font-mono text-[var(--color-text-muted)] truncate">
                 {s.identifier}
@@ -349,6 +353,13 @@ function DemoSubsystemToggles() {
         ))}
       </div>
 
+      {enabled[HALL_IDENTIFIER] && (
+        <p className="mb-3 text-xs text-[var(--color-text-secondary)]">
+          {t(
+            "After reconnecting, turn on Stream in Keymap to see magnetic switch travel.",
+          )}
+        </p>
+      )}
       <ResponsiveButton
         label={reconnecting ? t("Reconnecting...") : t("Reconnect to apply")}
         className="btn-primary text-sm flex items-center gap-2 disabled:opacity-50"

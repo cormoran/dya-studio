@@ -21,6 +21,7 @@ import { CUSTOM_SETTINGS_IDENTIFIER } from "./demo-custom-settings";
 import { RUNTIME_COMBO_IDENTIFIER } from "./demo-runtime-combo";
 import { RUNTIME_MACRO_IDENTIFIER } from "./demo-runtime-macro";
 import { PHYSICAL_LAYOUTS_IDENTIFIER } from "./demo-physical-layouts";
+import { DEMO_HALL_IDENTIFIER, DEMO_HALL_INDEX } from "./demo-hall";
 import { INPUT_STREAM_IDENTIFIER } from "./demo-input-stream";
 import { OS_DETECTION_IDENTIFIER } from "./demo-os-detection";
 import { DEFAULT_LAYER_IDENTIFIER } from "./demo-default-layer";
@@ -53,9 +54,7 @@ export interface DemoSubsystemInfo {
 }
 
 // Canonical list, indices matching the demo transport's subsystem indices.
-// Everything defaults on EXCEPT fast-keymap, so existing demo behavior (the
-// official keymap protocol) is unchanged until the user opts into the fast
-// path from the Subsystems tab.
+// Fast Keymap and magnetic sensors are opt-in.
 export const DEMO_SUBSYSTEMS: DemoSubsystemInfo[] = [
   {
     index: 0,
@@ -164,6 +163,12 @@ export const DEMO_SUBSYSTEMS: DemoSubsystemInfo[] = [
     identifier: "cormoran__runtime_tapdance",
     label: "Runtime Tapdance",
     defaultEnabled: true,
+  },
+  {
+    index: DEMO_HALL_INDEX,
+    identifier: DEMO_HALL_IDENTIFIER,
+    label: "Magnetic sensors",
+    defaultEnabled: false,
   },
 ];
 

@@ -412,7 +412,9 @@
   border-width: 1px;
 }
 :root.pop
-  button.physical-key.border[class~="border-[var(--color-border)]"]:hover {
+  button.physical-key.border[class~="border-[var(--color-border)]"]:not(
+    [data-hall]
+  ):hover {
   border-color: var(--color-electric);
 }
 

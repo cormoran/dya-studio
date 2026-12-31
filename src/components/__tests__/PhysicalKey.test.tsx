@@ -5,6 +5,7 @@
  */
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HallLevels } from "../../hooks/useHallScan";
 import { PhysicalKey } from "../PhysicalKey";
 
 const attrs = { width: 100, height: 100, x: 0, y: 0, r: 0, rx: 0, ry: 0 };
@@ -182,3 +183,123 @@ describe("PhysicalKey — label fitting", () => {
     },
   );
 });
+
+it("fills from the bottom and switches colors at both magnetic thresholds, including an earlier extra", () => {
+  const levels = new HallLevels();
+  renderKey({
+    hall: {
+      levels,
+      id: 42,
+      value: { primary: 70, extra: { threshold: 20 } },
+      extraName: "Shift",
+      edit: jest.fn(),
+    },
+  });
+  const button = screen.getByRole("button", { name: "Key position 0: A" });
+  function sample(n: number) {
+    act(() => levels.update(41, Uint8Array.of(0, n)));
+    return button.style.backgroundImage;
+  }
+  expect(sample(19)).toMatch(/to top.*56, *189, *248.*19%/);
+  expect(sample(20)).toMatch(/16, *185, *129.*20%/);
+  expect(sample(70)).toMatch(/249, *115, *22.*70%/);
+  expect(sample(100)).toContain("100%");
+  expect(sample(0)).toBe("");
+});
+
+describe("Key preview touch details", () => {
+  function touch(button: Element, type: string) {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(event, { pointerType: "touch" });
+    fireEvent(button, event);
+  }
+  function tap(button: Element) {
+    touch(button, "pointerdown");
+    touch(button, "pointerup");
+    fireEvent.click(button);
+  }
+  it("lists the earlier extra trigger first and routes each touch action once", async () => {
+    const edit = jest.fn();
+    const { props } = renderKey({
+      bindingDescription: "raw parameters",
+      hall: {
+        levels: new HallLevels(),
+        id: 1,
+        value: { primary: 70, extra: { threshold: 20 } },
+        extraName: "Shift",
+        edit,
+      },
+    });
+    const key = screen.getByRole("button", { name: "Key position 0: A" });
+    tap(key);
+    expect(props.onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    function hold() {
+      jest.useFakeTimers();
+      touch(key, "pointerdown");
+      act(() => jest.advanceTimersByTime(550));
+      touch(key, "pointerup");
+      fireEvent.click(key);
+      jest.useRealTimers();
+    }
+    props.onClick.mockClear();
+    hold();
+    expect(props.onClick).not.toHaveBeenCalled();
+    const details = await screen.findByRole("dialog");
+    expect(details).toHaveTextContent(
+      /Extra triggerShift20%Primary triggerA70%/,
+    );
+    expect(details).not.toHaveTextContent("raw parameters");
+    fireEvent.click(screen.getByText("Edit triggers"));
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    hold();
+    fireEvent.click(screen.getByText("Edit binding"));
+    expect(props.onClick).toHaveBeenCalledTimes(1);
+    fireEvent.click(key);
+    expect(props.onClick).toHaveBeenCalledTimes(2);
+  });
+  it("preserves short taps on regular keys and cancels holds during scrolling", () => {
+    jest.useFakeTimers();
+    try {
+      const { props } = renderKey();
+      const key = screen.getByRole("button", { name: "Key position 0: A" });
+      tap(key);
+      expect(props.onClick).toHaveBeenCalledTimes(1);
+      touch(key, "pointerdown");
+      touch(key, "pointercancel");
+      act(() => jest.advanceTimersByTime(550));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      touch(key, "pointerdown");
+      act(() => jest.advanceTimersByTime(550));
+      touch(key, "pointerup");
+      fireEvent.click(key);
+      expect(screen.getByRole("dialog")).toHaveTextContent("Edit binding");
+      expect(props.onClick).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+it.each([true, false])(
+  "keeps Tap Dance and combo labels separate from the extra trigger (compact=%s)",
+  (compact) => {
+    const { container } = renderKey({
+      displayName: "TD 2",
+      combos: [{ index: 0, showBadge: true, badgeNumber: 3, label: "Esc" }],
+      hall: {
+        levels: new HallLevels(),
+        id: 1,
+        value: { primary: 25, extra: { threshold: 75 } },
+        extraName: "LShift",
+        slot: { left: 1, width: 50, compact, top: false },
+      },
+    });
+    expect(screen.getByText("TD 2")).toBeVisible();
+    expect(screen.getByText("3")).toBeVisible();
+    const extra = container.querySelector("[data-hall-extra]")!;
+    expect(extra.querySelector("svg")).toBeInTheDocument();
+    expect(extra.textContent).toBe(compact ? "" : "LShift");
+  },
+);

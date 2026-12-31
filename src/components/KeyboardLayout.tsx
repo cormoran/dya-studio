@@ -1,3 +1,4 @@
+import type { useHallScan } from "../hooks/useHallScan";
 /**
  * KeyboardLayout Component
  *
@@ -23,7 +24,11 @@ import { formatBehaviorBinding } from "../lib/behaviorMetadata";
 import type { KeyboardLayoutType } from "../lib/keyboardLayouts";
 import type { Combo } from "../hooks/useRuntimeCombo";
 import { hasLayer } from "./macroCombo/comboUtils";
-import { adjacentComboCenter, comboPreviewCenter } from "./comboPreview";
+import {
+  adjacentComboCenter,
+  comboPreviewCenter,
+  extraBindingSlot,
+} from "./comboPreview";
 import { useComboDrag } from "./useComboDrag";
 import { useLanguage } from "../hooks/useLanguage";
 
@@ -34,6 +39,9 @@ const MIN_SCALE = 0.8;
 const MAX_SCALE = 1.2;
 
 interface KeyboardLayoutProps {
+  touchDetails?: boolean;
+  hall?: ReturnType<typeof useHallScan>["current"];
+  onEditHall?: (position: number) => void;
   /** Physical layout configuration */
   layout: PhysicalLayout;
   /** Current layer to display */
@@ -146,6 +154,9 @@ export function KeyboardLayout({
   keyboardLayout,
   modules = [],
   highlightedKeys,
+  touchDetails = false,
+  hall,
+  onEditHall,
   runtimeMacros = [],
   ariaLabel,
   combos = [],
@@ -343,6 +354,10 @@ export function KeyboardLayout({
     number: comboNumbers.get(combo.index) ?? 1,
   }));
 
+  const centers = comboLabels.flatMap(
+    ({ combo, center }) =>
+      (drag?.index === combo.index ? drag.center : center) ?? [],
+  );
   return (
     <div
       ref={containerRef}
@@ -359,6 +374,8 @@ export function KeyboardLayout({
       >
         {layout.keys.map((key, position) => {
           const binding = layer.bindings[position];
+          const sensor = hall?.keys.get(position);
+          const extra = sensor?.value.extra;
           const modified = isBindingModified(layer.id, position);
           const originalKnown =
             isBindingOriginalKnown?.(layer.id, position) ?? true;
@@ -383,8 +400,26 @@ export function KeyboardLayout({
           return (
             <PhysicalKey
               key={position}
+              touchDetails={touchDetails && isActive}
               attrs={adjustedKey}
               keyPosition={position}
+              hall={
+                sensor && hall?.session && onEditHall
+                  ? {
+                      ...sensor,
+                      levels: hall.session.levels,
+                      slot: extra
+                        ? extraBindingSlot(key, centers, BASE_UNIT_SIZE * scale)
+                        : undefined,
+                      extraName: extra
+                        ? behaviors.has(extra.behaviorId)
+                          ? getKeyLongDisplayName(position, extra)
+                          : getBindingDescription(extra)
+                        : undefined,
+                      edit: () => onEditHall(position),
+                    }
+                  : undefined
+              }
               binding={binding}
               isModified={modified}
               isOriginalKnown={originalKnown}
@@ -402,7 +437,7 @@ export function KeyboardLayout({
               bindingDescription={getBindingDescription(binding)}
               isSelected={selectedKey === position}
               isHighlighted={
-                highlightedKeys?.has(position) ||
+                (!sensor && highlightedKeys?.has(position)) ||
                 (drag?.positions.length === 2 &&
                   drag.positions.includes(position))
               }

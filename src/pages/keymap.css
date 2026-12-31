@@ -125,8 +125,13 @@
   box-shadow: var(--keymap-key-shadow);
 }
 
-.keymap-preview .physical-key:hover {
+.keymap-preview .physical-key:not([data-hall]):hover {
   border-color: var(--color-electric);
+}
+
+/* Keep the level fill inside the keycap and the normal rim neutral. */
+.keymap-preview .physical-key[data-hall] {
+  background-clip: padding-box;
 }
 
 .keymap-preview .physical-key[aria-current="true"] {
