@@ -113,7 +113,8 @@ function mockCdcPair(controlClass = 2) {
     },
     claimInterface: jest.fn().mockResolvedValue(undefined),
     releaseInterface: jest.fn().mockResolvedValue(undefined),
-    transferIn: jest.fn(() => new Promise(() => {})),
+    controlTransferOut: jest.fn().mockResolvedValue({ status: "ok" }),
+    transferIn: jest.fn().mockImplementation(() => new Promise(() => {})),
     transferOut: jest.fn().mockResolvedValue({ status: "ok" }),
   };
   Object.assign(navigator, {
@@ -138,10 +139,35 @@ test("retries the same WebUSB data interface after claiming ACM control and rele
   expect(device.close).toHaveBeenCalledTimes(1);
 });
 
-test("keeps the normal WebUSB path data-only", async () => {
+test("initializes ACM even if the first data claim succeeds", async () => {
   const device = mockCdcPair();
   const transport = await connect();
-  expect(device.claimInterface.mock.calls).toEqual([[1]]);
+  expect(device.claimInterface.mock.calls).toEqual([[1], [0]]);
+  expect(device.controlTransferOut.mock.calls).toEqual([
+    [
+      {
+        requestType: "class",
+        recipient: "interface",
+        request: 0x20,
+        value: 0,
+        index: 0,
+      },
+      Uint8Array.of(0xd4, 0x30, 0, 0, 0, 0, 8),
+    ],
+    [
+      {
+        requestType: "class",
+        recipient: "interface",
+        request: 0x22,
+        value: 3,
+        index: 0,
+      },
+      undefined,
+    ],
+  ]);
+  expect(device.controlTransferOut.mock.invocationCallOrder[1]).toBeLessThan(
+    device.transferIn.mock.invocationCallOrder[0],
+  );
   transport.abortController.abort();
 });
 
@@ -184,4 +210,65 @@ test("gives up after one retry and releases control when data is still busy", as
   expect(device.claimInterface.mock.calls).toEqual([[1], [0], [1]]);
   expect(device.releaseInterface.mock.calls).toEqual([[0]]);
   expect(device.close).toHaveBeenCalledTimes(1);
+});
+
+test("drops only the startup prefix and reports counts without the payload", async () => {
+  const device = mockCdcPair();
+  for (const bytes of [
+    [1, 2],
+    [3, 0xab, 4],
+    [5, 0xad],
+  ]) {
+    device.transferIn.mockResolvedValueOnce({
+      status: "ok",
+      data: new DataView(Uint8Array.from(bytes).buffer),
+    });
+  }
+  const transport = await connect();
+  const reader = transport.readable.getReader();
+  expect((await reader.read()).value).toEqual(Uint8Array.of(0xab, 4));
+  expect((await reader.read()).value).toEqual(Uint8Array.of(5, 0xad));
+  expect(transport.usbDiagnostics()).toContain("IN ep2=7B, skipped=3B");
+  transport.abortController.abort();
+});
+
+test("finishes lowering DTR and closing before reopening the same device", async () => {
+  const device = mockCdcPair();
+  const first = await connect();
+  first.abortController.abort();
+  const second = await connect();
+  expect(device.controlTransferOut.mock.calls[2][0]).toMatchObject({
+    request: 0x22,
+    value: 0,
+    index: 0,
+  });
+  expect(device.close.mock.invocationCallOrder[0]).toBeLessThan(
+    device.open.mock.invocationCallOrder[1],
+  );
+  second.abortController.abort();
+});
+
+test("keeps bulk transfers usable if control setup is unsupported", async () => {
+  const device = mockCdcPair();
+  device.controlTransferOut.mockResolvedValue({ status: "stall" });
+  const transport = await connect();
+  await transport.writable.getWriter().write(Uint8Array.of(1, 2));
+  expect(transport.usbDiagnostics()).toContain(
+    "lineCoding=stall, DTR/RTS=stall",
+  );
+  expect(transport.usbDiagnostics()).toContain("OUT ep3=2B");
+  transport.abortController.abort();
+});
+
+test("records a failed USB read even if RPC hides the exception", async () => {
+  const device = mockCdcPair();
+  device.transferIn.mockRejectedValueOnce(
+    new DOMException("Read failed", "NetworkError"),
+  );
+  const transport = await connect();
+  await expect(transport.readable.getReader().read()).rejects.toThrow(
+    "Read failed",
+  );
+  expect(transport.usbDiagnostics()).toContain("transferIn: NetworkError");
+  transport.abortController.abort();
 });

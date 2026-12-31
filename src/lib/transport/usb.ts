@@ -28,7 +28,9 @@ export function isUsbConnectionAvailable() {
   return usbSupport().transport !== null;
 }
 
-export async function connect(): Promise<RpcTransport> {
+export async function connect(): Promise<
+  RpcTransport & { usbDiagnostics?: () => string }
+> {
   const { transport } = usbSupport();
   if (transport === "WebUSB") return connectWebUsb();
   if (transport === "Web Serial") return connectSerial();
