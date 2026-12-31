@@ -140,7 +140,7 @@ export function releaseSuspects(side: Half) {
   return Array.from(side.release ?? [])
     .filter(
       ([, range]) =>
-        range.low === 0 || range.high >= 4095 || range.high - range.low > 32,
+        range.low === 0 || range.high >= 4095 || range.high - range.low > 256,
     )
     .map(([id]) => id);
 }

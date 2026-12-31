@@ -72,7 +72,7 @@ it("attributes -22 to observed release only and keeps sampled candidates for tha
   );
   const next = mergeDiagnostics(
     start,
-    frame(2, [1032, 1033, 1000, 1000]),
+    frame(2, [1256, 1257, 1000, 1000]),
     0,
     500,
   );
