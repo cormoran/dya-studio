@@ -1,5 +1,7 @@
 import type { RpcTransport } from "@zmkfirmware/zmk-studio-ts-client/transport/index";
 
+import { RPC_LOG_ENABLED } from "../viteEnv";
+
 type WebUsbDeviceFilterLike = {
   classCode?: number;
   subclassCode?: number;
@@ -107,7 +109,17 @@ function errorName(error: unknown) {
 }
 
 function createStats() {
-  return { inBytes: 0, outBytes: 0, skipped: 0, stalls: 0, failure: "" };
+  return {
+    inBytes: 0,
+    outBytes: 0,
+    skipped: 0,
+    stalls: 0,
+    failure: "",
+    inPackets: 0,
+    outPackets: 0,
+    discoveryRetry: false,
+    prefix: [] as number[],
+  };
 }
 type TransferStats = ReturnType<typeof createStats>;
 
@@ -237,6 +249,10 @@ export async function connect(): Promise<
         [
           `CDC control=${control ?? "-"}, data=${endpoints.interfaceNumber}, claimRetry=${recovered}, ${setup?.summary ?? "no ACM control"}`,
           `OUT ep${endpoints.outEndpoint.endpointNumber}=${stats.outBytes}B, IN ep${endpoints.inEndpoint.endpointNumber}=${stats.inBytes}B, skipped=${stats.skipped}B, stalls=${stats.stalls}`,
+          `packets OUT=${stats.outPackets}, IN=${stats.inPackets}, discoveryRetry=${stats.discoveryRetry}`,
+          RPC_LOG_ENABLED && stats.prefix.length > 0
+            ? `Skipped RX (hex, ${stats.prefix.length}/${stats.skipped}B): ${stats.prefix.map((byte) => byte.toString(16).padStart(2, "0")).join(" ")}`
+            : "",
           stats.failure,
         ]
           .filter(Boolean)
@@ -364,12 +380,22 @@ async function pumpWebUsbIn(
       }
       if (result.data?.byteLength) {
         const bytes = dataViewToUint8Array(result.data);
+        stats.inPackets++;
         stats.inBytes += bytes.length;
         // The Studio decoder rejects the entire stream on a non-SOF first
         // byte. Discard only the partial prefix left by a previous session.
         if (waitingForFrame) {
           const start = bytes.indexOf(0xab);
-          stats.skipped += start < 0 ? bytes.length : start;
+          const skipped = start < 0 ? bytes.length : start;
+          stats.skipped += skipped;
+          if (RPC_LOG_ENABLED && stats.prefix.length < 128) {
+            stats.prefix.push(
+              ...bytes.subarray(
+                0,
+                Math.min(skipped, 128 - stats.prefix.length),
+              ),
+            );
+          }
           if (start < 0) continue;
           waitingForFrame = false;
           controller.enqueue(bytes.subarray(start));
@@ -385,23 +411,73 @@ async function pumpWebUsbIn(
   }
 }
 
+// Exact framed Studio request #0, core.getDeviceInfo=true. The client
+// writes SOF, protobuf and EOF separately. Only batch/retry this read.
+const discovery = Uint8Array.of(0xab, 0x1a, 0x02, 0x08, 0x01, 0xad);
+
 function createWebUsbWritableStream(
   device: WebUsbDeviceLike,
   endpoint: WebUsbEndpointLike,
   abortController: AbortController,
   stats: TransferStats,
 ) {
+  let first = true;
+  let buffered = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const signal = abortController.signal;
+  const cancelRetry = () => clearTimeout(retry);
+  signal.addEventListener("abort", cancelRetry, { once: true });
+  const send = (bytes: Uint8Array) =>
+    writeWebUsbChunks(device, endpoint, bytes, stats);
+
   return new WritableStream<Uint8Array>({
     async write(chunk) {
       if (abortController.signal.aborted) {
         throw new DOMException("WebUSB connection is closed.", "AbortError");
       }
       try {
-        await writeWebUsbChunks(device, endpoint, chunk, stats);
+        if (!chunk.length) return;
+        cancelRetry();
+        if (first) {
+          const matches =
+            chunk.length + buffered <= discovery.length &&
+            chunk.every((byte, i) => byte === discovery[buffered + i]);
+          if (matches) {
+            buffered += chunk.length;
+            if (buffered < discovery.length) return;
+          }
+          first = false;
+          if (matches) {
+            await send(discovery);
+            if (signal.aborted) return;
+            retry = setTimeout(() => {
+              // Never replay after a frame start, a transfer error or a later request.
+              if (
+                signal.aborted ||
+                stats.failure ||
+                !stats.skipped ||
+                stats.inBytes !== stats.skipped
+              )
+                return;
+              stats.discoveryRetry = true;
+              void send(discovery).catch((error) => {
+                stats.failure ||= `transferOut retry: ${errorName(error)}`;
+              });
+            }, 1000);
+            return;
+          }
+          if (buffered) await send(discovery.subarray(0, buffered));
+        }
+        await send(chunk);
       } catch (error) {
         stats.failure ||= `transferOut: ${errorName(error)}`;
         throw error;
       }
+    },
+    async close() {
+      cancelRetry();
+      if (first && buffered && !signal.aborted)
+        await send(discovery.subarray(0, buffered));
     },
     abort() {
       abortController.abort();
@@ -430,6 +506,7 @@ async function writeWebUsbChunks(
     if (result.status !== "ok") {
       throw new Error(`WebUSB transferOut failed with ${result.status}.`);
     }
+    stats.outPackets++;
     stats.outBytes += result.bytesWritten ?? slice.length;
     if (
       result.bytesWritten !== undefined &&

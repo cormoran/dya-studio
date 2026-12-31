@@ -1,6 +1,11 @@
+import { Request } from "@zmkfirmware/zmk-studio-ts-client";
+import { get_encoder } from "@zmkfirmware/zmk-studio-ts-client/framing";
+import * as env from "../../viteEnv";
 import { connect } from "../webUsb";
 
 afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
   Reflect.deleteProperty(navigator, "usb");
 });
 
@@ -271,4 +276,107 @@ test("records a failed USB read even if RPC hides the exception", async () => {
   );
   expect(transport.usbDiagnostics()).toContain("transferIn: NetworkError");
   transport.abortController.abort();
+});
+
+async function writeDiscovery(writable: WritableStream<Uint8Array>) {
+  const bytes = Request.encode(
+    Request.create({ requestId: 0, core: { getDeviceInfo: true } }),
+  ).finish();
+  await new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(Uint8Array.from(bytes));
+      controller.close();
+    },
+  })
+    .pipeThrough(new TransformStream(get_encoder()))
+    .pipeTo(writable, { preventClose: true });
+}
+
+test("sends the real Studio discovery in one transfer and retries once after only 46 non-frame bytes", async () => {
+  jest.useFakeTimers();
+  const device = mockCdcPair();
+  device.transferIn.mockResolvedValueOnce({
+    status: "ok",
+    data: new DataView(new Uint8Array(46).fill(65).buffer),
+  });
+  const transport = await connect();
+  await writeDiscovery(transport.writable);
+  expect(device.transferOut.mock.calls).toEqual([
+    [3, Uint8Array.of(0xab, 26, 2, 8, 1, 0xad)],
+  ]);
+  await jest.advanceTimersByTimeAsync(3000);
+  expect(device.transferOut).toHaveBeenCalledTimes(2);
+  expect(transport.usbDiagnostics()).toContain("skipped=46B");
+  expect(transport.usbDiagnostics()).toContain("discoveryRetry=true");
+  expect(transport.usbDiagnostics()).not.toContain("Skipped RX");
+  transport.abortController.abort();
+  await jest.runAllTimersAsync();
+});
+
+test("development diagnostics cap skipped hex across packets and exclude framed data", async () => {
+  jest.replaceProperty(env, "RPC_LOG_ENABLED", true);
+  const device = mockCdcPair();
+  for (const bytes of [
+    Uint8Array.of(0, 1, 15),
+    new Uint8Array(130).fill(32),
+    Uint8Array.of(0xab, 0xde, 0xad),
+  ]) {
+    device.transferIn.mockResolvedValueOnce({
+      status: "ok",
+      data: new DataView(bytes.buffer),
+    });
+  }
+  const transport = await connect();
+  await transport.readable.getReader().read();
+  expect(transport.usbDiagnostics()).toContain(
+    "Skipped RX (hex, 128/133B): 00 01 0f 20",
+  );
+  expect(transport.usbDiagnostics()).not.toContain("ab de ad");
+  transport.abortController.abort();
+});
+
+test.each(["frame", "abort", "next write", "silence"])(
+  "does not replay discovery after %s",
+  async (reason) => {
+    jest.useFakeTimers();
+    const device = mockCdcPair();
+    if (reason !== "silence")
+      device.transferIn.mockResolvedValueOnce({
+        status: "ok",
+        data: new DataView(
+          Uint8Array.from(reason === "frame" ? [1, 2, 0xab] : [1, 2]).buffer,
+        ),
+      });
+    const transport = await connect();
+    await writeDiscovery(transport.writable);
+    if (reason === "abort") transport.abortController.abort();
+    if (reason === "next write")
+      await transport.writable.getWriter().write(Uint8Array.of(5));
+    await jest.advanceTimersByTimeAsync(2000);
+    expect(device.transferOut).toHaveBeenCalledTimes(
+      reason === "next write" ? 2 : 1,
+    );
+    expect(transport.usbDiagnostics()).toContain("discoveryRetry=false");
+    transport.abortController.abort();
+    await jest.runAllTimersAsync();
+  },
+);
+
+test("passes a different request through without replay or changing bytes", async () => {
+  jest.useFakeTimers();
+  const device = mockCdcPair();
+  device.transferIn.mockResolvedValueOnce({
+    status: "ok",
+    data: new DataView(Uint8Array.of(1).buffer),
+  });
+  const transport = await connect();
+  const writer = transport.writable.getWriter();
+  await writer.write(Uint8Array.of(0xab));
+  await writer.write(Uint8Array.of(8, 1, 0xad));
+  await jest.advanceTimersByTimeAsync(2000);
+  expect(
+    device.transferOut.mock.calls.map(([, bytes]) => Array.from(bytes)),
+  ).toEqual([[0xab], [8, 1, 0xad]]);
+  transport.abortController.abort();
+  await jest.runAllTimersAsync();
 });
