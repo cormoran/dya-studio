@@ -206,3 +206,66 @@ it("fills from the bottom and switches colors at both magnetic thresholds, inclu
   expect(sample(100)).toContain("100%");
   expect(sample(0)).toBe("");
 });
+
+describe("Key preview touch details", () => {
+  function touch(button: Element, type: string) {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(event, { pointerType: "touch" });
+    fireEvent(button, event);
+  }
+  function tap(button: Element) {
+    touch(button, "pointerdown");
+    touch(button, "pointerup");
+    fireEvent.click(button);
+  }
+  it("lists the earlier extra trigger first and routes each touch action once", async () => {
+    const edit = jest.fn();
+    const { props } = renderKey({
+      bindingDescription: "raw parameters",
+      hall: {
+        levels: new HallLevels(),
+        id: 1,
+        value: { primary: 70, extra: { threshold: 20 } },
+        extraName: "Shift",
+        edit,
+      },
+    });
+    const key = screen.getByRole("button", { name: "Key position 0: A" });
+    tap(key);
+    expect(props.onClick).not.toHaveBeenCalled();
+    const details = await screen.findByRole("dialog");
+    expect(details).toHaveTextContent(
+      /Extra triggerShift20%Primary triggerA70%/,
+    );
+    expect(details).not.toHaveTextContent("raw parameters");
+    fireEvent.click(screen.getByText("Edit triggers"));
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    tap(key);
+    fireEvent.click(screen.getByText("Edit binding"));
+    expect(props.onClick).toHaveBeenCalledTimes(1);
+    fireEvent.click(key);
+    expect(props.onClick).toHaveBeenCalledTimes(2);
+  });
+  it("preserves short taps on regular keys and cancels holds during scrolling", () => {
+    jest.useFakeTimers();
+    try {
+      const { props } = renderKey();
+      const key = screen.getByRole("button", { name: "Key position 0: A" });
+      tap(key);
+      expect(props.onClick).toHaveBeenCalledTimes(1);
+      touch(key, "pointerdown");
+      touch(key, "pointercancel");
+      act(() => jest.advanceTimersByTime(550));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      touch(key, "pointerdown");
+      act(() => jest.advanceTimersByTime(550));
+      touch(key, "pointerup");
+      fireEvent.click(key);
+      expect(screen.getByRole("dialog")).toHaveTextContent("Edit binding");
+      expect(props.onClick).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

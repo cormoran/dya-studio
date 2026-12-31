@@ -1669,6 +1669,7 @@ export function KeymapPage({
                     {inputStream.isEnabled && <BrowserKeyInputOverlay />}
                   </div>
                   <KeyboardLayout
+                    touchDetails
                     layout={currentLayout}
                     layer={currentLayer}
                     layers={keymap.keymap.layers}

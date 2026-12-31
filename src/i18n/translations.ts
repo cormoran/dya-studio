@@ -12,6 +12,10 @@ export const languageLabels: Record<Language, string> = {
 };
 
 const ja: Record<string, string> = {
+  "Key travel": "押し込み量",
+  "Primary trigger": "通常動作",
+  "Extra trigger": "追加動作",
+  "Edit binding": "割り当てを編集",
   "Magnetic sensors": "磁気センサー",
   "Reconnect to apply": "再接続して適用",
   "After reconnecting, turn on Stream in Keymap to see magnetic switch travel.":
@@ -2062,6 +2066,10 @@ const ja: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Key travel": "按压深度",
+  "Primary trigger": "主要行为",
+  "Extra trigger": "额外行为",
+  "Edit binding": "编辑绑定",
   "Magnetic sensors": "磁性传感器",
   "Reconnect to apply": "重新连接以应用",
   "After reconnecting, turn on Stream in Keymap to see magnetic switch travel.":

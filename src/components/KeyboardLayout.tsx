@@ -35,6 +35,7 @@ const MIN_SCALE = 0.8;
 const MAX_SCALE = 1.2;
 
 interface KeyboardLayoutProps {
+  touchDetails?: boolean;
   hall?: ReturnType<typeof useHallScan>["current"];
   onEditHall?: (position: number) => void;
   /** Physical layout configuration */
@@ -149,6 +150,7 @@ export function KeyboardLayout({
   keyboardLayout,
   modules = [],
   highlightedKeys,
+  touchDetails = false,
   hall,
   onEditHall,
   runtimeMacros = [],
@@ -390,6 +392,7 @@ export function KeyboardLayout({
           return (
             <PhysicalKey
               key={position}
+              touchDetails={touchDetails && isActive}
               attrs={adjustedKey}
               keyPosition={position}
               hall={
@@ -423,7 +426,7 @@ export function KeyboardLayout({
               bindingDescription={getBindingDescription(binding)}
               isSelected={selectedKey === position}
               isHighlighted={
-                highlightedKeys?.has(position) ||
+                (!sensor && highlightedKeys?.has(position)) ||
                 (drag?.positions.length === 2 &&
                   drag.positions.includes(position))
               }

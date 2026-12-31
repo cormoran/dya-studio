@@ -103,15 +103,17 @@ Keymap のマクロ・コンボ・タップダンスの項目編集モーダル�
 
 ### 磁気スイッチ（2026-12-31 ユーザー要求）
 
-KM-030: `cormoran__hall` 対応機のみ、接続後の Keymap に磁気スイッチ設定と Stream を表示する。unlock 後に有効な物理配列の位置通知からキーを特定し、対応するキーだけに設定を表示する。Stream ON では押し込み量 0〜100% を背景の下から上に描画する。閾値未満は青、どちらか一つに到達すると緑、両方に到達すると橙。片側の通知が 1 秒途絶えた場合はその側の表示を消す。OFF、タブ離脱、切断で監視を終了する。取得失敗は alert の Retry で再取得する。根拠: [useHallScan](../../../src/hooks/useHallScan.ts)、S5、[ドライバー PR #6](https://github.com/cormoran/zmk-driver-hall-scan/pull/6)。
+KM-036: `cormoran__hall` 対応機のみ、接続後の Keymap に磁気スイッチ設定と Stream を表示する。unlock 後に有効な物理配列の位置通知からキーを特定し、対応するキーだけに設定を表示する。Stream ON では押し込み量 0〜100% を背景の下から上に描画する。閾値未満は青、どちらか一つに到達すると緑、両方に到達すると橙。片側の通知が 1 秒途絶えた場合はその側の表示を消す。OFF、タブ離脱、切断で監視を終了する。取得失敗は alert の Retry で再取得する。根拠: [useHallScan](../../../src/hooks/useHallScan.ts)、S5、[ドライバー PR #6](https://github.com/cormoran/zmk-driver-hall-scan/pull/6)。
 
-KM-031: キーの tooltip に押し込み量、通常動作と設定済みの追加動作の割当・閾値を表示する。Edit triggers またはキー選択画面の Magnetic switches から通常閾値の個別指定・共通値への復帰、追加動作一つの選択・変更・削除と閾値を編集できる。通常の割当は従来のキー編集で変更する。Layout and display → Magnetic switches で Global threshold を変更すると継承キーに反映する。閾値は 3〜100% の整数で、追加動作は通常動作より浅くても深くてもよい。同値では Apply 不可。追加動作の選択は [共通 editor](../modules/binding-editor.md) から draft に戻る。Cancel で破棄、Apply で全レイヤー共通のスイッチ設定として即時反映し、永続化対応機では本体に保存、非対応機では再起動まで。キーマップの Save/Discard とは独立。失敗時は draft とエラーを表示し、値変更やキー解放後に再試行できる。根拠: S1、[HallEditor](../../../src/components/HallEditor.tsx)。
+KM-037: キーの tooltip に押し込み量、通常動作と設定済みの追加動作の割当・閾値を表示する。Edit triggers またはキー選択画面の Magnetic switches から通常閾値の個別指定・共通値への復帰、追加動作一つの選択・変更・削除と閾値を編集できる。通常の割当は従来のキー編集で変更する。Layout and display → Magnetic switches で Global threshold を変更すると継承キーに反映する。閾値は 3〜100% の整数で、追加動作は通常動作より浅くても深くてもよい。同値では Apply 不可。追加動作の選択は [共通 editor](../modules/binding-editor.md) から draft に戻る。Cancel で破棄、Apply で全レイヤー共通のスイッチ設定として即時反映し、永続化対応機では本体に保存、非対応機では再起動まで。キーマップの Save/Discard とは独立。失敗時は draft とエラーを表示し、値変更やキー解放後に再試行できる。根拠: S1、[HallEditor](../../../src/components/HallEditor.tsx)。
 
-KM-032: Demo の [Subsystems](subsystems.md) で Magnetic sensors を ON にして再接続すると、現在の物理配列の先頭から最大 80 キーを磁気スイッチとして扱う。Stream では各キーを順番に 0→100→0% と動かし、Input Stream も有効なら通常動作の閾値に合わせてキー押下・解放を通知する。初期共通閾値は 25%、先頭キーには追加動作 LShift を 75% で設定する。個別設定・追加動作・共通閾値の変更を試せる。共通値と継承キーの追加閾値が衝突した場合は適用せずエラーを表示する。設定は Demo 再接続で初期化し、磁気センサーの ON/OFF だけをブラウザに保持する。実際の HID 出力は行わない。根拠: 2026-12-31 ユーザー要求、[HallHandler](../../../src/lib/transport/demo-hall.ts)、[Demo transport](../../../src/lib/transport/demo.ts)。
+KM-038: Demo の [Subsystems](subsystems.md) で Magnetic sensors を ON にして再接続すると、現在の物理配列の先頭から最大 80 キーを磁気スイッチとして扱う。Stream では各キーを順番に 0→100→0% と動かし、Input Stream も有効なら通常動作の閾値に合わせてキー押下・解放を通知する。初期共通閾値は 25%、先頭キーには追加動作 LShift を 75% で設定する。個別設定・追加動作・共通閾値の変更を試せる。共通値と継承キーの追加閾値が衝突した場合は適用せずエラーを表示する。設定は Demo 再接続で初期化し、磁気センサーの ON/OFF だけをブラウザに保持する。実際の HID 出力は行わない。根拠: 2026-12-31 ユーザー要求、[HallHandler](../../../src/lib/transport/demo-hall.ts)、[Demo transport](../../../src/lib/transport/demo.ts)。
+
+KM-039: Keymap の磁気キーはホバーまたはタッチ・ペンのタップで詳細を表示する。現在の押し込み量を数値とゲージで示し、通常動作・追加動作を閾値の低い順に並べ、割当・閾値・到達状態を表示する。動作名と生のパラメーターの重複表示を避け、combo・変更前・初期値の情報は維持する。Stream 入力で磁気キーに黄色い枠や点滅を重ねず、通常の枠と押し込み量の塗りを維持する。選択・変更・キーボードフォーカスは区別する。タッチでは詳細から Edit binding（割り当てを編集）または Edit triggers（トリガーを編集）を選べる。別キーのタップで対象を切替え、外側タップ・Escape で閉じる。通常キーの短いタップは従来の割当編集、長押し（500ms）は詳細表示。マウスクリックと Enter は直接割当編集。表示操作だけでは書き込まない。Combo Editor の位置選択には適用しない。根拠: 2026-12-31 ユーザー要求、S5。
 
 ## 代表ユーザーフロー
 
-### 磁気スイッチ（KM-030/031）
+### 磁気スイッチ（KM-036/037）
 
 対応機で共通値を記録し、継承キーの追加動作を通常より浅く設定する。同値で Apply 不可、異なる値で適用後に Stream で二段の色変化を確認する。追加動作を削除して共通値に戻し、再接続後に確認する。物理入力と再起動後の保持は実機で別途確認する。
 
