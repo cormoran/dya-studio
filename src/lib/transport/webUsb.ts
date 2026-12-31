@@ -90,18 +90,14 @@ export async function connect(): Promise<RpcTransport> {
   const usb = (navigator as NavigatorWithWebUsb).usb;
   if (!usb) throw new Error("WebUSB is not available in this browser");
 
-  const device = await usb.requestDevice({ filters: webUsbCdcFilters });
-  await device.open().catch((caught) => {
-    if (caught instanceof DOMException && caught.name === "NetworkError") {
-      throw new Error(
-        "Failed to open the WebUSB device. Check the permissions of the device and verify it is not in use by another process.",
-        { cause: caught },
-      );
-    }
-    throw caught;
-  });
-
+  let stage = "requestDevice";
+  let selected: WebUsbDeviceLike | undefined;
   try {
+    const device = await usb.requestDevice({ filters: webUsbCdcFilters });
+    selected = device;
+    stage = "open";
+    await device.open();
+    stage = "selectConfiguration";
     if (!device.configuration) {
       const configurationValue = device.configurations[0]?.configurationValue;
       if (configurationValue === undefined) {
@@ -110,6 +106,7 @@ export async function connect(): Promise<RpcTransport> {
       await device.selectConfiguration(configurationValue);
     }
 
+    stage = "find CDC endpoints";
     const endpoints = findWebUsbCdcEndpoints(device.configuration);
     if (!endpoints) {
       throw new Error(
@@ -117,20 +114,18 @@ export async function connect(): Promise<RpcTransport> {
       );
     }
 
-    await device.claimInterface(endpoints.interfaceNumber).catch((caught) => {
-      throw new Error(
-        "Failed to claim the CDC interface on the WebUSB device. Check that it is not in use by another app or browser tab.",
-        { cause: caught },
-      );
-    });
+    stage = `claimInterface(${endpoints.interfaceNumber})`;
+    await device.claimInterface(endpoints.interfaceNumber);
 
     if (endpoints.alternateSetting !== 0) {
+      stage = "selectAlternateInterface";
       await device.selectAlternateInterface?.(
         endpoints.interfaceNumber,
         endpoints.alternateSetting,
       );
     }
 
+    stage = "create streams";
     const abortController = new AbortController();
     const close = createWebUsbCloseHandler(device, endpoints.interfaceNumber);
     abortController.signal.addEventListener("abort", () => void close(), {
@@ -152,13 +147,18 @@ export async function connect(): Promise<RpcTransport> {
       ),
     };
   } catch (caught) {
-    await closeWebUsbDevice(device).catch((closeError) => {
-      console.warn(
-        "Failed to close ZMK WebUSB device after error.",
-        closeError,
-      );
-    });
-    throw caught;
+    if (selected?.opened)
+      await closeWebUsbDevice(selected).catch((closeError) => {
+        console.warn(
+          "Failed to close ZMK WebUSB device after error.",
+          closeError,
+        );
+      });
+    const reason =
+      caught instanceof Error || caught instanceof DOMException
+        ? `${caught.name}: ${caught.message}`
+        : String(caught);
+    throw new Error(`WebUSB ${stage}: ${reason}`, { cause: caught });
   }
 }
 

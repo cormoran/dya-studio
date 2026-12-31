@@ -30,8 +30,22 @@ describe("ConnectionNoticeDialog", () => {
     Object.defineProperty(navigator, "serial", {
       writable: true,
       configurable: true,
-      value: undefined,
+      value: { requestPort: jest.fn() },
     });
+  });
+
+  test("offers diagnostics even when neither USB API can open a picker", () => {
+    Object.defineProperty(navigator, "serial", { value: undefined });
+    render(
+      <ConnectionNoticeDialog
+        open
+        method="serial"
+        onAgree={jest.fn()}
+        onCancel={jest.fn()}
+      />,
+    );
+    expect(screen.getByText(/USB: unavailable/)).toBeInTheDocument();
+    expect(screen.queryByText("Agree to start")).not.toBeInTheDocument();
   });
 
   test("renders USB connection dialog", () => {

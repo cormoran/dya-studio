@@ -170,3 +170,48 @@ test.each([
     expect(callback).toHaveBeenCalledTimes(1);
   },
 );
+
+test("copies visible error details and offers manual selection on clipboard rejection", async () => {
+  const writeText = jest
+    .fn()
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error("denied"));
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  render(localizedSplash("ja", serialError));
+  fireEvent.click(screen.getByText("エラーの詳細"));
+  const copy = screen.getByText("エラーの詳細をコピー");
+  fireEvent.click(copy);
+  expect(await screen.findByText("コピーしました！")).toBeInTheDocument();
+  expect(writeText).toHaveBeenCalledWith(serialError);
+  fireEvent.click(copy);
+  expect(await screen.findByText(/手動でコピー/)).toBeInTheDocument();
+  expect(screen.getByText(serialError)).toBeVisible();
+});
+
+test("includes USB API availability with the failed manual attempt", async () => {
+  Object.defineProperty(navigator, "usb", {
+    configurable: true,
+    value: { requestDevice: jest.fn() },
+  });
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  const { rerender } = render(localizedSplash("en", ""));
+  fireEvent.click(screen.getByLabelText("Connect via USB"));
+  fireEvent.click(screen.getByText("Agree to start"));
+  rerender(localizedSplash("en", "WebUSB open: NetworkError: Access denied"));
+  fireEvent.click(screen.getByText("Error details"));
+  fireEvent.click(screen.getByText("Copy error details"));
+  expect(await screen.findByText("Copied!")).toBeInTheDocument();
+  expect(writeText).toHaveBeenCalledWith(
+    expect.stringContaining(
+      "WebUSB open: NetworkError: Access denied\nUSB: WebUSB (WebUSB=true, Web Serial=false)",
+    ),
+  );
+  Reflect.deleteProperty(navigator, "usb");
+});

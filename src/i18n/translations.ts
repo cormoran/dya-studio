@@ -1262,10 +1262,14 @@ const ja: Record<string, string> = {
     "このブラウザーは BLE に対応していません",
   "Your browser does not support Web Bluetooth API. Please use a compatible browser like Chrome, Edge, or Bluefy (iOS). BLE device discovery on non-Linux system requires cormoran's ZMK fork + press the studio unlock key on your keyboard.":
     "このブラウザーは Web Bluetooth API に対応していません。Chrome、Edge、Bluefy (iOS) などの対応ブラウザーを使用してください。非 Linux 環境での BLE デバイス検出には、cormoran の ZMK fork とキーボード上の studio unlock キー操作が必要です。",
-  "Serial Not Supported on your Browser":
-    "このブラウザーはシリアル接続に対応していません",
-  "Your browser does not support Web Serial API. Please use a compatible browser. Note that web serial is not available on mobile devices.":
-    "このブラウザーは Web Serial API に対応していません。対応ブラウザーを使用してください。Web Serial はモバイルデバイスでは利用できません。",
+  "USB connection unavailable": "USB 接続を利用できません",
+  "Open this page over HTTPS in a browser that supports WebUSB or Web Serial.":
+    "WebUSB または Web Serial に対応したブラウザーで、このページを HTTPS で開いてください。",
+  "Copy error details": "エラーの詳細をコピー",
+  "Select the details below and copy them manually.":
+    "下の詳細を選択して手動でコピーしてください。",
+  "No USB device was selected. If the keyboard was missing, check the USB cable and USB permissions, then try again.":
+    "USB デバイスが選択されませんでした。キーボードが一覧になかった場合は、USB ケーブルと USB のアクセス権限を確認してから再試行してください。",
   "How to Discover your Keyboard via BLE": "BLE でキーボードを検出する方法",
   "Press the studio unlock key on your keyboard for non-linux systems.":
     "非 Linux 環境では、キーボードの studio unlock キーを押してください。",
@@ -3118,9 +3122,14 @@ const zh: Record<string, string> = {
   "BLE Not Supported on your Browser": "您的浏览器不支持 BLE",
   "Your browser does not support Web Bluetooth API. Please use a compatible browser like Chrome, Edge, or Bluefy (iOS). BLE device discovery on non-Linux system requires cormoran's ZMK fork + press the studio unlock key on your keyboard.":
     "您的浏览器不支持 Web Bluetooth API。请使用兼容的浏览器，例如 Chrome、Edge 或 Bluefy (iOS)。在非 Linux 系统上进行 BLE 设备发现需要 cormoran 的 ZMK 分支，并在键盘上按下 studio unlock 按键。",
-  "Serial Not Supported on your Browser": "您的浏览器不支持串行连接",
-  "Your browser does not support Web Serial API. Please use a compatible browser. Note that web serial is not available on mobile devices.":
-    "您的浏览器不支持 Web Serial API。请使用兼容的浏览器。请注意，移动设备不支持 Web Serial。",
+  "USB connection unavailable": "无法使用 USB 连接",
+  "Open this page over HTTPS in a browser that supports WebUSB or Web Serial.":
+    "请使用支持 WebUSB 或 Web Serial 的浏览器通过 HTTPS 打开此页面。",
+  "Copy error details": "复制错误详情",
+  "Select the details below and copy them manually.":
+    "请选择下方的详情并手动复制。",
+  "No USB device was selected. If the keyboard was missing, check the USB cable and USB permissions, then try again.":
+    "未选择 USB 设备。如果列表中没有键盘，请检查 USB 线和 USB 权限后重试。",
   "How to Discover your Keyboard via BLE": "如何通过 BLE 发现您的键盘",
   "Press the studio unlock key on your keyboard for non-linux systems.":
     "在非 Linux 系统上，请在键盘上按下 studio unlock 按键。",

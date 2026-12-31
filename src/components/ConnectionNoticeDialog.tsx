@@ -1,3 +1,4 @@
+import { ConnectionErrorDetails } from "./ConnectionErrorDetails";
 /**
  * ConnectionNoticeDialog Component
  *
@@ -151,21 +152,17 @@ export function ConnectionNoticeDialog({
                   size={18}
                   className="text-[var(--color-cyber)]"
                 />
-                {t("Serial Not Supported on your Browser")}
+                {t("USB connection unavailable")}
               </h4>
               <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
                 {t(
-                  "Your browser does not support Web Serial API. Please use a compatible browser. Note that web serial is not available on mobile devices.",
+                  "Open this page over HTTPS in a browser that supports WebUSB or Web Serial.",
                 )}
-                <a
-                  href="https://developer.mozilla.org/docs/Web/API/Web_Serial_API#browser_compatibility"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline mx-1"
-                >
-                  {t("compatible browser")}
-                </a>
               </p>
+              <ConnectionErrorDetails
+                error="WebUSB and Web Serial are not supported in this browser."
+                usb
+              />
             </div>
           )}
 

@@ -1,3 +1,4 @@
+import { ConnectionErrorDetails } from "./ConnectionErrorDetails";
 import { motion } from "framer-motion";
 import { IconBluetooth, IconUsb, IconDeviceDesktop } from "@tabler/icons-react";
 import { useState, useCallback } from "react";
@@ -84,6 +85,14 @@ export function SplashScreen({
   const { t } = useLanguage();
   const { theme } = useTheme();
   const version = getCurrentVersion();
+  const [usbAttempt, setUsbAttempt] = useState(false);
+  const startConnection = useCallback(
+    (method: ConnectionMethod) => {
+      setUsbAttempt(method === "serial");
+      onConnect(method);
+    },
+    [onConnect],
+  );
   // Dialog state
   const [showNotice, setShowNotice] = useState(false);
   const [pendingMethod, setPendingMethod] = useState<ConnectionMethod | null>(
@@ -94,13 +103,13 @@ export function SplashScreen({
     (method: ConnectionMethod) => {
       // Demo mode doesn't need the notice
       if (method === "demo") {
-        onConnect(method);
+        startConnection(method);
         return;
       }
 
       // Check if user has already accepted the notice
       if (hasAcceptedNotice(method)) {
-        onConnect(method);
+        startConnection(method);
         return;
       }
 
@@ -108,16 +117,16 @@ export function SplashScreen({
       setPendingMethod(method);
       setShowNotice(true);
     },
-    [onConnect],
+    [startConnection],
   );
 
   const handleAgree = useCallback(() => {
     setShowNotice(false);
     if (pendingMethod) {
-      onConnect(pendingMethod);
+      startConnection(pendingMethod);
       setPendingMethod(null);
     }
-  }, [pendingMethod, onConnect]);
+  }, [pendingMethod, startConnection]);
 
   const handleCancel = useCallback(() => {
     setShowNotice(false);
@@ -304,20 +313,14 @@ export function SplashScreen({
       {error && (
         <motion.div
           role="alert"
-          className="relative z-10 mt-4 mx-4 max-w-lg max-h-[30vh] overflow-y-auto px-4 py-2 rounded-lg bg-red-500/10 border border-red-500/30"
+          className="relative z-10 mt-4 mx-4 w-[calc(100%-2rem)] max-w-lg max-h-[30vh] overflow-y-auto px-4 py-2 rounded-lg bg-red-500/10 border border-red-500/30"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
         >
           <p className="text-sm whitespace-pre-line text-red-500">
             {t(connectionErrorMessage(error))}
           </p>
-          <details
-            key={error}
-            className="mt-2 text-sm text-[var(--color-text-secondary)]"
-          >
-            <summary className="cursor-pointer">{t("Error details")}</summary>
-            <p className="mt-2 whitespace-pre-wrap break-words">{error}</p>
-          </details>
+          <ConnectionErrorDetails key={error} error={error} usb={usbAttempt} />
         </motion.div>
       )}
 
