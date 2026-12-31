@@ -135,7 +135,7 @@ export function SplashScreen({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--color-bg)]"
+      className={`fixed inset-0 z-50 flex flex-col items-center ${error ? "justify-center-safe overflow-x-hidden overflow-y-auto pt-20 pb-5" : "justify-center"} bg-[var(--color-bg)]`}
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5, ease: "easeInOut" }}
@@ -313,7 +313,7 @@ export function SplashScreen({
       {error && (
         <motion.div
           role="alert"
-          className="relative z-10 mt-4 mx-4 w-[calc(100%-2rem)] max-w-lg max-h-[30vh] overflow-y-auto px-4 py-2 rounded-lg bg-red-500/10 border border-red-500/30"
+          className="relative z-10 mt-4 mx-4 w-[calc(100%-2rem)] max-w-lg shrink-0 px-4 py-2 rounded-lg bg-red-500/10 border border-red-500/30"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
         >
@@ -326,7 +326,7 @@ export function SplashScreen({
 
       {/* Standalone documentation links */}
       <motion.div
-        className="absolute bottom-20 flex items-center gap-4 text-xs font-light tracking-wider text-[var(--color-text-muted)]"
+        className={`${error ? "relative mt-6" : "absolute bottom-20"} flex items-center gap-4 text-xs font-light tracking-wider text-[var(--color-text-muted)]`}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 1.1 }}
@@ -342,7 +342,7 @@ export function SplashScreen({
 
       {/* Tagline */}
       <motion.div
-        className="absolute bottom-5 flex items-center gap-3 px-4 text-xs font-light tracking-wider text-[var(--color-text-muted)]"
+        className={`${error ? "relative mt-4" : "absolute bottom-5"} flex items-center gap-3 px-4 text-xs font-light tracking-wider text-[var(--color-text-muted)]`}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 1 }}

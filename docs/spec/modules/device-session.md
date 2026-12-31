@@ -58,7 +58,7 @@
 
 - 手動 USB 接続では [usbSupport](../../../src/lib/transport/usb.ts) が選択 API の有無を確認し、両方利用可能なら Android Chrome は WebUSB、他は Web Serial を優先する。一方だけならその方式を使う。両方使えないときは notice で HTTPS と対応ブラウザーを案内し、詳細を表示できる。接続失敗後に別方式の picker を自動で開かない。
 - [WebUSB](../../../src/lib/transport/webUsb.ts) の初期化失敗は処理段階、例外名、原文を残す。選択時の NotFoundError はキャンセルを含め未選択と案内し、選択後の失敗と区別する。既存の RPC timeout は応答待ちとして扱う。
-- [エラーの詳細](../../../src/components/ConnectionErrorDetails.tsx) で「エラーの詳細をコピー」を押すと、表示した原文と手動 USB の場合は方式・API 可用性・Android 判定・Chrome メジャー版・secure context 判定をコピーする。成功を表示し、失敗時は手動選択を案内する。診断にシリアル番号や設定を追加せず、レポートの自動送信・永続化はしない。根拠は SESSION-014 と Xiaomi 端末での診断共有のユーザー要求。実機未確認。
+- [エラーの詳細](../../../src/components/ConnectionErrorDetails.tsx) で「エラーの詳細をコピー」を押すと、表示した原文と手動 USB の場合は方式・API 可用性・Android 判定・Chrome メジャー版・secure context 判定をコピーする。成功を表示し、失敗時は手動選択を案内する。小画面では詳細と下部リンクが重ならないよう画面全体を縦にスクロールできる。診断にシリアル番号や設定を追加せず、レポートの自動送信・永続化はしない。根拠は SESSION-014 と Xiaomi 端末での診断共有のユーザー要求。実機未確認。
 
 PopのsplashではUSBをスカイブルー、BLEをミント、Demoをクリーミーピンクで表示し、周囲の3本の円は内側から淡い青・ミント・ピンクとする。接続ラベル・可用性・disabled表示・接続処理は維持する（SESSION-013、S4、2026-10-17ユーザー要求）。
 
