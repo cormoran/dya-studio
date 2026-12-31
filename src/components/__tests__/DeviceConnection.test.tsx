@@ -285,9 +285,6 @@ describe("DeviceConnection", () => {
       const user = userEvent.setup();
       const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation();
 
-      Object.assign(mocks.mockTransport, {
-        usbDiagnostics: () => "OUT ep3=8B, IN ep2=0B",
-      });
       // Mock device info failure
       mocks.mockFailedDeviceInfo();
 
@@ -301,9 +298,7 @@ describe("DeviceConnection", () => {
       await user.click(connectButton);
 
       await waitFor(() => {
-        expect(screen.getByTestId("error")).toHaveTextContent(
-          "OUT ep3=8B, IN ep2=0B",
-        );
+        expect(screen.queryByTestId("error")).toBeInTheDocument();
       });
 
       consoleErrorSpy.mockRestore();

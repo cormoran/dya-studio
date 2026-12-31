@@ -8,7 +8,6 @@ import {
 
 jest.mock("@cormoran/zmk-studio-react-hook", () => ({
   connectSerial: jest.fn(),
-  isWebSerialSupported: jest.fn(() => "serial" in navigator),
 }));
 
 jest.mock("../webUsb", () => ({

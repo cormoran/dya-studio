@@ -1,7 +1,5 @@
 import type { RpcTransport } from "@zmkfirmware/zmk-studio-ts-client/transport/index";
 
-import { RPC_LOG_ENABLED } from "../viteEnv";
-
 type WebUsbDeviceFilterLike = {
   classCode?: number;
   subclassCode?: number;
@@ -103,30 +101,6 @@ const webUsbCdcFilters: WebUsbDeviceFilterLike[] = [
 
 const closing = new WeakMap<WebUsbDeviceLike, Promise<void>>();
 
-function errorName(error: unknown) {
-  return error instanceof Error || error instanceof DOMException
-    ? error.name
-    : "unknown";
-}
-
-const zephyrBanner = "*** Booting Zephyr OS";
-
-function createStats() {
-  return {
-    inBytes: 0,
-    outBytes: 0,
-    skipped: 0,
-    stalls: 0,
-    failure: "",
-    inPackets: 0,
-    outPackets: 0,
-    discoveryRetry: false,
-    bannerBytes: 0,
-    prefix: [] as number[],
-  };
-}
-type TransferStats = ReturnType<typeof createStats>;
-
 // Mirror the Web Serial port's 12500 baud, 8N1 and assert DTR/RTS.
 // Some devices only implement a subset of ACM. Keep bulk I/O usable.
 async function startCdc(
@@ -138,42 +112,29 @@ async function startCdc(
     try {
       await device.claimInterface(index);
       claimed.unshift(index);
-    } catch (error) {
-      return { summary: `control claim=${errorName(error)}`, active: false };
-    }
-  }
-  async function send(request: number, value: number, data?: Uint8Array) {
-    try {
-      return (
-        await device.controlTransferOut(
-          {
-            requestType: "class",
-            recipient: "interface",
-            request,
-            value,
-            index,
-          },
-          data,
-        )
-      ).status;
-    } catch (error) {
-      return errorName(error);
+    } catch {
+      // Some devices allow only the data interface to be claimed.
+      return false;
     }
   }
   const coding = new Uint8Array(7);
   new DataView(coding.buffer).setUint32(0, 12500, true);
   coding[6] = 8;
-  const line = await send(0x20, 0, coding);
-  const signals = await send(0x22, 3);
-  return {
-    summary: `lineCoding=${line}, DTR/RTS=${signals}`,
-    active: signals === "ok",
-  };
+  const setup = {
+    requestType: "class",
+    recipient: "interface",
+    index,
+  } as const;
+  await device
+    .controlTransferOut({ ...setup, request: 0x20, value: 0 }, coding)
+    .catch(() => undefined);
+  const signals = await device
+    .controlTransferOut({ ...setup, request: 0x22, value: 3 })
+    .catch(() => undefined);
+  return signals?.status === "ok";
 }
 
-export async function connect(): Promise<
-  RpcTransport & { usbDiagnostics: () => string }
-> {
+export async function connect(): Promise<RpcTransport> {
   const usb = (navigator as NavigatorWithWebUsb).usb;
   if (!usb) throw new Error("WebUSB is not available in this browser");
 
@@ -197,20 +158,20 @@ export async function connect(): Promise<
     }
 
     stage = "find CDC endpoints";
-    const { endpoints, ports } = findWebUsbCdcEndpoints(device.configuration);
+    const endpoints = findWebUsbCdcEndpoints(device.configuration);
     if (!endpoints) {
       throw new Error(
         "No CDC bulk data interface was found on the selected WebUSB device.",
       );
     }
 
+    const control = endpoints.controlInterface;
     stage = `claimInterface(${endpoints.interfaceNumber})`;
     try {
       await device.claimInterface(endpoints.interfaceNumber);
     } catch (error) {
       // Android can bind cdc_acm to both interfaces. Chromium recognizes
       // the ACM control descriptor for driver handoff, not the bulk pair.
-      const control = endpoints.controlInterface;
       if (
         control === undefined ||
         !(error instanceof DOMException) ||
@@ -233,14 +194,9 @@ export async function connect(): Promise<
       );
     }
 
-    const stats = createStats();
-    const control = endpoints.controlInterface;
-    const recovered = claimed.length > 1;
-    const setup =
-      control === undefined
-        ? undefined
-        : await startCdc(device, control, claimed);
-    if (setup?.active) activeControl = control;
+    if (control !== undefined && (await startCdc(device, control, claimed))) {
+      activeControl = control;
+    }
     stage = "create streams";
     const abortController = new AbortController();
     const close = createWebUsbCloseHandler(device, claimed, activeControl);
@@ -249,35 +205,17 @@ export async function connect(): Promise<
     });
 
     return {
-      usbDiagnostics: () =>
-        [
-          `CDC control=${control ?? "-"}, data=${endpoints.interfaceNumber}, claimRetry=${recovered}, ${setup?.summary ?? "no ACM control"}`,
-          `CDC data interfaces=[${ports.join(",")}]`,
-          stats.bannerBytes === zephyrBanner.length &&
-            stats.skipped === stats.inBytes &&
-            "Zephyr boot log without Studio frame",
-          `OUT ep${endpoints.outEndpoint.endpointNumber}=${stats.outBytes}B, IN ep${endpoints.inEndpoint.endpointNumber}=${stats.inBytes}B, skipped=${stats.skipped}B, stalls=${stats.stalls}`,
-          `packets OUT=${stats.outPackets}, IN=${stats.inPackets}, discoveryRetry=${stats.discoveryRetry}`,
-          RPC_LOG_ENABLED && stats.prefix.length > 0
-            ? `Skipped RX (hex, ${stats.prefix.length}/${stats.skipped}B): ${stats.prefix.map((byte) => byte.toString(16).padStart(2, "0")).join(" ")}`
-            : "",
-          stats.failure,
-        ]
-          .filter(Boolean)
-          .join("\n"),
       label: createWebUsbLabel(device),
       abortController,
       readable: createWebUsbReadableStream(
         device,
         endpoints.inEndpoint,
         abortController,
-        stats,
       ),
       writable: createWebUsbWritableStream(
         device,
         endpoints.outEndpoint,
         abortController,
-        stats,
       ),
     };
   } catch (caught) {
@@ -350,36 +288,28 @@ function findWebUsbCdcEndpoints(configuration: WebUsbConfigurationLike | null) {
     }
   }
 
-  // Match the ZMK USB logging layout used by e2e/renode/renode_serve.py:
-  // console first, Studio second. Explicit interface names take precedence.
+  // ZMK USB logging exposes console first and Studio second. Prefer explicit names.
   candidates.sort((a, b) => a.interfaceNumber - b.interfaceNumber);
   const usable = candidates.filter((port) => !port.consolePort);
   const dualAcm =
     usable.length === 2 &&
     usable.every((port) => port.controlInterface !== undefined);
-  const endpoints =
+  return (
     candidates.find((port) => port.studio) ??
     (dualAcm ? usable[1] : usable[0]) ??
     candidates[0] ??
-    fallback;
-  return { endpoints, ports: candidates.map((port) => port.interfaceNumber) };
+    fallback
+  );
 }
 
 function createWebUsbReadableStream(
   device: WebUsbDeviceLike,
   endpoint: WebUsbEndpointLike,
   abortController: AbortController,
-  stats: TransferStats,
 ) {
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      void pumpWebUsbIn(
-        device,
-        endpoint,
-        abortController.signal,
-        controller,
-        stats,
-      );
+      void pumpWebUsbIn(device, endpoint, abortController.signal, controller);
     },
     cancel() {
       abortController.abort();
@@ -392,7 +322,6 @@ async function pumpWebUsbIn(
   endpoint: WebUsbEndpointLike,
   signal: AbortSignal,
   controller: ReadableStreamDefaultController<Uint8Array>,
-  stats: TransferStats,
 ) {
   let waitingForFrame = true;
   while (!signal.aborted) {
@@ -404,7 +333,6 @@ async function pumpWebUsbIn(
       if (signal.aborted) return;
 
       if (result.status === "stall") {
-        stats.stalls++;
         await device.clearHalt?.("in", endpoint.endpointNumber);
         continue;
       }
@@ -413,117 +341,32 @@ async function pumpWebUsbIn(
       }
       if (result.data?.byteLength) {
         const bytes = dataViewToUint8Array(result.data);
-        stats.inPackets++;
-        stats.inBytes += bytes.length;
-        // The Studio decoder rejects the entire stream on a non-SOF first
-        // byte. Discard only the partial prefix left by a previous session.
+        // Ignore startup noise only until the first Studio start-of-frame.
         if (waitingForFrame) {
           const start = bytes.indexOf(0xab);
-          const skipped = start < 0 ? bytes.length : start;
-          for (
-            let i = 0;
-            i < skipped &&
-            stats.bannerBytes >= 0 &&
-            stats.bannerBytes < zephyrBanner.length;
-            i++
-          ) {
-            stats.bannerBytes =
-              bytes[i] === zephyrBanner.charCodeAt(stats.bannerBytes)
-                ? stats.bannerBytes + 1
-                : -1;
-          }
-          stats.skipped += skipped;
-          if (RPC_LOG_ENABLED && stats.prefix.length < 128) {
-            stats.prefix.push(
-              ...bytes.subarray(
-                0,
-                Math.min(skipped, 128 - stats.prefix.length),
-              ),
-            );
-          }
           if (start < 0) continue;
           waitingForFrame = false;
           controller.enqueue(bytes.subarray(start));
         } else controller.enqueue(bytes);
       }
     } catch (caught) {
-      if (!signal.aborted) {
-        stats.failure ||= `transferIn: ${errorName(caught)}`;
-        controller.error(caught);
-      }
+      if (!signal.aborted) controller.error(caught);
       return;
     }
   }
 }
 
-// Exact framed Studio request #0, core.getDeviceInfo=true. The client
-// writes SOF, protobuf and EOF separately. Only batch/retry this read.
-const discovery = Uint8Array.of(0xab, 0x1a, 0x02, 0x08, 0x01, 0xad);
-
 function createWebUsbWritableStream(
   device: WebUsbDeviceLike,
   endpoint: WebUsbEndpointLike,
   abortController: AbortController,
-  stats: TransferStats,
 ) {
-  let first = true;
-  let buffered = 0;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  const signal = abortController.signal;
-  const cancelRetry = () => clearTimeout(retry);
-  signal.addEventListener("abort", cancelRetry, { once: true });
-  const send = (bytes: Uint8Array) =>
-    writeWebUsbChunks(device, endpoint, bytes, stats);
-
   return new WritableStream<Uint8Array>({
     async write(chunk) {
       if (abortController.signal.aborted) {
         throw new DOMException("WebUSB connection is closed.", "AbortError");
       }
-      try {
-        if (!chunk.length) return;
-        cancelRetry();
-        if (first) {
-          const matches =
-            chunk.length + buffered <= discovery.length &&
-            chunk.every((byte, i) => byte === discovery[buffered + i]);
-          if (matches) {
-            buffered += chunk.length;
-            if (buffered < discovery.length) return;
-          }
-          first = false;
-          if (matches) {
-            await send(discovery);
-            if (signal.aborted) return;
-            retry = setTimeout(() => {
-              // Never replay after a frame start, a transfer error or a later request.
-              if (
-                signal.aborted ||
-                stats.failure ||
-                stats.bannerBytes === zephyrBanner.length ||
-                !stats.skipped ||
-                stats.inBytes !== stats.skipped
-              )
-                return;
-              stats.discoveryRetry = true;
-              void send(discovery).catch((error) => {
-                stats.failure ||= `transferOut retry: ${errorName(error)}`;
-              });
-            }, 1000);
-            return;
-          }
-          if (buffered) await send(discovery.subarray(0, buffered));
-        }
-        await send(chunk);
-      } catch (error) {
-        stats.failure ||= `transferOut: ${errorName(error)}`;
-        throw error;
-      }
-    },
-    async close() {
-      cancelRetry();
-      if (first && buffered && !signal.aborted)
-        await send(discovery.subarray(0, buffered));
+      await writeWebUsbChunks(device, endpoint, chunk);
     },
     abort() {
       abortController.abort();
@@ -535,7 +378,6 @@ async function writeWebUsbChunks(
   device: WebUsbDeviceLike,
   endpoint: WebUsbEndpointLike,
   chunk: Uint8Array,
-  stats: TransferStats,
 ) {
   for (
     let offset = 0;
@@ -545,21 +387,18 @@ async function writeWebUsbChunks(
     const slice = chunk.subarray(offset, offset + endpoint.packetSize);
     const result = await device.transferOut(endpoint.endpointNumber, slice);
     if (result.status === "stall") {
-      stats.stalls++;
       await device.clearHalt?.("out", endpoint.endpointNumber);
       throw new Error("WebUSB transferOut stalled.");
     }
-    if (result.status !== "ok") {
-      throw new Error(`WebUSB transferOut failed with ${result.status}.`);
-    }
-    stats.outPackets++;
-    stats.outBytes += result.bytesWritten ?? slice.length;
     if (
+      result.status === "ok" &&
       result.bytesWritten !== undefined &&
       result.bytesWritten !== slice.length
     ) {
-      stats.failure = "transferOut: short write";
-      throw new Error(stats.failure);
+      throw new Error("Incomplete WebUSB write.");
+    }
+    if (result.status !== "ok") {
+      throw new Error(`WebUSB transferOut failed with ${result.status}.`);
     }
   }
 }

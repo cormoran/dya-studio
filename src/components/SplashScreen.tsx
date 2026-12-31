@@ -1,9 +1,9 @@
-import { ConnectionErrorDetails } from "./ConnectionErrorDetails";
 import { motion } from "framer-motion";
 import { IconBluetooth, IconUsb, IconDeviceDesktop } from "@tabler/icons-react";
 import { useState, useCallback } from "react";
 import type { MouseEvent } from "react";
 import type { ConnectionMethod } from "../contexts/DeviceConnectionContext";
+import { ConnectionErrorDetails } from "./ConnectionErrorDetails";
 import { ConnectionNoticeDialog } from "./ConnectionNoticeDialog";
 import { hasAcceptedNotice } from "../lib/connectionNoticeStorage";
 import { LanguageToggle } from "./LanguageToggle";
@@ -85,14 +85,6 @@ export function SplashScreen({
   const { t } = useLanguage();
   const { theme } = useTheme();
   const version = getCurrentVersion();
-  const [usbAttempt, setUsbAttempt] = useState(false);
-  const startConnection = useCallback(
-    (method: ConnectionMethod) => {
-      setUsbAttempt(method === "serial");
-      onConnect(method);
-    },
-    [onConnect],
-  );
   // Dialog state
   const [showNotice, setShowNotice] = useState(false);
   const [pendingMethod, setPendingMethod] = useState<ConnectionMethod | null>(
@@ -103,13 +95,13 @@ export function SplashScreen({
     (method: ConnectionMethod) => {
       // Demo mode doesn't need the notice
       if (method === "demo") {
-        startConnection(method);
+        onConnect(method);
         return;
       }
 
       // Check if user has already accepted the notice
       if (hasAcceptedNotice(method)) {
-        startConnection(method);
+        onConnect(method);
         return;
       }
 
@@ -117,16 +109,16 @@ export function SplashScreen({
       setPendingMethod(method);
       setShowNotice(true);
     },
-    [startConnection],
+    [onConnect],
   );
 
   const handleAgree = useCallback(() => {
     setShowNotice(false);
     if (pendingMethod) {
-      startConnection(pendingMethod);
+      onConnect(pendingMethod);
       setPendingMethod(null);
     }
-  }, [pendingMethod, startConnection]);
+  }, [pendingMethod, onConnect]);
 
   const handleCancel = useCallback(() => {
     setShowNotice(false);
@@ -320,7 +312,7 @@ export function SplashScreen({
           <p className="text-sm whitespace-pre-line text-red-500">
             {t(connectionErrorMessage(error))}
           </p>
-          <ConnectionErrorDetails key={error} error={error} usb={usbAttempt} />
+          <ConnectionErrorDetails key={error} error={error} />
         </motion.div>
       )}
 

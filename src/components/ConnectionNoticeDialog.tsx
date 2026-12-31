@@ -1,4 +1,3 @@
-import { ConnectionErrorDetails } from "./ConnectionErrorDetails";
 /**
  * ConnectionNoticeDialog Component
  *
@@ -14,6 +13,7 @@ import {
   IconX,
   IconAlertTriangleFilled,
 } from "@tabler/icons-react";
+import { ConnectionErrorDetails } from "./ConnectionErrorDetails";
 import type { ConnectionMethod } from "./DeviceConnection";
 import { saveNoticeAcceptance } from "../lib/connectionNoticeStorage";
 import { isUsbConnectionAvailable } from "../lib/transport/usb";
@@ -159,10 +159,7 @@ export function ConnectionNoticeDialog({
                   "Open this page over HTTPS in a browser that supports WebUSB or Web Serial.",
                 )}
               </p>
-              <ConnectionErrorDetails
-                error="WebUSB and Web Serial are not supported in this browser."
-                usb
-              />
+              <ConnectionErrorDetails error="WebUSB and Web Serial are not supported in this browser." />
             </div>
           )}
 

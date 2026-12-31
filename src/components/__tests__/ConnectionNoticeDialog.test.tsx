@@ -44,7 +44,9 @@ describe("ConnectionNoticeDialog", () => {
         onCancel={jest.fn()}
       />,
     );
-    expect(screen.getByText(/USB: unavailable/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/WebUSB and Web Serial are not supported/),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Agree to start")).not.toBeInTheDocument();
   });
 

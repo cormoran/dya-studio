@@ -70,7 +70,6 @@ export function DeviceConnectionProvider({
   connectTimeoutMs,
 }: DeviceConnectionProviderProps) {
   const zmkApp = useZMKApp({ connectTimeoutMs });
-  const [usbReport, setUsbReport] = useState("");
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [connectionMethod, setConnectionMethod] = useState<ConnectionMethod>();
 
@@ -212,19 +211,13 @@ export function DeviceConnectionProvider({
 
   const handleConnect = useCallback(
     async (method: ConnectionMethod) => {
-      setUsbReport("");
-      let diagnostics: (() => string) | undefined;
       let connectFn: () => Promise<RpcTransport>;
       if (method === "ble") {
         connectFn = connectBLE;
       } else if (method === "demo") {
         connectFn = connectDemo;
       } else {
-        connectFn = async () => {
-          const transport = await connectUSB();
-          diagnostics = transport.usbDiagnostics;
-          return transport;
-        };
+        connectFn = connectUSB;
       }
       attemptedMethodRef.current = method;
       setConnectionMethod(method);
@@ -237,8 +230,6 @@ export function DeviceConnectionProvider({
         // dedupes against the `state.error` effect so the attempt counts once.
         reportConnectFailed(error);
         throw error;
-      } finally {
-        if (diagnostics) setUsbReport(diagnostics());
       }
     },
     [zmkApp, reportConnectFailed],
@@ -267,10 +258,7 @@ export function DeviceConnectionProvider({
     onConnect: handleConnect,
     onDisconnect: handleDisconnect,
     isLoading: zmkApp.state.isLoading,
-    error:
-      zmkApp.state.error && usbReport
-        ? `${zmkApp.state.error}\n${usbReport}`
-        : zmkApp.state.error,
+    error: zmkApp.state.error,
     isReconnecting,
     onCancelReconnect: handleCancelReconnect,
   };
