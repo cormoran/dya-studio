@@ -11,6 +11,9 @@ export function connectionErrorMessage(error: string): string {
   ) {
     return "Could not open the keyboard connection.\nAnother DYA Studio tab or app may be using it.\nDisconnect or close that tab or app, then try again.\nIf it still fails, check the device permissions and reconnect the USB cable.";
   }
+  if (error.includes("Zephyr boot log without Studio frame")) {
+    return "The keyboard sent a Zephyr boot log but no Studio response.\nCheck that the firmware enables ZMK Studio over USB, then reconnect.";
+  }
   if (/connection timed out/i.test(error)) {
     return "The keyboard did not respond in time.\nCheck the connection and that ZMK Studio is enabled on the keyboard, then try again.";
   }

@@ -19,6 +19,7 @@ type WebUsbEndpointLike = {
 
 type WebUsbAlternateInterfaceLike = {
   alternateSetting: number;
+  interfaceName?: string | null;
   interfaceClass: number;
   interfaceSubclass: number;
   endpoints: WebUsbEndpointLike[];
@@ -108,6 +109,8 @@ function errorName(error: unknown) {
     : "unknown";
 }
 
+const zephyrBanner = "*** Booting Zephyr OS";
+
 function createStats() {
   return {
     inBytes: 0,
@@ -118,6 +121,7 @@ function createStats() {
     inPackets: 0,
     outPackets: 0,
     discoveryRetry: false,
+    bannerBytes: 0,
     prefix: [] as number[],
   };
 }
@@ -193,7 +197,7 @@ export async function connect(): Promise<
     }
 
     stage = "find CDC endpoints";
-    const endpoints = findWebUsbCdcEndpoints(device.configuration);
+    const { endpoints, ports } = findWebUsbCdcEndpoints(device.configuration);
     if (!endpoints) {
       throw new Error(
         "No CDC bulk data interface was found on the selected WebUSB device.",
@@ -248,6 +252,10 @@ export async function connect(): Promise<
       usbDiagnostics: () =>
         [
           `CDC control=${control ?? "-"}, data=${endpoints.interfaceNumber}, claimRetry=${recovered}, ${setup?.summary ?? "no ACM control"}`,
+          `CDC data interfaces=[${ports.join(",")}]`,
+          stats.bannerBytes === zephyrBanner.length &&
+            stats.skipped === stats.inBytes &&
+            "Zephyr boot log without Studio frame",
           `OUT ep${endpoints.outEndpoint.endpointNumber}=${stats.outBytes}B, IN ep${endpoints.inEndpoint.endpointNumber}=${stats.inBytes}B, skipped=${stats.skipped}B, stalls=${stats.stalls}`,
           `packets OUT=${stats.outPackets}, IN=${stats.inPackets}, discoveryRetry=${stats.discoveryRetry}`,
           RPC_LOG_ENABLED && stats.prefix.length > 0
@@ -290,10 +298,12 @@ export async function connect(): Promise<
   }
 }
 
-function findWebUsbCdcEndpoints(
-  configuration: WebUsbConfigurationLike | null,
-): WebUsbCdcEndpoints | null {
-  const candidates: WebUsbCdcEndpoints[] = [];
+function findWebUsbCdcEndpoints(configuration: WebUsbConfigurationLike | null) {
+  const candidates: (WebUsbCdcEndpoints & {
+    studio: boolean;
+    consolePort: boolean;
+  })[] = [];
+  let fallback: WebUsbCdcEndpoints | undefined;
 
   for (const usbInterface of configuration?.interfaces ?? []) {
     for (const alternate of usbInterface.alternates) {
@@ -311,7 +321,7 @@ function findWebUsbCdcEndpoints(
         inEndpoint,
         outEndpoint,
       };
-      candidates.push(candidate);
+      fallback ??= candidate;
       if (alternate.interfaceClass === 0x0a) {
         // Only use the adjacent ACM control interface of a CDC data pair.
         const control = configuration?.interfaces.find(
@@ -324,12 +334,35 @@ function findWebUsbCdcEndpoints(
                 alt.interfaceSubclass === 0x02,
             ),
         );
-        return { ...candidate, controlInterface: control?.interfaceNumber };
+        const names = [
+          alternate.interfaceName,
+          control?.alternates.find((alt) => alt.alternateSetting === 0)
+            ?.interfaceName,
+        ].join(" ");
+        candidates.push({
+          ...candidate,
+          controlInterface: control?.interfaceNumber,
+          studio: /studio|\brpc\b/i.test(names),
+          consolePort: /console|logging|shell|debug/i.test(names),
+        });
+        break; // alternate settings of one data interface are not separate ports
       }
     }
   }
 
-  return candidates[0] ?? null;
+  // Match the ZMK USB logging layout used by e2e/renode/renode_serve.py:
+  // console first, Studio second. Explicit interface names take precedence.
+  candidates.sort((a, b) => a.interfaceNumber - b.interfaceNumber);
+  const usable = candidates.filter((port) => !port.consolePort);
+  const dualAcm =
+    usable.length === 2 &&
+    usable.every((port) => port.controlInterface !== undefined);
+  const endpoints =
+    candidates.find((port) => port.studio) ??
+    (dualAcm ? usable[1] : usable[0]) ??
+    candidates[0] ??
+    fallback;
+  return { endpoints, ports: candidates.map((port) => port.interfaceNumber) };
 }
 
 function createWebUsbReadableStream(
@@ -387,6 +420,18 @@ async function pumpWebUsbIn(
         if (waitingForFrame) {
           const start = bytes.indexOf(0xab);
           const skipped = start < 0 ? bytes.length : start;
+          for (
+            let i = 0;
+            i < skipped &&
+            stats.bannerBytes >= 0 &&
+            stats.bannerBytes < zephyrBanner.length;
+            i++
+          ) {
+            stats.bannerBytes =
+              bytes[i] === zephyrBanner.charCodeAt(stats.bannerBytes)
+                ? stats.bannerBytes + 1
+                : -1;
+          }
           stats.skipped += skipped;
           if (RPC_LOG_ENABLED && stats.prefix.length < 128) {
             stats.prefix.push(
@@ -455,6 +500,7 @@ function createWebUsbWritableStream(
               if (
                 signal.aborted ||
                 stats.failure ||
+                stats.bannerBytes === zephyrBanner.length ||
                 !stats.skipped ||
                 stats.inBytes !== stats.skipped
               )

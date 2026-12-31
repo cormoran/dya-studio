@@ -1266,6 +1266,8 @@ const ja: Record<string, string> = {
   "Open this page over HTTPS in a browser that supports WebUSB or Web Serial.":
     "WebUSB または Web Serial に対応したブラウザーで、このページを HTTPS で開いてください。",
   "Copy error details": "エラーの詳細をコピー",
+  "The keyboard sent a Zephyr boot log but no Studio response.\nCheck that the firmware enables ZMK Studio over USB, then reconnect.":
+    "キーボードから Zephyr の起動ログを受信しましたが、Studio の応答がありません。\nファームウェアで USB 経由の ZMK Studio が有効か確認し、再接続してください。",
   "Select the details below and copy them manually.":
     "下の詳細を選択して手動でコピーしてください。",
   "No USB device was selected. If the keyboard was missing, check the USB cable and USB permissions, then try again.":
@@ -3126,6 +3128,8 @@ const zh: Record<string, string> = {
   "Open this page over HTTPS in a browser that supports WebUSB or Web Serial.":
     "请使用支持 WebUSB 或 Web Serial 的浏览器通过 HTTPS 打开此页面。",
   "Copy error details": "复制错误详情",
+  "The keyboard sent a Zephyr boot log but no Studio response.\nCheck that the firmware enables ZMK Studio over USB, then reconnect.":
+    "已收到键盘的 Zephyr 启动日志，但没有收到 Studio 响应。\n请检查固件是否已启用通过 USB 连接 ZMK Studio，然后重新连接。",
   "Select the details below and copy them manually.":
     "请选择下方的详情并手动复制。",
   "No USB device was selected. If the keyboard was missing, check the USB cable and USB permissions, then try again.":

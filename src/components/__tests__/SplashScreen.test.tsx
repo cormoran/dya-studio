@@ -215,3 +215,15 @@ test("includes USB API availability with the failed manual attempt", async () =>
   );
   Reflect.deleteProperty(navigator, "usb");
 });
+
+test("explains a Zephyr boot log instead of reporting silence", () => {
+  render(
+    localizedSplash(
+      "ja",
+      "Connection timed out: the device did not respond.\nZephyr boot log without Studio frame",
+    ),
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Zephyr の起動ログを受信しました",
+  );
+});

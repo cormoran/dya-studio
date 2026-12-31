@@ -380,3 +380,81 @@ test("passes a different request through without replay or changing bytes", asyn
   transport.abortController.abort();
   await jest.runAllTimersAsync();
 });
+
+function mockDualCdc(firstName = "", secondName = "") {
+  const device = mockCdcPair();
+  const [control, data] = device.configuration.interfaces;
+  Object.assign(control.alternates[0], { interfaceName: firstName });
+  device.configuration.interfaces.push(
+    {
+      ...control,
+      interfaceNumber: 2,
+      alternates: control.alternates.map((alt) => ({
+        ...alt,
+        interfaceName: secondName,
+      })),
+    },
+    {
+      ...data,
+      interfaceNumber: 3,
+      alternates: data.alternates.map((alt) => ({
+        ...alt,
+        endpoints: alt.endpoints.map((ep) => ({
+          ...ep,
+          endpointNumber: ep.endpointNumber + 2,
+        })),
+      })),
+    },
+  );
+  return device;
+}
+
+test("targets the second ACM pair on a dual console and Studio keyboard", async () => {
+  const device = mockDualCdc();
+  device.claimInterface.mockRejectedValueOnce(busy);
+  const transport = await connect();
+  expect(device.claimInterface.mock.calls).toEqual([[3], [2], [3]]);
+  expect(device.transferIn).toHaveBeenCalledWith(4, 64);
+  await writeDiscovery(transport.writable);
+  expect(device.transferOut).toHaveBeenCalledWith(5, expect.any(Uint8Array));
+  expect(transport.usbDiagnostics()).toContain("CDC data interfaces=[1,3]");
+  transport.abortController.abort();
+});
+
+test.each([
+  ["ZMK Studio", ""],
+  ["", "Zephyr Console"],
+])("prefers the first port for named layouts %s / %s", async (a, b) => {
+  const device = mockDualCdc(a, b);
+  const transport = await connect();
+  expect(device.claimInterface.mock.calls).toEqual([[1], [0]]);
+  transport.abortController.abort();
+});
+
+test("recognizes a fragmented Zephyr banner on a single CDC and avoids sending discovery again", async () => {
+  jest.useFakeTimers();
+  const device = mockCdcPair();
+  for (const chunk of [
+    "*** Boot",
+    "ing Zephyr OS build 123456789abc ***\r\n",
+  ]) {
+    device.transferIn.mockResolvedValueOnce({
+      status: "ok",
+      data: new DataView(
+        Uint8Array.from(chunk, (ch) => ch.charCodeAt(0)).buffer,
+      ),
+    });
+  }
+  const transport = await connect();
+  await writeDiscovery(transport.writable);
+  await jest.advanceTimersByTimeAsync(1500);
+  expect(device.transferOut).toHaveBeenCalledTimes(1);
+  expect(transport.usbDiagnostics()).toContain("CDC data interfaces=[1]");
+  expect(transport.usbDiagnostics()).toContain(
+    "Zephyr boot log without Studio frame",
+  );
+  expect(transport.usbDiagnostics()).toContain("skipped=46B");
+  expect(transport.usbDiagnostics()).not.toContain("123456789abc");
+  transport.abortController.abort();
+  await jest.runAllTimersAsync();
+});
