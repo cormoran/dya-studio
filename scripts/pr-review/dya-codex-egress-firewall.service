@@ -1,0 +1,11 @@
+[Unit]
+Description=Isolate dedicated DYA Codex review bridge
+Before=dya-codex-egress-proxy.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/usr/sbin/nft -f /etc/dya-codex-egress.nft
+
+[Install]
+WantedBy=multi-user.target

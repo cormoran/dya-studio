@@ -1,0 +1,33 @@
+# Inert dedicated-guest requirements; no service or PR intake is activated.
+default_permissions = "dya-review"
+allowed_approval_policies = ["never"]
+allowed_login_methods = ["chatgpt"]
+forced_login_method = "chatgpt"
+allowed_web_search_modes = []
+allow_managed_hooks_only = true
+
+[allowed_permission_profiles]
+dya-review = true
+
+[permissions.dya-review]
+description = "Read only staged review input, with no command network"
+
+[permissions.dya-review.filesystem]
+":minimal" = "read"
+"/review/input/review.json" = "read"
+
+[permissions.dya-review.network]
+enabled = false
+allow_upstream_proxy = false
+
+[permissions.filesystem]
+deny_read = ["/home/reviewer/.codex/auth.json", "/review/other"]
+
+[mcp_servers]
+
+[features]
+apps = false
+plugins = false
+browser_use = false
+browser_use_external = false
+computer_use = false
