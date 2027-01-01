@@ -5,7 +5,13 @@ import { HallEditor } from "../HallEditor";
 function setup() {
   const apply = jest.fn().mockResolvedValue(undefined);
   const close = jest.fn();
-  const extra = { behaviorId: 10, param1: 0, param2: 4, threshold: 80 };
+  const extra = {
+    exclusiveMs: 0,
+    behaviorId: 10,
+    param1: 0,
+    param2: 4,
+    threshold: 80,
+  };
   render(
     <HallEditor
       id={41}
@@ -29,7 +35,7 @@ it("rejects equal thresholds and preserves zero parameters for earlier extra tri
   expect(apply).not.toHaveBeenCalled();
   fireEvent.click(save);
   await waitFor(() => expect(close).toHaveBeenCalled());
-  expect(apply).toHaveBeenCalledWith(41, 0, { ...extra, threshold: 3 });
+  expect(apply).toHaveBeenCalledWith(41, 0, { ...extra, threshold: 3 }, 0);
 });
 it("keeps the draft on failure and supports removing the extra trigger", async () => {
   const { apply, close } = setup();
@@ -42,7 +48,17 @@ it("keeps the draft on failure and supports removing the extra trigger", async (
   fireEvent.click(screen.getByText("Apply"));
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(close).not.toHaveBeenCalled();
-  expect(apply).toHaveBeenCalledWith(41, 100, undefined);
+  expect(apply).toHaveBeenCalledWith(41, 100, undefined, 0);
   fireEvent.click(screen.getByText("Cancel"));
   expect(apply).toHaveBeenCalledTimes(1);
+});
+it("writes exclusive timing together with the selected behavior", async () => {
+  const { apply, extra, close } = setup();
+  fireEvent.click(screen.getByLabelText("Only one action per press"));
+  fireEvent.change(screen.getByLabelText(/Deep press window/), {
+    target: { value: "250" },
+  });
+  fireEvent.click(screen.getByText("Apply"));
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect(apply).toHaveBeenCalledWith(41, 0, { ...extra, exclusiveMs: 250 }, 0);
 });

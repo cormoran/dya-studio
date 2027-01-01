@@ -476,11 +476,14 @@ export function useKeymap(): UseKeymapReturn {
         // result (or the gate rejects with StudioUnlockCancelledError).
         const data = await runWithUnlock(() =>
           loadFromSource(
-            (progress) => setLoadingProgress(progress),
+            (progress) => {
+              if (loadIdRef.current === loadId) setLoadingProgress(progress);
+            },
             applyBackgroundLayers,
             applyBackgroundBehaviors,
           ),
         );
+        if (loadIdRef.current !== loadId) return;
         loadedSource = data.source;
         pendingLayerIds = data.pendingLayerIds;
 
@@ -508,6 +511,7 @@ export function useKeymap(): UseKeymapReturn {
         }
         loaded = true;
       } catch (err) {
+        if (loadIdRef.current !== loadId) return;
         const locked = studioLockErrorText(err);
         if (locked !== null) {
           // Blocked by the unlock gate (modal dismissed / cooldown): surface
@@ -562,15 +566,20 @@ export function useKeymap(): UseKeymapReturn {
             const response = await loggedCallRpc(connection, {
               keymap: { checkUnsavedChanges: true },
             });
-            setHasUnsavedChanges(response.keymap?.checkUnsavedChanges ?? false);
+            if (loadIdRef.current === loadId)
+              setHasUnsavedChanges(
+                response.keymap?.checkUnsavedChanges ?? false,
+              );
           }
         } catch {
-          setHasUnsavedChanges(false);
+          if (loadIdRef.current === loadId) setHasUnsavedChanges(false);
         }
       }
     } finally {
-      setIsLoading(false);
-      setLoadingProgress(null);
+      if (loadIdRef.current === loadId) {
+        setIsLoading(false);
+        setLoadingProgress(null);
+      }
     }
   }, [
     connection,
@@ -1141,6 +1150,35 @@ export function useKeymap(): UseKeymapReturn {
   // Lock-state handling (open unlock modal, auto-retry the failed request on
   // unlock) is centralized in StudioUnlockProvider via `runWithUnlock`.
 
+  // Demo can replace a connection directly when subsystem toggles change.
+  // Invalidate the previous device before deciding whether to load.
+  const previousConnection = useRef(connection);
+  useEffect(() => {
+    if (previousConnection.current !== connection) {
+      previousConnection.current = connection;
+      loadIdRef.current++;
+      setIsFullyLoaded(false);
+      setIsLoading(false);
+      setPhysicalLayouts(null);
+      setKeymap(null);
+      setBehaviors(new Map());
+      setOriginalBindings(new Map());
+      setDefaultBindings(new Map());
+      setPendingPositions(new Set());
+      setHasUnsavedChanges(false);
+      setError(null);
+      setTotalLayerCount(null);
+      setLoadingProgress(null);
+      dataLoadedRef.current = false;
+      defaultKeymapRequestedRef.current = false;
+      // Clear error timer
+      if (errorTimerRef.current) {
+        clearTimeout(errorTimerRef.current);
+        errorTimerRef.current = null;
+      }
+    }
+  }, [connection]);
+
   // Auto-load keymap data when connected
   useEffect(() => {
     if (connection && !dataLoadedRef.current) {
@@ -1185,29 +1223,6 @@ export function useKeymap(): UseKeymapReturn {
   // loadKeymapData on the fast path — see the get_pending call there. Doing it
   // there rather than in a standalone effect keeps it tied to the load id, so a
   // remount's second racing load can't strand a stale result.)
-
-  // Reset state when disconnected
-  useEffect(() => {
-    if (!connection) {
-      setPhysicalLayouts(null);
-      setKeymap(null);
-      setBehaviors(new Map());
-      setOriginalBindings(new Map());
-      setDefaultBindings(new Map());
-      setPendingPositions(new Set());
-      setHasUnsavedChanges(false);
-      setError(null);
-      setTotalLayerCount(null);
-      setLoadingProgress(null);
-      dataLoadedRef.current = false;
-      defaultKeymapRequestedRef.current = false;
-      // Clear error timer
-      if (errorTimerRef.current) {
-        clearTimeout(errorTimerRef.current);
-        errorTimerRef.current = null;
-      }
-    }
-  }, [connection]);
 
   // Cleanup timer on unmount
   useEffect(() => {

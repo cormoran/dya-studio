@@ -110,6 +110,28 @@ describe("numeric behavior labels", () => {
     }
   });
 
+  test.each([0, 3])("shows Hall Move output %i and direction +X", (param1) => {
+    const move: BehaviorDefinition = {
+      id: 90,
+      displayName: "Hall Move",
+      metadata: [
+        {
+          param1: [
+            { constant: 0, name: "Cursor" },
+            { constant: 3, name: "Pointer" },
+          ],
+          param2: [
+            { constant: 0, name: "+X" },
+            { constant: 1, name: "-X" },
+          ],
+        },
+      ],
+    };
+    expect(
+      formatBehaviorBinding({ behaviorId: 90, param1, param2: 0 }, move),
+    ).toBe(param1 === 0 ? "Hall Move Cursor +X" : "Hall Move Pointer +X");
+  });
+
   test("omits unused or out-of-range zeros", () => {
     const custom = { id: 1, displayName: "Custom" };
     expect(formatBehaviorBinding(binding(0), { ...custom, metadata: [] })).toBe(

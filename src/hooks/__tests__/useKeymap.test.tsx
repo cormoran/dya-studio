@@ -155,6 +155,25 @@ describe("useKeymap", () => {
   });
 
   describe("Data Loading", () => {
+    it("reloads behaviors when reconnecting without a disconnected render", async () => {
+      const state = { connection: { label: "original" } };
+      mockCallRpc.mockImplementation(loadRpc);
+      const { result, rerender } = renderHook(() => useKeymap(), {
+        wrapper: createWrapper({
+          state,
+          onNotification: jest.fn(() => jest.fn()),
+        }),
+      });
+      await waitFor(() => expect(result.current.behaviors.size).toBe(3));
+      state.connection = { label: "replacement" };
+      mockCallRpc.mockImplementation(async (conn, req) =>
+        req.behaviors?.listAllBehaviors
+          ? ({ behaviors: { listAllBehaviors: { behaviors: [1] } } } as never)
+          : loadRpc(conn, req),
+      );
+      rerender();
+      await waitFor(() => expect(result.current.behaviors.size).toBe(1));
+    });
     it("should load keymap data when connected", async () => {
       const mockConnection = { label: "test" };
       const zmkApp = {

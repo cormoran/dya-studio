@@ -183,6 +183,26 @@ const maxKeys = LAYOUTS.reduce(
   (max, layout) => (layout.keys.length > max ? layout.keys.length : max),
   0,
 );
+const hallMove = {
+  id: 90,
+  displayName: "Hall Move",
+  metadata: [
+    {
+      param1: [{ constant: 3, name: "Pointer" }],
+      param2: [
+        "+X",
+        "-X",
+        "+Y",
+        "-Y",
+        "Wheel Up",
+        "Wheel Down",
+        "Wheel Right",
+        "Wheel Left",
+      ].map((name, constant) => ({ name, constant })),
+    },
+  ],
+};
+
 const DEMO = {
   device: {
     name: "DYA Keyboard (Demo)",
@@ -217,7 +237,7 @@ const DEMO = {
     availableLayers: 8,
     maxLayerNameLength: 32,
   },
-  behaviors: BEHAVIORS,
+  behaviors: BEHAVIORS as Array<(typeof BEHAVIORS)[number] | typeof hallMove>,
 };
 
 /**
@@ -289,6 +309,10 @@ class Keyboard {
   private readonly SETTING_EXPOSE_SUBSYSTEM_INDEX = 16;
 
   constructor() {
+    if (this.hallHandler) {
+      this.data.behaviors.push(hallMove);
+      this.persistent.behaviors.push(hallMove);
+    }
     this.customSettingsHandler = new CustomSettingsHandler(
       this.SETTINGS_SUBSYSTEM_INDEX,
     );
@@ -569,7 +593,7 @@ class Keyboard {
         },
       };
     } else if (req.behaviors?.getBehaviorDetails) {
-      const b = DEMO.behaviors.find(
+      const b = this.data.behaviors.find(
         (x) => x.id === req.behaviors?.getBehaviorDetails?.behaviorId,
       );
       rr.behaviors = { getBehaviorDetails: b || DEMO.behaviors[0] };
@@ -826,7 +850,7 @@ class Keyboard {
       return {
         snapshot: {
           definitionVersion: 2,
-          behaviorsFp: 0xbeef,
+          behaviorsFp: this.hallHandler ? 0xbef0 : 0xbeef,
           defaultKeymapFp: 0x3000,
           keymapFp: 0x3000,
           physicalLayoutFp: 0x4000,

@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from "react";
+import { pageBase } from "../lib/hallCalibration";
 import { ZMKAppContext } from "@cormoran/zmk-studio-react-hook";
 import { useCustomSubsystem } from "./useCustomSubsystem";
 import {
@@ -11,13 +12,13 @@ import {
 export const HALL_IDENTIFIER = "cormoran__hall";
 export class HallSettingError extends Error {}
 
-const codec = {
+export const codec = {
   encode: (request: Request) => Request.encode(request).finish(),
   decode: (payload: Uint8Array) => Response.decode(payload),
 };
 type Call = (request: Request) => Promise<Response | null>;
 
-async function invoke(call: Call, request: Request) {
+export async function invoke(call: Call, request: Request) {
   const response = await call(request);
   if (response?.error) {
     const errors: Record<number, string> = {
@@ -57,18 +58,28 @@ export async function readThresholds(
 // changed need to update, and each half can expire independently.
 export class HallLevels {
   private values = new Uint8Array(81);
+  private contacts = new Uint8Array(81);
   private events = new EventTarget();
   subscribe = (listener: () => void) => {
     this.events.addEventListener("change", listener);
     return () => this.events.removeEventListener("change", listener);
   };
   get = (key: number) => this.values[key];
-  update(first: number, levels: Uint8Array) {
+  sample = (key: number) => this.values[key] + 256 * this.contacts[key];
+  update(first: number, levels: Uint8Array, contacts?: Uint8Array) {
     if ((first !== 1 && first !== 41) || levels.length > 40) return;
     let changed = false;
     for (let i = 0; i < 40; i++) {
       const value = levels[i] <= 100 ? levels[i] : 0;
-      if (this.values[first + i] !== value) {
+      const bits =
+        i < levels.length && contacts
+          ? (contacts[i >> 2] >> (2 * (i % 4))) & 3
+          : 0;
+      if (
+        this.values[first + i] !== value ||
+        this.contacts[first + i] !== bits
+      ) {
+        this.contacts[first + i] = bits;
         this.values[first + i] = value;
         changed = true;
       }
@@ -82,24 +93,15 @@ export function hallPositions(
   layout: number,
   keyCount: number,
 ) {
-  const { firstKey, count, sensors } = page;
-  const base = firstKey > 40 ? 41 : 1;
+  const { firstKey, sensors } = page;
   const positions = new Map<number, number>();
-  if (
-    page.layout !== layout ||
-    firstKey < 1 ||
-    count > 40 ||
-    sensors.length % 10 ||
-    sensors.length > 80 ||
-    firstKey + sensors.length / 10 > base + count
-  )
-    return positions;
-  // Each 10-byte diagnostic record carries the active layout position
+  if (!pageBase(page, layout)) return positions;
+  // Each 12-byte diagnostic record carries the active layout position
   // at offset 6. Sensor IDs are one-based and need not follow key order.
-  for (let i = 0; i < sensors.length; i += 10) {
+  for (let i = 0; i < sensors.length; i += 12) {
     const position = sensors[i + 6];
     if (position !== 255 && position < keyCount)
-      positions.set(position, firstKey + i / 10);
+      positions.set(position, firstKey + i / 12);
   }
   return positions;
 }
@@ -139,6 +141,10 @@ export function useHallScan(
     keys: Map<number, { id: number; value: Thresholds }>;
   }>();
   const [error, setError] = useState(false);
+  const [report, setReport] = useState({ floor: 0, intervalMs: 50 });
+  useEffect(() => {
+    if (!ready) setReport({ floor: 0, intervalMs: 50 });
+  }, [ready]);
   const [streamError, setStreamError] = useState(false);
   const current = session && data?.session === session ? data : null;
   useEffect(() => {
@@ -265,14 +271,15 @@ export function useHallScan(
       subsystemIndex: session.index,
       callback: ({ payload }) => {
         try {
-          const { firstKey, levels, sensors } = Snapshot.decode(payload);
+          const { firstKey, levels, sensors, contacts } =
+            Snapshot.decode(payload);
           if (
             sensors.length ||
             (firstKey !== 1 && firstKey !== 41) ||
             levels.length > 40
           )
             return;
-          session.levels.update(firstKey, levels);
+          session.levels.update(firstKey, levels, contacts);
           window.clearTimeout(timers.get(firstKey));
           timers.set(
             firstKey,
@@ -290,9 +297,14 @@ export function useHallScan(
     async function renew() {
       try {
         const { stream } = await invoke(call, {
-          stream: { enabled: true, floor: 0 },
+          stream: { enabled: true, ...report },
         });
-        if (!stream?.enabled || stream.floor !== 0) throw new Error();
+        if (
+          !stream?.enabled ||
+          stream.floor !== report.floor ||
+          stream.intervalMs !== report.intervalMs
+        )
+          throw new Error();
         if (live) timer = window.setTimeout(renew, 4000);
       } catch {
         if (live) setStreamError(true);
@@ -306,20 +318,23 @@ export function useHallScan(
       timers.forEach((id) => window.clearTimeout(id));
       for (const first of [1, 41])
         session.levels.update(first, new Uint8Array());
-      void call({ stream: { enabled: false, floor: 0 } }).catch(() => {});
+      void call({ stream: { enabled: false, floor: 0, intervalMs: 50 } }).catch(
+        () => {},
+      );
     };
-  }, [session, stream, call]);
+  }, [session, stream, call, report]);
 
   async function apply(
     id: number,
     primary: number,
     extra: Thresholds["extra"],
+    polarity: Thresholds["polarity"] = 0,
   ) {
     const value = await readThresholds(
       call,
-      id && !primary && !extra
+      id && !primary && !extra && !polarity
         ? { clear: { key: id } }
-        : { set: { key: id, primary, extra } },
+        : { set: { key: id, primary, extra, polarity } },
     );
     setData((old) => {
       if (!old || old.session !== session) return old;
@@ -332,6 +347,7 @@ export function useHallScan(
             value: {
               ...key.value,
               globalPrimary: value.primary,
+              globalPolarity: value.globalPolarity,
               primary: key.value.primaryOverridden
                 ? key.value.primary
                 : value.primary,
@@ -342,6 +358,9 @@ export function useHallScan(
     });
   }
   return {
+    report,
+    setReport,
+    call,
     available: ready,
     session,
     current,

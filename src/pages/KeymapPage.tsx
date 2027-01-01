@@ -1,4 +1,5 @@
 import { useHallScan } from "../hooks/useHallScan";
+import { HallCalibration } from "../components/HallCalibration";
 import { HallEditor } from "../components/HallEditor";
 import type { AiKeyboard } from "../lib/aiKeyboard";
 import {
@@ -320,13 +321,17 @@ export function KeymapPage({
   const streaming = inputStream.isAvailable
     ? inputStream.isEnabled
     : hallOnlyStream;
-  const hall = useHallScan(
+  const [calibration, setCalibration] = useState<number | null>(null);
+  const hallLayout = keymap.physicalLayouts?.activeLayoutIndex ?? 0;
+  const hallActive =
     isTabActive &&
-      !locked &&
-      connection.isConnected &&
-      keymap.isFullyLoaded &&
-      !!currentLayout,
-    keymap.physicalLayouts?.activeLayoutIndex ?? 0,
+    !locked &&
+    connection.isConnected &&
+    keymap.isFullyLoaded &&
+    !!currentLayout;
+  const hall = useHallScan(
+    hallActive && calibration === null,
+    hallLayout,
     currentLayout?.keys.length ?? 0,
     streaming,
   );
@@ -335,8 +340,10 @@ export function KeymapPage({
     position: number | null;
   } | null>(null);
   useEffect(() => {
-    if (!hall.session) setHallOnlyStream(false);
-  }, [hall.session]);
+    if (!hallActive || !hall.available || calibration !== hallLayout)
+      setCalibration(null);
+    if (!hallActive || !hall.available) setHallOnlyStream(false);
+  }, [hallActive, hall.available, calibration, hallLayout]);
   const hallPosition = hallTarget?.position;
   const hallKey =
     hallPosition != null ? hall.current?.keys.get(hallPosition) : undefined;
@@ -1555,6 +1562,20 @@ export function KeymapPage({
                                 </button>
                               </Popover.Close>
                             )}
+                            {hall.available && (
+                              <Popover.Close asChild>
+                                <button
+                                  type="button"
+                                  className="text-sm w-full text-left border border-[var(--color-border)] p-2 rounded-lg hover:border-[var(--color-electric)]"
+                                  onClick={() => {
+                                    if (requireUnlocked())
+                                      setCalibration(hallLayout);
+                                  }}
+                                >
+                                  {t("Magnetic switch calibration")}
+                                </button>
+                              </Popover.Close>
+                            )}
                             {/* Physical Layout Selector (if multiple layouts) */}
                             {keymap.physicalLayouts &&
                               keymap.physicalLayouts.layouts.length > 1 && (
@@ -2194,11 +2215,31 @@ export function KeymapPage({
         }
       />
 
+      {hallActive && hall.available && calibration === hallLayout && (
+        <HallCalibration
+          layout={hallLayout}
+          close={() => setCalibration(null)}
+          binding={(position) =>
+            formatBehaviorBinding(
+              currentLayer?.bindings[position],
+              keymap.behaviors.get(
+                currentLayer?.bindings[position]?.behaviorId ?? -1,
+              ) ?? null,
+              {
+                layers: layersForSelector,
+                keyboardLayout: keyboardLayoutContext.layout,
+                runtimeMacros: runtimeMacro.macros,
+              },
+            )
+          }
+        />
+      )}
       {hallValue && hallTarget?.session === hall.session && (
         <HallEditor
           id={hallKey?.id ?? 0}
           initial={hallValue}
           label={hallLabel}
+          controls={hall}
           apply={hall.apply}
           close={() => setHallTarget(null)}
           behaviors={keymap.behaviors}

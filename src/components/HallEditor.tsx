@@ -1,5 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { HallTuning } from "./HallTuning";
 import { KeycodeSelector } from "./KeycodeSelector";
 import { useConnection } from "../hooks/useConnection";
 import { useLanguage } from "../hooks/useLanguage";
@@ -14,6 +15,7 @@ type Props = Pick<
   id: number;
   initial: Thresholds;
   label: string;
+  controls?: ReturnType<typeof useHallScan>;
   apply: ReturnType<typeof useHallScan>["apply"];
   close: () => void;
 };
@@ -23,12 +25,14 @@ export function HallEditor({
   initial,
   label,
   apply,
+  controls,
   close,
   ...selector
 }: Props) {
   const { t } = useLanguage();
   const { connectionMethod } = useConnection();
   const [custom, setCustom] = useState(!id || initial.primaryOverridden);
+  const [polarity, setPolarity] = useState(initial.polarity);
   const [primary, setPrimary] = useState(initial.primary);
   const [extra, setExtra] = useState(initial.extra);
   const [selecting, setSelecting] = useState(false);
@@ -48,7 +52,7 @@ export function HallEditor({
   async function save() {
     setBusy(true);
     try {
-      await apply(id, custom ? primary : 0, extra);
+      await apply(id, custom ? primary : 0, extra, polarity);
       close();
     } catch (e) {
       setError(
@@ -117,6 +121,23 @@ export function HallEditor({
                 {t("Use global threshold")}
               </label>
             )}
+            <label className="flex justify-between items-center">
+              {t("Sensor polarity")}
+              <select
+                className="bg-[var(--color-surface)] p-1 rounded border border-[var(--color-border)]"
+                value={polarity}
+                onChange={(e) =>
+                  setPolarity(Number(e.target.value) as Thresholds["polarity"])
+                }
+              >
+                <option value={0}>
+                  {t(id ? "Use global polarity" : "Automatic")}
+                </option>
+                <option value={1}>{t("Increasing")}</option>
+                <option value={2}>{t("Decreasing")}</option>
+                {!!id && <option value={3}>{t("Automatic")}</option>}
+              </select>
+            </label>
             {slider(
               t(id ? "Primary threshold" : "Global threshold"),
               effective,
@@ -139,6 +160,37 @@ export function HallEditor({
                       extra.threshold,
                       (threshold) => setExtra({ ...extra, threshold }),
                     )}
+                    <label className="flex gap-2 items-center">
+                      <input
+                        type="checkbox"
+                        checked={!!extra.exclusiveMs}
+                        onChange={(e) =>
+                          setExtra({
+                            ...extra,
+                            exclusiveMs: e.target.checked ? 100 : 0,
+                          })
+                        }
+                      />
+                      {t("Only one action per press")}
+                    </label>
+                    {!!extra.exclusiveMs && (
+                      <label className="block text-xs">
+                        {t("Deep press window")} · {extra.exclusiveMs} ms
+                        <input
+                          className="w-full"
+                          type="range"
+                          min={1}
+                          max={250}
+                          value={extra.exclusiveMs}
+                          onChange={(e) =>
+                            setExtra({
+                              ...extra,
+                              exclusiveMs: e.target.valueAsNumber,
+                            })
+                          }
+                        />
+                      </label>
+                    )}
                     <button
                       type="button"
                       className="text-xs underline"
@@ -149,6 +201,9 @@ export function HallEditor({
                   </>
                 )}
               </div>
+            )}
+            {controls && (
+              <HallTuning id={id} controls={controls} setBusy={setBusy} />
             )}
             {(conflict || error) && (
               <p role="alert" className="text-red-400">
@@ -180,6 +235,7 @@ export function HallEditor({
               onSelect={(binding) => {
                 setExtra({
                   ...binding,
+                  exclusiveMs: extra?.exclusiveMs ?? 0,
                   threshold: extra?.threshold ?? (effective === 75 ? 20 : 75),
                 });
                 setSelecting(false);
