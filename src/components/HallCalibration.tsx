@@ -5,6 +5,11 @@ import { useConnection } from "../hooks/useConnection";
 import { useHallCalibration } from "../hooks/useHallCalibration";
 import {
   releaseError,
+  measured,
+  storedBytes,
+  backupJSON,
+  parseBackup,
+  type Half,
   calibrationPair,
   midpoint,
   type Sensor,
@@ -26,7 +31,7 @@ export function HallCalibration({
 }) {
   const { t } = useLanguage();
   const demo = useConnection().connectionMethod === "demo";
-  const { halves, now, busy, run, message, failed, clear } =
+  const { halves, now, busy, run, message, failed, clear, history } =
     useHallCalibration(layout);
   const [selection, select] = useState<number>();
   const fresh = (s?: { time: number }) => s && now - s.time < 1800;
@@ -51,13 +56,42 @@ export function HallCalibration({
   const ids = Array.from({ length: side?.count ?? 0 }, (_, i) => first + i);
   const done = (id: number) => {
     const sensor = side?.keys.get(id);
-    return fresh(sensor) && sensor?.down && !sensor.fault;
+    return fresh(sensor) && sensor && measured(sensor);
   };
   const required = side?.target ? [side.target] : ids;
   const progress = required.filter(done).length;
   const measuring = side?.phase === 3;
   const current = fresh(side);
   const error = side && releaseError(side);
+  const partial =
+    side &&
+    measuring &&
+    !side.target &&
+    progress > 0 &&
+    progress < side.count &&
+    ids.every(
+      (n) => fresh(side.keys.get(n)) && side.keys.get(n)?.status !== undefined,
+    );
+  function write(key: number, endpoints: Uint8Array, redo = false) {
+    if (
+      !side ||
+      side.phase !== 0 ||
+      !storedBytes(side, key, endpoints.length / 2, now)
+    )
+      return;
+    void run(
+      first,
+      "setCalibration",
+      {
+        key,
+        layout,
+        count: side.count,
+        endpoints,
+        token: crypto.getRandomValues(new Uint32Array(1))[0] || 1,
+      },
+      redo,
+    );
+  }
   function start(key: number) {
     void run(first, "startCalibration", { firstKey: first, key, layout });
   }
@@ -165,11 +199,32 @@ export function HallCalibration({
                         onClick={() =>
                           void run(first, "saveCalibration", {
                             firstKey: first,
+                            partial: false,
                           })
                         }
                       >
                         {t("Save")}
                       </button>
+                      {partial && (
+                        <button
+                          className={button}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                t(
+                                  "Save measured keys only? Other keys keep their saved values. Uncalibrated keys may keep input paused.",
+                                ),
+                              )
+                            )
+                              void run(first, "saveCalibration", {
+                                firstKey: first,
+                                partial: true,
+                              });
+                          }}
+                        >
+                          {t("Save measured keys only")}
+                        </button>
+                      )}
                     </div>
                     <p className="text-xs">
                       {t("Save within three minutes or cancel to discard.")}
@@ -197,17 +252,31 @@ export function HallCalibration({
                     </div>
                   </>
                 )}
+                {side.phase === 0 && !busy && (
+                  <Backup
+                    key={first + "-" + side.count + "-" + side.token}
+                    side={side}
+                    now={now}
+                    write={write}
+                    change={history[first]}
+                  />
+                )}
                 <div className="grid grid-cols-8 sm:grid-cols-10 gap-1">
                   {ids.map((n) => {
                     const sensor = side.keys.get(n);
                     const ready = fresh(sensor);
+                    const issue =
+                      sensor?.fault ||
+                      (error && n === side.target) ||
+                      ((sensor?.status ?? 0) > 1 &&
+                        !(measuring && sensor?.status === 6 && !sensor.down));
                     const complete = measuring
                       ? (!side.target || side.target === n) && done(n)
                       : sensor?.stored;
                     return (
                       <button
                         key={n}
-                        className={`min-w-0 text-xs py-1 rounded border ${n === id ? "border-[var(--color-electric)] ring-1 ring-[var(--color-electric)]" : "border-[var(--color-border)]"} ${!ready ? "opacity-40" : sensor?.fault || (error && n === side.target) ? "bg-red-500/30" : complete ? "bg-emerald-500/25" : ""}`}
+                        className={`min-w-0 text-xs py-1 rounded border ${n === id ? "border-[var(--color-electric)] ring-1 ring-[var(--color-electric)]" : "border-[var(--color-border)]"} ${!ready ? "opacity-40" : issue ? "bg-red-500/30" : complete ? "bg-emerald-500/25" : ""}`}
                         aria-pressed={n === id}
                         disabled={!!active?.target}
                         onClick={() => {
@@ -216,12 +285,7 @@ export function HallCalibration({
                         }}
                       >
                         {n}
-                        {ready &&
-                          (sensor?.fault || (error && n === side.target)
-                            ? " !"
-                            : complete
-                              ? " ✓"
-                              : "")}
+                        {ready && (issue ? " !" : complete ? " ✓" : "")}
                         <span className="block truncate">
                           {ready && sensor && sensor.position !== 255
                             ? binding(sensor.position)
@@ -264,6 +328,33 @@ export function HallCalibration({
                         <span>{key.stored?.[0] ?? "—"}</span>
                         <span>{key.stored?.[1] ?? "—"}</span>
                       </div>
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        {key.filtered !== undefined && (
+                          <span>
+                            {t("Filtered ADC")} {key.filtered}
+                          </span>
+                        )}
+                        {key.noise !== undefined && (
+                          <span>
+                            {t("Release spread")} {key.noise}
+                          </span>
+                        )}
+                        {key.status !== undefined && (
+                          <strong>
+                            {t(
+                              [
+                                "Not measured",
+                                "Stable",
+                                "Unstable release",
+                                "ADC clipped",
+                                "Outside range",
+                                "Missing samples",
+                                "Insufficient travel",
+                              ][key.status] ?? "Unknown",
+                            )}
+                          </strong>
+                        )}
+                      </div>
                       {key.fault && (
                         <p role="alert">
                           {t(
@@ -277,17 +368,7 @@ export function HallCalibration({
                         key={id + "-" + side.token}
                         sensor={key}
                         minSpan={side.minSpan}
-                        write={(endpoints) =>
-                          void run(first, "setCalibration", {
-                            key: id,
-                            layout,
-                            count: side.count,
-                            endpoints,
-                            token:
-                              crypto.getRandomValues(new Uint32Array(1))[0] ||
-                              1,
-                          })
-                        }
+                        write={(endpoints) => write(id, endpoints)}
                       />
                     )}
                   </>
@@ -380,6 +461,111 @@ function Manual({
           {t("Save key")}
         </button>
       </div>
+    </div>
+  );
+}
+
+function Backup({
+  side,
+  now,
+  write,
+  change,
+}: {
+  side: Half;
+  now: number;
+  write: (key: number, bytes: Uint8Array, redo?: boolean) => void;
+  change?: import("../lib/hallCalibration").CalibrationChange;
+}) {
+  const { t } = useLanguage();
+  const [pending, set] = useState<Uint8Array>();
+  const [invalid, error] = useState(false);
+  const json = backupJSON(side, now);
+  const match =
+    change &&
+    side.token === change.token &&
+    !side.result &&
+    side.count === change.count &&
+    storedBytes(side, change.key, change.after.length / 2, now)?.every(
+      (b, i) => b === change.after[i],
+    );
+  return (
+    <div className="space-y-2 text-xs">
+      {match && (
+        <button
+          className={button}
+          onClick={() => write(change.key, change.before, !change.redo)}
+        >
+          {t(change.redo ? "Redo calibration" : "Undo calibration")}
+        </button>
+      )}
+      <details>
+        <summary className="cursor-pointer">
+          {t("Calibration backup (this half)")}
+        </summary>
+        <div className="space-y-2 py-2">
+          {json ? (
+            <a
+              className="underline"
+              href={
+                "data:application/json;charset=utf-8," +
+                encodeURIComponent(json)
+              }
+              download={"hall-" + side.layout + "-" + side.firstKey + ".json"}
+            >
+              {t("Export JSON")}
+            </a>
+          ) : (
+            t("Waiting for sensor data…")
+          )}
+          <input
+            type="file"
+            aria-label={t("Restore JSON")}
+            accept=".json"
+            className="block w-full"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              set(undefined);
+              error(false);
+              if (file)
+                try {
+                  set(parseBackup(await file.text(), side));
+                } catch {
+                  error(true);
+                }
+            }}
+          />
+          {invalid && (
+            <p role="alert">
+              {t(
+                "Invalid calibration file or different half, layout or key count.",
+              )}
+            </p>
+          )}
+          {pending && (
+            <>
+              <p>
+                {t(
+                  "Use the same keyboard. Restore replaces this half and clears keys marked null.",
+                )}
+              </p>
+              <button
+                className={button}
+                disabled={!json}
+                onClick={() => {
+                  write(side.firstKey, pending);
+                  set(undefined);
+                }}
+              >
+                {t("Restore JSON")}
+              </button>
+              <button className={button} onClick={() => set(undefined)}>
+                {t("Cancel")}
+              </button>
+            </>
+          )}
+        </div>
+      </details>
     </div>
   );
 }

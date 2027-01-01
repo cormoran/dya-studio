@@ -2239,6 +2239,7 @@ export function KeymapPage({
           id={hallKey?.id ?? 0}
           initial={hallValue}
           label={hallLabel}
+          controls={hall}
           apply={hall.apply}
           close={() => setHallTarget(null)}
           behaviors={keymap.behaviors}

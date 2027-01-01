@@ -1,4 +1,5 @@
 import {
+  Tuning,
   type Request,
   type Polarity,
   type Response,
@@ -15,6 +16,14 @@ const valid = (value: number) =>
 const invalid = { error: { code: -22 } };
 
 export class HallHandler {
+  private tuning = Tuning.create({
+    hysteresis: 2,
+    curve25: 25,
+    curve50: 50,
+    curve75: 75,
+  });
+  private rapid = new Map<number, Pick<Tuning, "press" | "release">>();
+  private interval = 50;
   private global = 25;
   private polarity: Polarity = 0;
   private layouts = new Map<number, Map<number, Uint8Array>>();
@@ -51,7 +60,13 @@ export class HallHandler {
         key: 1,
         primary: 0,
         polarity: 0,
-        extra: { threshold: 75, behaviorId: 10, param1: 0xe1, param2: 0 },
+        extra: {
+          exclusiveMs: 0,
+          threshold: 75,
+          behaviorId: 10,
+          param1: 0xe1,
+          param2: 0,
+        },
       },
     ],
   ]);
@@ -60,6 +75,10 @@ export class HallHandler {
   private diagnostics?: ReturnType<typeof setTimeout>;
   private pressed = new Set<number>();
   private tick = 0;
+  private states = new Map<
+    number,
+    { peak: number; extra: boolean; since?: number; choice?: number }
+  >();
   private floor = 0;
   private notify?: (payload: Uint8Array) => void;
   private keyEvent?: (position: number, pressed: boolean) => void;
@@ -95,6 +114,39 @@ export class HallHandler {
     const { get, set, clear, diagnostics, stream } = request;
     const key = get?.key ?? set?.key ?? clear?.key;
     if (key !== undefined && key > 80) return invalid;
+    const id = request.getTuning?.key ?? request.setTuning?.key;
+    if (id !== undefined) {
+      if (id > 80) return invalid;
+      if (request.setTuning) {
+        const v = request.setTuning.tuning;
+        if (v && (v.press > 15 || v.release > 15 || !!v.press !== !!v.release))
+          return invalid;
+        if (!id) {
+          if (
+            !v ||
+            v.filter > 3 ||
+            v.top > 30 ||
+            v.bottom > 30 ||
+            v.hysteresis < 1 ||
+            v.hysteresis > 10 ||
+            v.curve25 < 1 ||
+            v.curve75 > 99 ||
+            v.curve25 >= v.curve50 ||
+            v.curve50 >= v.curve75 ||
+            (v.strokeUm && (v.strokeUm < 1000 || v.strokeUm > 10000))
+          )
+            return invalid;
+          this.tuning = v;
+        } else if (v)
+          this.rapid.set(id, { press: v.press, release: v.release });
+        else this.rapid.delete(id);
+      }
+      const result = {
+        tuning: { ...this.tuning, ...this.rapid.get(id) },
+        overridden: this.rapid.has(id),
+      };
+      return request.setTuning ? { setTuning: result } : { getTuning: result };
+    }
     if (get) return { get: { thresholds: this.thresholds(get.key) } };
     if (clear) {
       if (!clear.key) return invalid;
@@ -115,7 +167,8 @@ export class HallHandler {
         if (primary && !valid(primary)) return invalid;
         if (
           extra &&
-          (!valid(extra.threshold) ||
+          (extra.exclusiveMs > 250 ||
+            !valid(extra.threshold) ||
             extra.threshold === (primary || this.global))
         )
           return invalid;
@@ -138,14 +191,18 @@ export class HallHandler {
       return { diagnostics: {} };
     }
     if (stream) {
-      if (stream.floor > 100) return invalid;
+      const intervalMs = stream.intervalMs || 50;
+      if (stream.floor > 100 || intervalMs < 25 || intervalMs > 250)
+        return invalid;
+      if (this.interval !== intervalMs) this.stop();
+      this.interval = intervalMs;
       this.floor = stream.floor;
       if (stream.enabled) {
-        this.stream ??= setInterval(() => this.sample(), 50);
+        this.stream ??= setInterval(() => this.sample(), intervalMs);
         clearTimeout(this.expiry);
         this.expiry = setTimeout(() => this.stop(), 10000);
       } else this.stop();
-      return { stream };
+      return { stream: { ...stream, intervalMs } };
     }
     return this.calibrate(request);
   }
@@ -167,15 +224,24 @@ export class HallHandler {
         this.draft ||
         !token ||
         key < 1 ||
-        key >= first + count ||
+        key + endpoints.length / 2 > first + count ||
         count !== this.count(first) ||
         layout !== this.layout().index ||
-        endpoints.length !== 2
+        !endpoints.length ||
+        endpoints.length % 2
       )
         return invalid;
-      if (!endpoints[0] && !endpoints[1]) this.profiles.delete(key);
-      else if (Math.abs(endpoints[0] - endpoints[1]) < 4) return invalid;
-      else this.profiles.set(key, endpoints);
+      for (let i = 0; i < endpoints.length; i += 2)
+        if (
+          (endpoints[i] || endpoints[i + 1]) &&
+          Math.abs(endpoints[i] - endpoints[i + 1]) < 4
+        )
+          return invalid;
+      for (let i = 0; i < endpoints.length; i += 2) {
+        if (!endpoints[i] && !endpoints[i + 1])
+          this.profiles.delete(key + i / 2);
+        else this.profiles.set(key + i / 2, endpoints.slice(i, i + 2));
+      }
       this.tokens.set(first, token);
       return { setCalibration: {} };
     }
@@ -198,8 +264,9 @@ export class HallHandler {
     if (save) {
       const { target } = this.draft;
       const total = target ? 1 : this.count(first);
-      if (this.captured() < total) return invalid;
-      for (let i = 0; i < total; i++)
+      if (this.captured() < 1 || (!save.partial && this.captured() < total))
+        return invalid;
+      for (let i = 0; i < Math.min(total, this.captured()); i++)
         this.profiles.set((target || first) + i, Uint8Array.of(64, 192));
     }
     this.draft = undefined;
@@ -227,8 +294,11 @@ export class HallHandler {
       const target = draft?.target ?? 0;
       const phase = draft ? (this.captured() < 0 ? 2 : 3) : 0;
       const ids = Array.from({ length: count }, (_, i) => first + i);
-      for (let start = 0; start < count; start += 6) {
-        const sensors = new Uint8Array(Math.min(6, count - start) * 12);
+      for (let start = 0; start < count; start += 4) {
+        const sensors = new Uint8Array(Math.min(4, count - start) * 12);
+        const status = new Uint8Array(sensors.length / 12),
+          filtered = new Uint8Array(status.length * 2),
+          noise = new Uint8Array(status.length * 2);
         const data = new DataView(sensors.buffer);
         for (let i = 0; i < sensors.length; i += 12) {
           const offset = start + i / 12;
@@ -259,6 +329,9 @@ export class HallHandler {
           data.setUint16(i + 2, up, true);
           data.setUint16(i + 4, down, true);
           sensors[i + 8] = level;
+          status[i / 12] = measuring && !done ? 6 : 1;
+          filtered.set(sensors.subarray(i, i + 2), i / 6);
+          noise[i / 6] = 12;
           if (stored) {
             sensors[i + 7] = 1;
             sensors.set(stored, i + 10);
@@ -269,6 +342,9 @@ export class HallHandler {
           count,
           layout: this.layout().index,
           sensors,
+          status,
+          noise,
+          filtered,
           phase,
           target,
           minSpan: 64,
@@ -286,25 +362,81 @@ export class HallHandler {
     // and back up for one second, including both endpoints.
     const period = Math.max(count * 10, 40);
     for (let start = 0; start < count; start += 40) {
+      const contacts = new Uint8Array(
+        Math.ceil(Math.min(40, count - start) / 4),
+      );
       const levels = new Uint8Array(Math.min(40, count - start));
       for (let i = 0; i < levels.length; i++) {
         const position = start + i;
         const phase = (this.tick - position * 10) % period;
-        const level = Math.max(0, 100 - Math.abs(phase - 20) * 5);
-        levels[i] = level >= this.floor ? level : 0;
+        const raw = Math.max(0, 100 - Math.abs(phase - 20) * 5);
+        const { top, bottom, curve25, curve50, curve75, hysteresis } =
+          this.tuning;
+        const points = [0, curve25, curve50, curve75, 100];
+        const j = Math.min(3, Math.floor(raw / 25));
+        const curved =
+          points[j] + ((points[j + 1] - points[j]) * (raw - j * 25)) / 25;
+        const level = Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round(((curved - top) * 100) / (100 - top - bottom)),
+          ),
+        );
+        levels[i] = level >= this.floor ? level : 255;
         const primary =
           this.overrides.get(position + 1)?.primary || this.global;
         const held = this.pressed.has(position);
-        const pressed = level >= (held ? primary - 2 : primary);
+        const tuning = this.rapid.get(position + 1) ?? this.tuning;
+        const extra = this.overrides.get(position + 1)?.extra;
+        const state = this.states.get(position) ?? { peak: 0, extra: false };
+        this.states.set(position, state);
+        let pressed = level > 0 && level + (held ? hysteresis : 0) >= primary;
+        if (tuning.press) {
+          if (!level) state.peak = 0;
+          else if (state.peak) {
+            state.peak = held
+              ? Math.max(state.peak, level)
+              : Math.min(state.peak, level);
+            pressed = held
+              ? state.peak - level < tuning.release
+              : level - state.peak >= tuning.press || level === 100;
+          }
+          if (pressed !== held) state.peak = level;
+        }
+        let second =
+          !!extra &&
+          level > 0 &&
+          level + (state.extra ? hysteresis : 0) >= extra.threshold;
+        if (extra?.exclusiveMs) {
+          const shallow = Math.min(primary, extra.threshold);
+          const deep = Math.max(primary, extra.threshold);
+          const now = this.tick * 50;
+          if (level >= shallow) state.since ??= now;
+          if (!level || level + hysteresis < shallow) {
+            state.since = undefined;
+            state.choice = undefined;
+          }
+          if (state.since !== undefined) {
+            if (now - state.since >= extra.exclusiveMs)
+              state.choice ??= shallow;
+            else if (level >= deep) state.choice ??= deep;
+          }
+          pressed = pressed && state.choice === primary;
+          second = second && state.choice === extra.threshold;
+        }
+        state.extra = second;
+        contacts[i >> 2] |=
+          (Number(pressed) + Number(second) * 2) << (2 * (i % 4));
         if (held !== pressed) {
           if (pressed) this.pressed.add(position);
           else this.pressed.delete(position);
           this.keyEvent?.(position, pressed);
         }
       }
-      this.send({ firstKey: start + 1, levels });
+      this.send({ firstKey: start + 1, levels, contacts });
     }
-    this.tick++;
+    this.tick += this.interval / 50;
   }
 
   private stop() {
@@ -312,6 +444,7 @@ export class HallHandler {
     this.stream = undefined;
     clearTimeout(this.expiry);
     this.tick = 0;
+    this.states.clear();
     for (const position of this.pressed) this.keyEvent?.(position, false);
     this.pressed.clear();
   }

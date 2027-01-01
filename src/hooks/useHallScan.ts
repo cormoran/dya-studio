@@ -58,18 +58,28 @@ export async function readThresholds(
 // changed need to update, and each half can expire independently.
 export class HallLevels {
   private values = new Uint8Array(81);
+  private contacts = new Uint8Array(81);
   private events = new EventTarget();
   subscribe = (listener: () => void) => {
     this.events.addEventListener("change", listener);
     return () => this.events.removeEventListener("change", listener);
   };
   get = (key: number) => this.values[key];
-  update(first: number, levels: Uint8Array) {
+  sample = (key: number) => this.values[key] + 256 * this.contacts[key];
+  update(first: number, levels: Uint8Array, contacts?: Uint8Array) {
     if ((first !== 1 && first !== 41) || levels.length > 40) return;
     let changed = false;
     for (let i = 0; i < 40; i++) {
       const value = levels[i] <= 100 ? levels[i] : 0;
-      if (this.values[first + i] !== value) {
+      const bits =
+        i < levels.length && contacts
+          ? (contacts[i >> 2] >> (2 * (i % 4))) & 3
+          : 0;
+      if (
+        this.values[first + i] !== value ||
+        this.contacts[first + i] !== bits
+      ) {
+        this.contacts[first + i] = bits;
         this.values[first + i] = value;
         changed = true;
       }
@@ -131,6 +141,10 @@ export function useHallScan(
     keys: Map<number, { id: number; value: Thresholds }>;
   }>();
   const [error, setError] = useState(false);
+  const [report, setReport] = useState({ floor: 0, intervalMs: 50 });
+  useEffect(() => {
+    if (!ready) setReport({ floor: 0, intervalMs: 50 });
+  }, [ready]);
   const [streamError, setStreamError] = useState(false);
   const current = session && data?.session === session ? data : null;
   useEffect(() => {
@@ -257,14 +271,15 @@ export function useHallScan(
       subsystemIndex: session.index,
       callback: ({ payload }) => {
         try {
-          const { firstKey, levels, sensors } = Snapshot.decode(payload);
+          const { firstKey, levels, sensors, contacts } =
+            Snapshot.decode(payload);
           if (
             sensors.length ||
             (firstKey !== 1 && firstKey !== 41) ||
             levels.length > 40
           )
             return;
-          session.levels.update(firstKey, levels);
+          session.levels.update(firstKey, levels, contacts);
           window.clearTimeout(timers.get(firstKey));
           timers.set(
             firstKey,
@@ -282,9 +297,14 @@ export function useHallScan(
     async function renew() {
       try {
         const { stream } = await invoke(call, {
-          stream: { enabled: true, floor: 0 },
+          stream: { enabled: true, ...report },
         });
-        if (!stream?.enabled || stream.floor !== 0) throw new Error();
+        if (
+          !stream?.enabled ||
+          stream.floor !== report.floor ||
+          stream.intervalMs !== report.intervalMs
+        )
+          throw new Error();
         if (live) timer = window.setTimeout(renew, 4000);
       } catch {
         if (live) setStreamError(true);
@@ -298,9 +318,11 @@ export function useHallScan(
       timers.forEach((id) => window.clearTimeout(id));
       for (const first of [1, 41])
         session.levels.update(first, new Uint8Array());
-      void call({ stream: { enabled: false, floor: 0 } }).catch(() => {});
+      void call({ stream: { enabled: false, floor: 0, intervalMs: 50 } }).catch(
+        () => {},
+      );
     };
-  }, [session, stream, call]);
+  }, [session, stream, call, report]);
 
   async function apply(
     id: number,
@@ -336,6 +358,9 @@ export function useHallScan(
     });
   }
   return {
+    report,
+    setReport,
+    call,
     available: ready,
     session,
     current,

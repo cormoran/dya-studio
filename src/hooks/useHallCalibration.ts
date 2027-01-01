@@ -1,7 +1,12 @@
 import { useEffect, useContext, useRef, useState } from "react";
 import { ZMKAppContext } from "@cormoran/zmk-studio-react-hook";
 import { Request, Snapshot } from "../proto/cormoran/hall/hall";
-import { mergeDiagnostics, type Halves } from "../lib/hallCalibration";
+import {
+  mergeDiagnostics,
+  storedBytes,
+  type CalibrationChange,
+  type Halves,
+} from "../lib/hallCalibration";
 import { useCustomSubsystem } from "./useCustomSubsystem";
 import { codec, HALL_IDENTIFIER, invoke } from "./useHallScan";
 
@@ -19,6 +24,7 @@ type Pending = {
   operation: keyof Command;
   token?: number;
   until: number;
+  change?: Pick<CalibrationChange, "before" | "key" | "count" | "redo">;
 };
 export function useHallCalibration(layout: number) {
   const subscribe = useContext(ZMKAppContext)?.onNotification;
@@ -31,6 +37,7 @@ export function useHallCalibration(layout: number) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
+  const [history, remember] = useState<Record<number, CalibrationChange>>({});
   const pending = useRef<Pending | null>(null);
   function finish(message: string) {
     pending.current = null;
@@ -94,6 +101,20 @@ export function useHallCalibration(layout: number) {
     } else if (task.operation === "startCalibration") {
       if (side.phase < 2) return;
     } else if (side.phase !== 0) return;
+    if (task.change && !side.result) {
+      const change = task.change;
+      const after = storedBytes(
+        side,
+        change.key,
+        change.before.length / 2,
+        now,
+      );
+      if (!after) return;
+      remember((old) => ({
+        ...old,
+        [task.first]: { ...change, after, token: side.token },
+      }));
+    }
     finish(
       side.result
         ? "Calibration failed. Check the sensors and try again."
@@ -107,9 +128,26 @@ export function useHallCalibration(layout: number) {
     first: number,
     operation: K,
     value: Command[K],
+    redo = false,
   ) {
     if (pending.current) return;
-    const task = {
+    const side = halves[first];
+    const key = "key" in value ? value.key : side?.target || first;
+    const length =
+      "endpoints" in value
+        ? value.endpoints.length / 2
+        : side?.target
+          ? 1
+          : side?.count;
+    const before =
+      side &&
+      length &&
+      (operation === "saveCalibration" || operation === "setCalibration")
+        ? storedBytes(side, key, length, Date.now())
+        : undefined;
+    const task: Pending = {
+      change:
+        side && before ? { key, count: side.count, before, redo } : undefined,
       first,
       operation,
       token: "token" in value ? value.token : undefined,
@@ -128,6 +166,7 @@ export function useHallCalibration(layout: number) {
   }
   return {
     halves,
+    history,
     now,
     busy,
     run,

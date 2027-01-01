@@ -1,11 +1,17 @@
 syntax = "proto3";
 package cormoran.hall;
 
+// Protobuf uses uint32 varints for 8- and 16-bit values. hall.options sets
+// the firmware widths. ZMK behavior arguments need all 32 bits.
+
 // Key 0 selects the global defaults. Only individual keys can be cleared.
 message GetRequest { uint32 key = 1; }
 
+// Keep small fields together in Extra, SetRequest and Thresholds so the
+// generated C structs need no padding around the behavior arguments.
 message Extra {
     uint32 threshold = 1;
+    uint32 exclusive_ms = 5; // 0 independent, 1..250 ms to choose a deeper action.
     uint32 behavior_id = 2;
     uint32 param1 = 3;
     uint32 param2 = 4;
@@ -21,8 +27,8 @@ enum Polarity {
 message SetRequest {
     uint32 key = 1;
     uint32 primary = 2; // Zero inherits the global threshold for an individual key.
-    Extra extra = 4;
     Polarity polarity = 5;
+    Extra extra = 4;
 }
 
 message ClearRequest { uint32 key = 1; }
@@ -30,6 +36,7 @@ message ClearRequest { uint32 key = 1; }
 message StreamRequest {
     bool enabled = 1;
     uint32 floor = 2;
+    uint32 interval_ms = 3; // 25..250 ms, 0 selects 50 ms.
 }
 
 message DiagnosticsRequest {
@@ -45,7 +52,10 @@ message StartCalibrationRequest {
 }
 message StartCalibrationResponse {}
 
-message SaveCalibrationRequest { uint32 first_key = 1; }
+message SaveCalibrationRequest {
+    uint32 first_key = 1;
+    bool partial = 2;
+}
 message SaveCalibrationResponse {}
 
 // Contiguous keys within one active half. One pair of 8-bit bins per key.
@@ -74,6 +84,8 @@ message Request {
         SaveCalibrationRequest save_calibration = 14;
         CancelCalibrationRequest cancel_calibration = 15;
         SetCalibrationRequest set_calibration = 16;
+        GetTuningRequest get_tuning = 17;
+        SetTuningRequest set_tuning = 18;
     }
 }
 
@@ -81,12 +93,12 @@ message Request {
 message Thresholds {
     uint32 primary = 1;
     uint32 global_primary = 2;
-    bool primary_overridden = 5;
-    Extra extra = 6;
-    Polarity polarity = 7; // Configured value, including inheritance.
-    Polarity global_polarity = 8;
     bool overridden = 3;
     bool persistent = 4;
+    bool primary_overridden = 5;
+    Polarity polarity = 7; // Configured value, including inheritance.
+    Polarity global_polarity = 8;
+    Extra extra = 6;
 }
 
 message GetResponse { Thresholds thresholds = 1; }
@@ -98,6 +110,7 @@ message ClearResponse { Thresholds thresholds = 1; }
 message StreamResponse {
     bool enabled = 1;
     uint32 floor = 2;
+    uint32 interval_ms = 3; // 25..250 ms, 0 selects 50 ms.
 }
 
 message ErrorResponse { int32 code = 1; }
@@ -114,6 +127,8 @@ message Response {
         SaveCalibrationResponse save_calibration = 14;
         CancelCalibrationResponse cancel_calibration = 15;
         SetCalibrationResponse set_calibration = 16;
+        GetTuningResponse get_tuning = 17;
+        SetTuningResponse set_tuning = 18;
         ErrorResponse error = 11;
     }
 }
@@ -121,7 +136,7 @@ message Response {
 message Snapshot {
     uint32 first_key = 1;
     bytes levels = 2;
-    // Diagnostic pages carry up to six 12-byte records instead of levels.
+    // Diagnostic pages carry up to four 12-byte records instead of levels.
     bytes sensors = 3;
     uint32 phase = 4;
     uint32 count = 5;
@@ -132,4 +147,36 @@ message Snapshot {
     uint32 min_span = 10;
     fixed32 token = 11;
     uint32 pending_key = 12; // First key missing a saved profile or stable zero.
+    bytes filtered = 13;     // Optional little-endian 12-bit ADC samples, two bytes per sensor.
+    bytes noise = 14;        // Release-window peak-to-peak ADC, little-endian uint16 per key.
+    bytes status = 15;   // Per key: unknown, stable, unstable, rail, range, missing, short span.
+    bytes contacts = 16; // Two bits per visible key, primary then extra, low bits first.
+}
+
+// Percent of travel, except for the physical stroke and filter preset.
+message Tuning {
+    uint32 filter = 1;     // 0 off, 1 median, 2 median + light EMA, 3 stronger EMA
+    uint32 stroke_um = 2;  // 0 unspecified, otherwise 1000..10000
+    uint32 top = 3;        // 0..30
+    uint32 bottom = 4;     // 0..30
+    uint32 hysteresis = 5; // 1..10, limited below each contact threshold
+    uint32 curve25 = 6;    // travel at 25, 50 and 75% normalized ADC
+    uint32 curve50 = 7;
+    uint32 curve75 = 8;
+    uint32 press = 9; // Rapid Trigger re-press and release, both 0 or both 1..15
+    uint32 release = 10;
+}
+message GetTuningRequest { uint32 key = 1; }
+message GetTuningResponse {
+    Tuning tuning = 1; // Effective, including global fields
+    bool overridden = 2;
+}
+message SetTuningRequest {
+    uint32 key = 1;
+    Tuning tuning =
+        2; // Key 0 updates all fields. Other keys only update press/release. Omit to inherit.
+}
+message SetTuningResponse {
+    Tuning tuning = 1;
+    bool overridden = 2;
 }

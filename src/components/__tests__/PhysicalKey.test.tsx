@@ -197,7 +197,13 @@ it("fills from the bottom and switches colors at both magnetic thresholds, inclu
   });
   const button = screen.getByRole("button", { name: "Key position 0: A" });
   function sample(n: number) {
-    act(() => levels.update(41, Uint8Array.of(0, n)));
+    act(() =>
+      levels.update(
+        41,
+        Uint8Array.of(0, n),
+        Uint8Array.of(n >= 70 ? 12 : n >= 20 ? 8 : 0),
+      ),
+    );
     return button.style.backgroundImage;
   }
   expect(sample(19)).toMatch(/to top.*56, *189, *248.*19%/);

@@ -130,7 +130,7 @@ it("renews the lease and clears stale, fault and stopped levels independently", 
     expect(levels.get(41)).toBe(0);
     expect(callbacks.size).toBe(0);
     expect(mockCall).toHaveBeenCalledWith({
-      stream: { enabled: false, floor: 0 },
+      stream: { enabled: false, floor: 0, intervalMs: 50 },
     });
   } finally {
     jest.useRealTimers();
@@ -182,4 +182,26 @@ it("waits for the target half and matching token, expires missing replies and st
     diagnostics: { enabled: false, positionsOnly: false },
   });
   expect(callbacks.size).toBe(0);
+});
+
+it("tracks contact-only changes and switches the reporting floor and rate", async () => {
+  const { result, unmount } = renderHook(() => useHallScan(true, 1, 4, true), {
+    wrapper,
+  });
+  await act(async () => {});
+  const levels = result.current.session!.levels;
+  const samples = { firstKey: 41, levels: Uint8Array.of(30, 40, 50, 60, 70) };
+  act(() => send({ ...samples, contacts: Uint8Array.of(0b11100100, 1) }));
+  expect([41, 42, 43, 44, 45].map((k) => levels.sample(k) >> 8)).toEqual([
+    0, 1, 2, 3, 1,
+  ]);
+  act(() => send({ ...samples, contacts: Uint8Array.of(0, 0) }));
+  expect(levels.sample(44)).toBe(60);
+  await act(async () =>
+    result.current.setReport({ floor: 5, intervalMs: 120 }),
+  );
+  expect(mockCall).toHaveBeenCalledWith({
+    stream: { enabled: true, floor: 5, intervalMs: 120 },
+  });
+  unmount();
 });

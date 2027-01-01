@@ -117,14 +117,13 @@ export function PhysicalKey({
   hall,
 }: PhysicalKeyProps) {
   const { t } = useLanguage();
-  const level = useSyncExternalStore(
+  const sample = useSyncExternalStore(
     hall?.levels.subscribe ?? noSubscription,
-    () => hall?.levels.get(hall.id) ?? 0,
+    () => hall?.levels.sample(hall.id) ?? 0,
   );
-  const stages = hall
-    ? Number(level >= hall.value.primary) +
-      Number(level >= (hall.value.extra?.threshold ?? Infinity))
-    : 0;
+  const level = sample & 255;
+  const contacts = sample >> 8;
+  const stages = (contacts & 1) + (contacts >> 1);
   const fill = stageColors[stages].fill;
   const [isHovered, setIsHovered] = useState(false);
   const keyRef = useRef<HTMLButtonElement>(null);
@@ -470,6 +469,7 @@ export function PhysicalKey({
           level={level}
           primaryName={longDisplayName || displayName}
           extraName={hall.extraName}
+          contacts={contacts}
           stages={stages}
         />
       ) : (
@@ -731,7 +731,9 @@ function HallSummary({
   primaryName,
   extraName,
   stages,
+  contacts,
 }: {
+  contacts: number;
   value: Thresholds;
   level: number;
   primaryName: string;
@@ -741,6 +743,7 @@ function HallSummary({
   const { t } = useLanguage();
   const rows = [
     {
+      bit: 1,
       name: primaryName,
       label: t("Primary trigger"),
       threshold: value.primary,
@@ -748,6 +751,7 @@ function HallSummary({
   ];
   if (value.extra)
     rows.push({
+      bit: 2,
       name: extraName || "#" + value.extra.behaviorId,
       label: t("Extra trigger"),
       threshold: value.extra.threshold,
@@ -791,12 +795,13 @@ function HallSummary({
             style={{
               borderColor: stageColors[i + 1].accent,
               backgroundColor:
-                level >= row.threshold
-                  ? stageColors[i + 1].accent
-                  : "transparent",
+                contacts & row.bit ? stageColors[i + 1].accent : "transparent",
             }}
           />
-          <span>{row.label}</span>
+          <span>
+            {row.label}
+            {contacts & row.bit ? " ✓" : ""}
+          </span>
           <strong className="flex-1 text-right text-[var(--color-text)]">
             {row.name}
           </strong>

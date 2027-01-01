@@ -1,5 +1,8 @@
 import {
   releaseError,
+  backupJSON,
+  parseBackup,
+  measured,
   calibrationPair,
   mergeDiagnostics,
 } from "../hallCalibration";
@@ -56,4 +59,45 @@ it("distinguishes a failed release from an active target or a manual write error
   expect(releaseError({ ...side, phase: 3 })).toBeUndefined();
   expect(releaseError({ ...side, target: 0, result: -34 })).toBeUndefined();
   expect(releaseError({ ...side, result: -22 })).toBeUndefined();
+});
+
+it("decodes diagnostic arrays and validates an entire side before restoring", () => {
+  const sensors = new Uint8Array(24);
+  sensors.set([1, 0, 8, 4, 8, 12, 5, 1, 60, 0, 64, 192]);
+  const page = Snapshot.create({
+    firstKey: 41,
+    count: 2,
+    layout: 3,
+    sensors,
+    minSpan: 64,
+    filtered: Uint8Array.of(1, 8, 1, 2),
+    noise: Uint8Array.of(45, 1, 3, 0),
+    status: Uint8Array.of(1, 6),
+  });
+  const side = mergeDiagnostics({}, page, 3, 0)[41]!;
+  const key = side.keys.get(41)!;
+  expect(key).toMatchObject({ filtered: 2049, noise: 301, status: 1 });
+  expect(measured(key)).toBe(true);
+  expect(measured({ ...key, status: 6 })).toBe(false);
+  expect(backupJSON(side, 1800)).toBeUndefined();
+  const json = backupJSON(side, 100)!;
+  expect(parseBackup(json, side)).toEqual(Uint8Array.of(64, 192, 0, 0));
+  for (const update of [
+    { first: 1 },
+    { layout: 2 },
+    { keys: [null] },
+    { keys: [null, { released: 1000, bottom: 1020 }] },
+  ]) {
+    expect(() =>
+      parseBackup(JSON.stringify({ ...JSON.parse(json), ...update }), side),
+    ).toThrow();
+  }
+  expect(
+    mergeDiagnostics(
+      {},
+      { ...page, count: 5, sensors: new Uint8Array(60) },
+      3,
+      0,
+    ),
+  ).toEqual({});
 });
