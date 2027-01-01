@@ -426,8 +426,9 @@ export class HallHandler {
           second = second && state.choice === extra.threshold;
         }
         state.extra = second;
-        contacts[i >> 2] |=
-          (Number(pressed) + Number(second) * 2) << (2 * (i % 4));
+        if (level >= this.floor)
+          contacts[i >> 2] |=
+            (Number(pressed) + Number(second) * 2) << (2 * (i % 4));
         if (held !== pressed) {
           if (pressed) this.pressed.add(position);
           else this.pressed.delete(position);

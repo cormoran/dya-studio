@@ -700,6 +700,8 @@ export function formatBehaviorBinding(
     const descriptions = signature?.[key];
     if (
       binding[key] !== 0 ||
+      (behavior.displayName === "Hall Move" &&
+        descriptions?.some((option) => option.constant === 0)) ||
       (descriptions?.length === 1 &&
         descriptions[0].range &&
         filterMatchingBehaviorValueDescriptions(descriptions[0], 0))
@@ -784,7 +786,7 @@ export function formatBehaviorParam(
   const firstMatch = paramSetValidForParam2
     .flatMap((m) => m.param2)
     .find((desc) => filterMatchingBehaviorValueDescriptions(desc, param2));
-  if (firstMatch?.constant) {
+  if (firstMatch?.constant !== undefined) {
     return firstMatch?.name || param2.toString();
   } else if (firstMatch?.range) {
     return param2.toString();

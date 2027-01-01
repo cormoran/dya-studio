@@ -77,6 +77,20 @@ describe("Hall notifications", () => {
     hall.process({ stream: { enabled: false, floor: 0, intervalMs: 50 } });
     expect(jest.getTimerCount()).toBe(0);
   });
+  it("hides contacts below the reporting floor without suppressing input", () => {
+    const hall = create();
+    const frames: Snapshot[] = [];
+    const keyEvent = jest.fn();
+    hall.subscribe((data) => frames.push(Snapshot.decode(data)), keyEvent);
+    hall.process({ stream: { enabled: true, floor: 80, intervalMs: 50 } });
+    jest.advanceTimersByTime(850);
+    expect(keyEvent).toHaveBeenCalledWith(0, true);
+    expect(frames[30].levels[0]).toBe(255);
+    expect(frames[30].contacts[0] & 3).toBe(0);
+    expect(frames[32].levels[0]).toBe(80);
+    expect(frames[32].contacts[0] & 3).toBe(3);
+    hall.disconnect();
+  });
   it("expires and disconnects without leaving background timers", () => {
     const hall = create();
     hall.process({ stream: { enabled: true, floor: 0, intervalMs: 50 } });
